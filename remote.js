@@ -77,7 +77,7 @@
             user_id: token ? o.userId : null,
             number: o.number, customer: o.customer, address: o.address || null, notes: o.notes || null,
             items: o.items, subtotal: o.subtotal, discount: o.discount || 0, loyalty: o.loyalty || null,
-            shipping: o.shipping, total: o.total, currency: o.currency,
+            shipping: o.shipping, total: o.total, currency: o.currency, payment_method: o.paymentMethod || null,
             status: 'pending_payment',
           }),
         });

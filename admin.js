@@ -186,6 +186,7 @@
     <header class="top">
       <div class="top__brand"><img src="${LOGO}" alt=""><h1>Panel <span class="serif">SF Urban</span></h1></div>
       <div class="top__end">
+        <button class="btn btn--sm btn--buys" data-open-buys>🧾 Compras <b class="buy-badge" data-buy-badge hidden></b></button>
         <a class="btn btn--sm btn--ghost" href="index.html" target="_blank" rel="noopener">Ver tienda</a>
         <button class="btn btn--sm btn--ghost" data-logout>Salir</button>
       </div>
@@ -220,6 +221,7 @@
         api('account_activity?select=*&order=created_at.desc&limit=1000').catch(() => []),
       ]);
       st.loaded = true;
+      updateBuyBadge(); startOrderWatch();
       render();
     } catch (ex) { if (v) v.innerHTML = `<div class="empty">${esc(ex.message)}</div>`; }
   }
@@ -485,6 +487,227 @@
     return `${EVENT_LABEL[e.type] || e.type}${extra ? ` <span class="muted">${esc(extra)}</span>` : ''}`;
   }
 
+  /* =========================================================
+     COMPRAS: registro completo de cada compra + aviso a los administradores
+     ========================================================= */
+  const ADMIN_WA = (SF.config.adminWhatsapp || []).map(n => String(n).replace(/\D/g, '')).filter(Boolean);
+  const SEEN_KEY = 'sf-admin-compras-vistas';
+  const payMethod = (id) => (SF.PAY_METHODS || []).find(m => m.id === id);
+  const payLabel = (id) => { const m = payMethod(id); return m ? `${m.icon} ${m.label}` : 'Sin elegir'; };
+  const PAY_STATE = {
+    pending_payment: ['❌', 'No ha pagado', 'warn'], paid: ['✅', 'Pagado', 'ok'], shipped: ['✅', 'Pagado · enviado', 'ok'],
+    delivered: ['✅', 'Pagado · entregado', 'ok'], cancelled: ['🚫', 'Cancelado', 'muted'], refunded: ['↩️', 'Reembolsado', 'muted'],
+  };
+  const addrText = (a) => a ? [a.line1, a.line2, a.city, a.region].filter(Boolean).join(', ') : '';
+  const seenAt = () => { try { return localStorage.getItem(SEEN_KEY) || ''; } catch { return ''; } };
+  const isNewSince = (o, s) => !s || new Date(o.created_at).getTime() > new Date(s).getTime();
+  const markSeen = () => { try { localStorage.setItem(SEEN_KEY, new Date().toISOString()); } catch {} updateBuyBadge(); };
+  function updateBuyBadge() {
+    const b = $('[data-buy-badge]'); if (!b) return;
+    const s = seenAt(); const n = st.orders.filter(o => isNewSince(o, s)).length;
+    b.textContent = n > 99 ? '99+' : n; b.hidden = !n;
+    $('[data-open-buys]')?.classList.toggle('has-new', !!n);
+  }
+
+  // Mensaje para avisar a los administradores (lo redacta el panel con los datos reales)
+  function adminOrderMessage(o) {
+    const c = o.customer || {}, [ic, state] = PAY_STATE[o.status] || ['', o.status];
+    const lines = (o.items || []).map(i => `• ${i.qty} × ${i.name} (talla ${i.size}) — ${money(i.unitPrice * i.qty)}`).join('\n');
+    return [
+      `🛍️ *Nueva compra en SF Urban*`,
+      `Pedido *${o.number}* · ${date(o.created_at)}`,
+      ``,
+      `👤 *${c.name || 'Cliente'}*${c.phone ? ` · 📱 ${fmtPhone(c.phone)}` : ''}${c.email ? ` · ${c.email}` : ''}`,
+      `Compró:`,
+      lines,
+      o.discount ? `Descuento tarjeta SF Club: −${money(o.discount)}` : null,
+      `*Total: ${money(o.total)}*${o.shipping ? ` (envío ${money(o.shipping)})` : ' (envío gratis)'}`,
+      ``,
+      `💳 Método de pago: *${payLabel(o.payment_method).replace(/^\S+\s/, '')}*`,
+      `${ic} Estado del pago: *${state}*`,
+      `📍 Dirección: ${addrText(o.address) || 'No registrada'}`,
+      o.notes ? `📝 Nota: ${o.notes}` : null,
+    ].filter(x => x !== null).join('\n');
+  }
+  // Mensaje al cliente sobre ESTE pedido (tenga o no cuenta)
+  function orderClientMessage(o) {
+    const cu = st.customers.find(x => x.id === o.user_id);
+    const n = (cu && nickOf(cu)) || String(o.customer?.name || '').trim().split(/\s+/)[0] || '';
+    const pm = payMethod(o.payment_method);
+    return `¡Hola${n ? ' ' + n : ''}! 👋 Te escribimos de SF Urban sobre tu pedido *${o.number}* (${(o.items || []).map(i => `${i.qty} × ${i.name}, talla ${i.size}`).join('; ')}) por *${money(o.total)}*. ${STATUS_LINE[o.status] || ''}${pm && o.status === 'pending_payment' ? ` Elegiste pagar con *${pm.label}*.` : ''} Cualquier duda, responde este mensaje. ¡Gracias por tu compra! 🖤`;
+  }
+  const adminWaButtons = (o) => ADMIN_WA.map((n, i) => `<a class="btn btn--sm btn--wa" href="https://api.whatsapp.com/send?phone=${n}&text=${encodeURIComponent(adminOrderMessage(o))}" target="_blank" rel="noopener">Avisar a admin ${i + 1} · ${esc(fmtPhone(n))}</a>`).join('');
+
+  function buyCard(o) {
+    const c = o.customer || {}, [ic, state, tone] = PAY_STATE[o.status] || ['', o.status, ''];
+    const wa = waNumber(c.phone);
+    return `<article class="buy">
+      <header class="buy__head">
+        <div><b class="buy__num">${esc(o.number)}</b><span class="muted small">${date(o.created_at)}</span></div>
+        <div class="buy__chips"><span class="paystate paystate--${tone}">${ic} ${esc(state)}</span><span class="paymethod">${esc(payLabel(o.payment_method))}</span></div>
+      </header>
+      <div class="buy__grid">
+        <section><h4>Cliente</h4>
+          <p><b>${esc(c.name || '—')}</b>${o.user_id && st.customers.some(x => x.id === o.user_id) ? ` <button class="linkbtn" data-customer-open="${esc(o.user_id)}">ver ficha</button>` : ' <span class="muted small">(sin cuenta)</span>'}</p>
+          <p class="small">${c.phone ? `📱 ${esc(fmtPhone(c.phone))}` : '📱 —'}<br>${c.email ? `✉️ ${esc(c.email)}` : '✉️ —'}</p>
+        </section>
+        <section><h4>Entrega</h4>
+          <p class="small">📍 ${esc(addrText(o.address) || 'Sin dirección')}</p>
+          ${o.notes ? `<p class="small">📝 ${esc(o.notes)}</p>` : ''}
+        </section>
+        <section class="buy__items"><h4>Prendas</h4>
+          <ul>${(o.items || []).map(i => `<li><span>${esc(i.qty)} × ${esc(i.name)} <span class="muted">· talla ${esc(i.size)}</span></span><span>${money(i.unitPrice * i.qty)}</span></li>`).join('')}</ul>
+          <div class="buy__tot">
+            <span>Subtotal ${money(o.subtotal)}</span>
+            ${o.discount ? `<span class="loyal-txt">Tarjeta SF Club −${money(o.discount)}</span>` : ''}
+            <span>Envío ${o.shipping ? money(o.shipping) : 'gratis'}</span>
+            <b>Total ${money(o.total)}</b>
+          </div>
+        </section>
+      </div>
+      <footer class="buy__actions">
+        <label class="buy__status">Estado <select class="select" data-ostatus="${esc(o.id)}">${Object.entries(ORDER_STATUS).map(([k, l]) => `<option value="${k}" ${o.status === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+        <div class="buy__btns">
+          ${adminWaButtons(o)}
+          ${wa ? `<a class="btn btn--sm" href="https://api.whatsapp.com/send?phone=${wa}&text=${encodeURIComponent(orderClientMessage(o))}" target="_blank" rel="noopener">Escribir al cliente</a>` : ''}
+          <button class="btn btn--sm btn--ghost" data-copy-buy="${esc(o.id)}">Copiar datos</button>
+        </div>
+      </footer>
+    </article>`;
+  }
+
+  function openBuys() {
+    const el = document.createElement('div'); el.className = 'sheet';
+    document.body.appendChild(el); document.body.style.overflow = 'hidden';
+    const close = () => { el.remove(); document.body.style.overflow = ''; };
+    const lastSeen = seenAt();
+    markSeen();
+    const f = { q: '', from: '', to: '', method: 'todos', state: 'todos' };
+    const canNotify = 'Notification' in window;
+    el.innerHTML = `
+    <div class="sheet__panel sheet__panel--wide" role="dialog" aria-modal="true" aria-label="Registro de compras">
+      <div class="sheet__head"><h2>🧾 Registro de compras</h2><button class="btn btn--sm btn--ghost" data-close>Cerrar</button></div>
+      <div class="sheet__body">
+        <div data-buy-kpis></div>
+        <div class="logf">
+          <input class="input" type="search" placeholder="Nombre, celular, correo, ciudad o número de pedido…" data-bf="q">
+          <label class="field"><span>Desde</span><input class="input" type="date" data-bf="from"></label>
+          <label class="field"><span>Hasta</span><input class="input" type="date" data-bf="to"></label>
+          <label class="field"><span>Método de pago</span><select class="select" data-bf="method"><option value="todos">Todos</option>${(SF.PAY_METHODS || []).map(m => `<option value="${m.id}">${m.icon} ${esc(m.label)}</option>`).join('')}<option value="ninguno">Sin elegir</option></select></label>
+          <label class="field"><span>Pago</span><select class="select" data-bf="state"><option value="todos">Todos</option><option value="nopago">❌ No ha pagado</option><option value="pago">✅ Pagado</option><option value="cancelado">🚫 Cancelado / reembolsado</option></select></label>
+          <div class="field"><span>&nbsp;</span><button class="btn btn--sm" data-buy-csv>Descargar CSV</button></div>
+        </div>
+        ${canNotify && Notification.permission !== 'granted' ? '<p class="notifybox">🔔 <button class="linkbtn" data-notify-on>Activar avisos en este dispositivo</button> para que el panel te avise apenas alguien compre (con el panel abierto).</p>' : ''}
+        <div data-buys></div>
+      </div>
+    </div>`;
+    const filtered = () => {
+      const q = f.q.toLowerCase(), qd = f.q.replace(/\D/g, '');
+      const from = f.from ? new Date(f.from + 'T00:00:00') : null, to = f.to ? new Date(f.to + 'T23:59:59') : null;
+      return st.orders.filter(o => {
+        const t = new Date(o.created_at);
+        if ((from && t < from) || (to && t > to)) return false;
+        if (f.method === 'ninguno' ? o.payment_method : (f.method !== 'todos' && o.payment_method !== f.method)) return false;
+        if (f.state === 'nopago' && o.status !== 'pending_payment') return false;
+        if (f.state === 'pago' && !isPaid(o)) return false;
+        if (f.state === 'cancelado' && !['cancelled', 'refunded'].includes(o.status)) return false;
+        if (!q) return true;
+        const c = o.customer || {};
+        return [o.number, c.name, c.email, o.address?.city, o.address?.region].join(' ').toLowerCase().includes(q) || (qd.length >= 3 && String(c.phone || '').replace(/\D/g, '').includes(qd));
+      });
+    };
+    const draw = () => {
+      const list = filtered();
+      const sum = (arr) => arr.reduce((a, o) => a + o.total, 0);
+      $('[data-buy-kpis]', el).innerHTML = `<div class="kpis">
+        ${kpi('Compras', list.length, `${lastSeen ? list.filter(o => isNewSince(o, lastSeen)).length : 0} nuevas desde tu última visita`)}
+        ${kpi('Pagadas', money(sum(list.filter(isPaid))), `${list.filter(isPaid).length} pedidos`)}
+        ${kpi('Por cobrar', money(sum(list.filter(o => o.status === 'pending_payment'))), `${list.filter(o => o.status === 'pending_payment').length} pedidos`, list.some(o => o.status === 'pending_payment') ? 'kpi--warn' : '')}
+        ${kpi('Contra entrega', list.filter(o => o.payment_method === 'contraentrega').length, 'pedidos')}
+      </div>`;
+      $('[data-buys]', el).innerHTML = list.length ? list.map(o => (lastSeen && isNewSince(o, lastSeen) ? '<div class="buy-new">Nueva</div>' : '') + buyCard(o)).join('') : '<div class="empty">No hay compras con esos filtros.</div>';
+    };
+    el.addEventListener('input', (e) => { const k = e.target.dataset.bf; if (k) { f[k] = e.target.value; draw(); } });
+    el.addEventListener('change', async (e) => {
+      const k = e.target.dataset.bf; if (k) { f[k] = e.target.value; draw(); return; }
+      if (e.target.matches('[data-ostatus]')) {
+        try {
+          const [saved] = await api(`orders?id=eq.${e.target.dataset.ostatus}`, { method: 'PATCH', body: { status: e.target.value }, prefer: 'return=representation' });
+          const o = st.orders.find(x => x.id === saved.id); if (o) Object.assign(o, saved);
+          st.products = await api('products?select=*&order=sort.asc,created_at.asc');
+          toast('Estado actualizado · el aviso a los admins ya lleva el estado nuevo'); draw(); render();
+        } catch (ex) { toast(ex.message, true); draw(); }
+      }
+    });
+    el.addEventListener('click', async (e) => {
+      if (e.target === el || e.target.closest('[data-close]')) close();
+      const co = e.target.closest('[data-customer-open]'); if (co) openCustomer(co.dataset.customerOpen);
+      const cp = e.target.closest('[data-copy-buy]');
+      if (cp) { const o = st.orders.find(x => x.id === cp.dataset.copyBuy); try { await navigator.clipboard.writeText(adminOrderMessage(o).replace(/\*/g, '')); toast('Datos de la compra copiados ✓'); } catch { toast('No se pudo copiar', true); } }
+      if (e.target.closest('[data-notify-on]')) { const r = await Notification.requestPermission(); toast(r === 'granted' ? 'Listo: este dispositivo te avisará de cada compra nueva 🔔' : 'No se activaron los avisos', r !== 'granted'); if (r === 'granted') e.target.closest('.notifybox')?.remove(); }
+      if (e.target.closest('[data-buy-csv]')) {
+        const cols = [['Pedido', o => o.number], ['Fecha', o => date(o.created_at)], ['Cliente', o => o.customer?.name], ['Celular', o => o.customer?.phone], ['Correo', o => o.customer?.email], ['Dirección', o => addrText(o.address)], ['Prendas', o => (o.items || []).map(i => `${i.qty}x ${i.name} (${i.size})`).join(' | ')], ['Subtotal', o => o.subtotal], ['Descuento', o => o.discount || 0], ['Envío', o => o.shipping], ['Total', o => o.total], ['Método de pago', o => payLabel(o.payment_method).replace(/^\S+\s/, '')], ['Estado', o => ORDER_STATUS[o.status]], ['Nota', o => o.notes]];
+        const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+        const csv = '﻿' + [cols.map(c => c[0]).join(','), ...filtered().map(o => cols.map(c => cell(c[1](o))).join(','))].join('\r\n');
+        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+        a.download = `compras-sfurban-${new Date().toISOString().slice(0, 10)}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      }
+    });
+    draw();
+  }
+  app.addEventListener('click', (e) => { if (e.target.closest('[data-open-buys]')) openBuys(); });
+
+  /* ---------- Compra nueva: el panel avisa al instante (mientras esté abierto) ---------- */
+  let watchTimer = null;
+  function startOrderWatch() {
+    if (watchTimer) return;
+    watchTimer = setInterval(checkNewOrders, 40000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) checkNewOrders(); });
+  }
+  async function checkNewOrders() {
+    if (!session) return;
+    const newest = st.orders.reduce((m, o) => (o.created_at > m ? o.created_at : m), '1970-01-01T00:00:00Z');
+    let fresh = [];
+    try { fresh = await api(`orders?select=*&created_at=gt.${encodeURIComponent(newest)}&order=created_at.asc`); } catch { return; }
+    if (!fresh.length) return;
+    fresh.forEach(o => st.orders.unshift(o));
+    try { st.products = await api('products?select=*&order=sort.asc,created_at.asc'); } catch {}
+    updateBuyBadge(); render();
+    chime();
+    if ('Notification' in window && Notification.permission === 'granted') {
+      fresh.forEach(o => { try { new Notification('🛍️ Nueva compra en SF Urban', { body: `${o.customer?.name || 'Cliente'} · ${money(o.total)} · ${payLabel(o.payment_method).replace(/^\S+\s/, '')}`, icon: LOGO, tag: o.id }); } catch {} });
+    }
+    newOrderPopup(fresh[fresh.length - 1], fresh.length);
+  }
+  function newOrderPopup(o, count) {
+    $('.newbuy')?.remove();
+    const m = document.createElement('div'); m.className = 'ask newbuy';
+    m.innerHTML = `<div class="ask__box ask__box--wide" role="alertdialog" aria-modal="true">
+      <p class="newbuy__title">🛍️ ${count > 1 ? `${count} compras nuevas` : '¡Nueva compra!'}</p>
+      <pre class="newbuy__msg">${esc(adminOrderMessage(o).replace(/\*/g, ''))}</pre>
+      <p class="muted small" style="margin:0 0 12px">Envía el aviso a cada administrador (se abre WhatsApp con el mensaje listo):</p>
+      <div class="ask__btns">${adminWaButtons(o)}<button class="btn btn--ghost" data-see-buys>Ver en Compras</button><button class="btn btn--ghost" data-no>Cerrar</button></div>
+    </div>`;
+    document.body.appendChild(m);
+    m.addEventListener('click', (e) => {
+      if (e.target.closest('[data-see-buys]')) { m.remove(); openBuys(); }
+      else if (e.target.closest('[data-no]') || e.target === m) m.remove();
+    });
+  }
+  // Sonido corto de "venta" (sin archivos)
+  function chime() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      const ctx = new AC(), t0 = ctx.currentTime + 0.02;
+      [880, 1318.5, 1760].forEach((f, i) => {
+        const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t0 + i * 0.11); g.gain.exponentialRampToValueAtTime(0.25, t0 + i * 0.11 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + i * 0.11 + 0.5);
+        o.connect(g).connect(ctx.destination); o.start(t0 + i * 0.11); o.stop(t0 + i * 0.11 + 0.55);
+      });
+      setTimeout(() => ctx.close(), 1500);
+    } catch {}
+  }
+
   /* ---------- Ayudas para clientes ---------- */
   // Última vez en línea: el inicio de sesión o la actividad más reciente (lo que sea más nuevo)
   function lastSeen(c) {
@@ -655,7 +878,7 @@
       if (send) {
         const text = ta.value.trim();
         if (!text) { e.preventDefault(); toast('Escribe el mensaje', true); return; }
-        send.href = `https://wa.me/${waNumber(c.phone)}?text=${encodeURIComponent(text)}`;
+        send.href = `https://api.whatsapp.com/send?phone=${waNumber(c.phone)}&text=${encodeURIComponent(text)}`;
         setTimeout(() => m.remove(), 300);
         toast('WhatsApp abierto con el mensaje listo ✓');
         return;
@@ -704,7 +927,7 @@
       <p class="ask__msg">${esc(msg)}</p>
       <div class="ask__btns">
         <button class="btn btn--ghost" data-no>Cerrar</button>
-        ${n ? `<a class="btn btn--wa" href="https://wa.me/${n}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener" data-yes>Enviar por WhatsApp</a>`
+        ${n ? `<a class="btn btn--wa" href="https://api.whatsapp.com/send?phone=${n}&text=${encodeURIComponent(msg)}" target="_blank" rel="noopener" data-yes>Enviar por WhatsApp</a>`
             : email ? `<a class="btn btn--accent" href="mailto:${esc(email)}?subject=${encodeURIComponent('Tus datos en SF Urban')}&body=${encodeURIComponent(msg)}" data-yes>Enviar por correo</a>` : ''}
       </div></div>`;
     document.body.appendChild(m);
@@ -1123,7 +1346,7 @@
         ${o.discount ? `<div class="loyal-note small"><b>Tarjeta SF Club: −${money(o.discount)}</b> (${esc(o.loyalty?.discountedUnits ?? 1)} prenda${(o.loyalty?.discountedUnits ?? 1) > 1 ? 's' : ''} al ${esc(o.loyalty?.pct ?? 60)} %).
           ${o.loyalty?.verificado ? `Verificado por la base de datos: el cliente tenía <b>${esc(o.loyalty.stampsBefore)}</b> prendas pagadas.` : `Verifica antes de cobrar: el cliente dice tener <b>${esc(o.loyalty?.stampsBefore ?? '?')}</b> prendas.`}</div>` : ''}
         <div class="order__head">
-          <span>Total <strong>${money(o.total)}</strong> <span class="muted small">(envío ${money(o.shipping)})</span></span>
+          <span>Total <strong>${money(o.total)}</strong> <span class="muted small">(envío ${money(o.shipping)})</span> · <span class="paymethod">${esc(payLabel(o.payment_method))}</span></span>
           <select class="select" data-ostatus="${esc(o.id)}" aria-label="Estado del pedido">${Object.entries(ORDER_STATUS).map(([k, l]) => `<option value="${k}" ${o.status === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
         </div>
       </article>`;

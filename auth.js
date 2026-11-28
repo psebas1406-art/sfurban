@@ -77,7 +77,7 @@
   const fromOrder = (o) => ({
     id: o.id, number: o.number, userId: o.user_id, customer: o.customer, address: o.address, notes: o.notes,
     items: o.items || [], subtotal: o.subtotal, discount: o.discount || 0, shipping: o.shipping, total: o.total,
-    currency: o.currency, status: o.status, loyalty: o.loyalty, createdAt: o.created_at,
+    currency: o.currency, status: o.status, loyalty: o.loyalty, paymentMethod: o.payment_method || null, createdAt: o.created_at,
   });
   async function loadProfile() {
     const s = getSession(); if (!s) return null;

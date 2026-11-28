@@ -20,6 +20,9 @@ SF.config = {
   // Asistente de IA (servidor en Render). El chat de la web le habla a {agentUrl}/chat
   agentUrl: 'https://sfurban-agente.onrender.com',
 
+  // Celulares de los administradores: reciben el aviso de cada compra nueva (con indicativo, sin +)
+  adminWhatsapp: ['573125509318', '15219633472'],
+
   // Base de datos (Supabase). La tienda lee de aquí el inventario que cambian en admin.html.
   // La "anon key" es PÚBLICA a propósito: solo permite lo que las reglas (RLS) dejan
   // (ver prendas publicadas y crear pedidos). NUNCA poner aquí la "service_role key".
@@ -90,6 +93,14 @@ SF.config = {
   defaults: { palette: 'oficial', font: 'oficial' },
   showStylePanel: false,
 };
+
+// Métodos de pago que el cliente elige al reservar (los usa la tienda y el panel)
+SF.PAY_METHODS = [
+  { id: 'contraentrega', icon: '💵', label: 'Contra entrega', hint: 'Pagas en efectivo cuando recibes tu pedido' },
+  { id: 'transferencia', icon: '📱', label: 'Nequi, Daviplata o transferencia', hint: 'Te enviamos los datos por WhatsApp para pagar' },
+  { id: 'efectivo', icon: '🤝', label: 'Efectivo en persona', hint: 'Pagas en efectivo cuando te lo entregamos en persona' },
+  { id: 'tarjeta', icon: '💳', label: 'Tarjeta o PSE', hint: 'Pago en línea', soon: true },
+];
 
 SF.money = (n) => new Intl.NumberFormat(SF.config.currency.locale, {
   style: 'currency', currency: SF.config.currency.code,

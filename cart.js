@@ -102,7 +102,7 @@
   SF.orders = {
     // Crea el pedido en estado "pendiente de pago". La pasarela de pago
     // (Wompi / Mercado Pago / PayU / Stripe…) se conectará en este punto.
-    async create({ customer, address, notes }) {
+    async create({ customer, address, notes, paymentMethod = null }) {
       const lines = SF.cart.detailed(); if (!lines.length) throw new Error('Tu carrito está vacío.');
       const t = SF.cart.totals(); const u = SF.auth.user();
       const draft = {
@@ -112,7 +112,7 @@
         items: lines.map(l => ({ productId: l.productId, name: l.product.name, size: l.size, qty: l.qty, unitPrice: l.product.price })),
         subtotal: t.subtotal, discount: t.discount, shipping: t.shipping, total: t.total, currency: SF.config.currency.code,
         loyalty: t.discount ? { stampsBefore: SF.loyalty.stamps(), discountedUnits: t.discountedUnits, pct: PCT * 100 } : null,
-        status: 'pending_payment', paymentProvider: null,
+        status: 'pending_payment', paymentMethod,
       };
       // Primero la base de datos (valida precios y stock); si lo rechaza, el carrito no se toca
       const saved = SF.remote ? await SF.remote.saveOrder(draft, u ? await SF.auth.token() : null) : { ok: true };

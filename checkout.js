@@ -46,14 +46,11 @@
             </div>
           </div>
           <div class="panel">
-            <h2><i>3</i>Pago</h2>
-            <div class="pay-opts">
-              <div class="pay-opt">💳 Tarjeta crédito / débito<small>Próximamente</small></div>
-              <div class="pay-opt">🏦 PSE / transferencia<small>Próximamente</small></div>
-              <div class="pay-opt">📱 Billeteras digitales<small>Próximamente</small></div>
-              <div class="pay-opt">💬 Coordinar por WhatsApp<small>Próximamente</small></div>
+            <h2><i>3</i>¿Cómo quieres pagar?</h2>
+            <div class="pay-opts pay-opts--choose" role="radiogroup" aria-label="Método de pago">
+              ${SF.PAY_METHODS.map(m => `<label class="pay-opt ${m.soon ? 'is-soon' : ''}"><input type="radio" name="payment" value="${m.id}" ${m.soon ? 'disabled' : ''}><span class="pay-opt__t">${m.icon} ${m.label}</span><small>${m.soon ? 'Próximamente' : m.hint}</small></label>`).join('')}
             </div>
-            <p class="notice" style="margin-top:14px">Los pagos en línea se activarán pronto. Por ahora tu pedido queda <strong>reservado</strong> y te contactamos para completarlo.</p>
+            <p class="notice" style="margin-top:14px">Tu pedido queda <strong>reservado</strong> y te escribimos por WhatsApp para coordinar el pago y la entrega.</p>
           </div>
           <div class="panel">
             <h2><i>4</i>Confirmación</h2>
@@ -91,6 +88,7 @@
     if (bad) { err.textContent = 'Completa los campos obligatorios.'; bad.focus(); return; }
     const d = Object.fromEntries(new FormData(f));
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(d.email)) { err.textContent = 'Revisa el correo.'; f.email.focus(); return; }
+    if (!d.payment) { err.textContent = 'Elige cómo quieres pagar.'; f.querySelector('[name="payment"]:not(:disabled)')?.focus(); return; }
     if (!f.c_terminos.checked) { err.textContent = 'Para reservar debes aceptar los Términos y condiciones.'; f.c_terminos.focus(); return; }
     if (!f.c_privacidad.checked) { err.textContent = 'Para reservar debes autorizar el tratamiento de tus datos (Política de privacidad).'; f.c_privacidad.focus(); return; }
     if (!f.c_mayoria_edad.checked) { err.textContent = 'Debes ser mayor de 18 años para comprar.'; f.c_mayoria_edad.focus(); return; }
@@ -108,7 +106,7 @@
     //   1) crear pedido en el servidor  2) crear sesión de pago  3) redirigir al proveedor
     //   4) webhook del proveedor actualiza el estado del pedido a "paid".
     let order;
-    try { order = await SF.orders.create({ customer: { name: d.name, email: d.email, phone: d.phone }, address, notes: d.notes }); }
+    try { order = await SF.orders.create({ customer: { name: d.name, email: d.email, phone: d.phone }, address, notes: d.notes, paymentMethod: d.payment }); }
     catch (ex) { err.textContent = ex.message; btn.disabled = false; return; }
     root.innerHTML = `
       <div class="success" style="padding-top:calc(var(--header-h) + 60px)">

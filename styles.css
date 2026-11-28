@@ -742,6 +742,13 @@ details.acc p { color: var(--ink-soft); }
 .pay-opts { display: grid; gap: 8px; }
 .pay-opt { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 10px; background: var(--surface); font-size: 13.5px; color: var(--ink-soft); }
 .pay-opt small { margin-left: auto; font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; }
+/* Elegir método de pago */
+.pay-opts--choose .pay-opt { display: grid; grid-template-columns: 22px 1fr; gap: 2px 12px; cursor: pointer; border: 1.5px solid transparent; color: var(--ink); transition: border-color .2s, background-color .2s; }
+.pay-opts--choose .pay-opt input { grid-row: span 2; align-self: center; width: 18px; height: 18px; accent-color: var(--accent); }
+.pay-opts--choose .pay-opt__t { font-weight: 600; font-size: 14px; }
+.pay-opts--choose .pay-opt small { margin: 0; text-transform: none; letter-spacing: 0; font-size: 12.5px; color: var(--ink-soft); }
+.pay-opts--choose .pay-opt:has(input:checked) { border-color: var(--accent); background: rgba(228,0,43,.08); }
+.pay-opts--choose .pay-opt.is-soon { opacity: .5; cursor: not-allowed; }
 .success { text-align: center; padding: 56px 20px 40px; display: grid; justify-items: center; gap: 14px; }
 .success__check { width: 84px; height: 84px; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; animation: fadeIn .6s var(--ease-spring); }
 .success__check svg { width: 40px; height: 40px; stroke-width: 2.4; }
