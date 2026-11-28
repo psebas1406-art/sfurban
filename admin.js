@@ -395,10 +395,6 @@
       </section>
     </div>
     <section class="card">
-      <div class="card__head"><h2>Movimientos de cuentas</h2><button class="btn btn--sm btn--ghost" data-goto="clientes">Clientes</button></div>
-      ${accountList(st.accounts.slice(0, 8))}
-    </section>
-    <section class="card">
       <div class="card__head"><h2>Últimos pedidos</h2><button class="btn btn--sm btn--ghost" data-goto="pedidos">Ver todos</button></div>
       ${st.orders.length ? `<ul class="list">${st.orders.slice(0, 6).map(o => `<li><span><b>${esc(o.number)}</b> · ${esc(o.customer?.name || '')} <span class="muted small">${date(o.created_at)}</span></span><span><span class="chip chip--o-${o.status}">${ORDER_STATUS[o.status]}</span> ${money(o.total)}</span></li>`).join('')}</ul>` : '<p class="muted small">Aún no hay pedidos.</p>'}
     </section>`;
@@ -449,7 +445,7 @@
     const q = st.q.toLowerCase();
     const cust = realCustomers();
     // En la lista salen TODAS las cuentas (también las de ustedes, marcadas como Admin)
-    const list = st.customers.filter(c => (!q || [c.name, c.email, c.phone].join(' ').toLowerCase().includes(q))
+    const list = st.customers.filter(c => (!q || [c.name, c.nickname, c.email, c.phone].join(' ').toLowerCase().includes(q))
       && (!st.onlyInactive || (!isAdminEmail(c.email) && daysInactive(c) >= INACTIVE_DAYS)));
     const inactiveCount = cust.filter(c => daysInactive(c) >= INACTIVE_DAYS).length;
     const d30 = Date.now() - 30 * 864e5;
@@ -460,17 +456,20 @@
       ${kpi('Con al menos una compra', cust.filter(c => st.orders.some(o => o.user_id === c.id && isPaid(o))).length)}
       ${kpi('Aceptan publicidad', cust.filter(c => c.marketing).length)}
     </div>
-    <section class="card">
-      <div class="card__head"><h2>Movimientos de cuentas</h2><span class="muted small">Registros, inicios de sesión y cambios de contraseña</span></div>
-      ${accountList(st.accounts.slice(0, 40))}
-    </section>
-    <div class="bar"><input class="input" type="search" placeholder="Buscar por nombre, correo o celular…" value="${esc(st.q)}" data-q>
-      <button class="chipbtn ${st.onlyInactive ? 'is-on' : ''}" data-inactive>Inactivos (+${INACTIVE_DAYS} días) <span>${inactiveCount}</span></button></div>
+    <div class="bar"><input class="input" type="search" placeholder="Buscar por nombre, apodo, correo o celular…" value="${esc(st.q)}" data-q>
+      <div class="bar__end">
+        <button class="chipbtn ${st.onlyInactive ? 'is-on' : ''}" data-inactive>Inactivos (+${INACTIVE_DAYS} días) <span>${inactiveCount}</span></button>
+        <button class="btn btn--sm" data-open-log>Movimientos <span class="muted">${st.accounts.length + st.events.filter(e => e.user_id).length}</span></button>
+      </div></div>
     ${list.length ? `<div class="clist">${list.map(c => {
-      const s = customerStats(c);
+      const s = customerStats(c), seen = lastSeen(c);
       return `<button class="crow" data-customer="${esc(c.id)}">
         <span class="crow__avatar">${c.avatar_url ? `<img src="${esc(c.avatar_url)}" alt="">` : esc(displayName(c).charAt(0).toUpperCase())}</span>
-        <span class="crow__main"><b>${esc(displayName(c))}${isAdminEmail(c.email) ? '<span class="tag-admin">Admin</span>' : ''}</b><span class="muted small">${esc(c.email)} · ${c.last_login_at ? 'último inicio ' + date(c.last_login_at) : 'creada ' + date(c.created_at)}</span></span>
+        <span class="crow__main">
+          <b class="crow__name">${esc(displayName(c))}${nickOf(c) ? ` <span class="crow__nick">“${esc(nickOf(c))}”</span>` : ''}${isAdminEmail(c.email) ? '<span class="tag-admin">Admin</span>' : ''}</b>
+          <span class="crow__info">${[c.phone ? '📱 ' + esc(fmtPhone(c.phone)) : '', esc(c.email)].filter(Boolean).join(' · ')}</span>
+          <span class="crow__info crow__info--muted">${seen ? 'En línea ' + ago(seen) : 'Sin ingresos todavía'} · ${c.login_count || 0} ingreso${c.login_count === 1 ? '' : 's'}${daysInactive(c) >= INACTIVE_DAYS && !isAdminEmail(c.email) ? ' · <span class="low">Inactivo</span>' : ''}</span>
+        </span>
         <span class="crow__stat"><b>${s.paid.length}</b><span class="muted small">compras</span></span>
         <span class="crow__stat"><b>${money(s.spent)}</b><span class="muted small">total</span></span>
         <span class="crow__dots" title="Tarjeta SF Club: ${s.inCard} de 10">${Array.from({ length: 10 }, (_, i) => `<i class="${i < s.inCard ? 'on' : ''}"></i>`).join('')}</span>
@@ -484,6 +483,186 @@
     const prod = d.productId ? st.products.find(p => p.id === d.productId)?.name || d.productId : '';
     const extra = [prod, d.size ? `talla ${d.size}` : '', d.q ? `“${d.q}”` : '', d.view || '', d.orderNumber || '', d.total ? money(d.total) : ''].filter(Boolean).join(' · ');
     return `${EVENT_LABEL[e.type] || e.type}${extra ? ` <span class="muted">${esc(extra)}</span>` : ''}`;
+  }
+
+  /* ---------- Ayudas para clientes ---------- */
+  // Última vez en línea: el inicio de sesión o la actividad más reciente (lo que sea más nuevo)
+  function lastSeen(c) {
+    const t = [c.last_login_at, ...st.events.filter(e => e.user_id === c.id).slice(0, 1).map(e => e.created_at), ...st.accounts.filter(a => a.user_id === c.id).slice(0, 1).map(a => a.created_at)]
+      .filter(Boolean).map(x => new Date(x).getTime());
+    return t.length ? new Date(Math.max(...t)) : null;
+  }
+  function ago(d) {
+    const s = (Date.now() - new Date(d).getTime()) / 1000;
+    if (s < 90) return 'hace un momento';
+    if (s < 3600) return `hace ${Math.round(s / 60)} min`;
+    if (s < 86400) return `hace ${Math.round(s / 3600)} h`;
+    if (s < 2 * 86400) return 'ayer';
+    if (s < 30 * 86400) return `hace ${Math.round(s / 86400)} días`;
+    return 'el ' + new Date(d).toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+  const fmtPhone = (p) => { const d = String(p || '').replace(/\D/g, ''); return d.length === 12 && d.startsWith('57') ? `+57 ${d.slice(2, 5)} ${d.slice(5, 8)} ${d.slice(8)}` : (d.length === 10 ? `${d.slice(0, 3)} ${d.slice(3, 6)} ${d.slice(6)}` : p); };
+
+  /* ---------- Movimientos de los clientes (ventana aparte, solo si se abre) ---------- */
+  function allMovements() {
+    const byId = new Map(st.customers.map(c => [c.id, c]));
+    const acc = st.accounts.map(a => {
+      const c = byId.get(a.user_id);
+      const [, label] = ACCOUNT_ACTION[a.action] || ['', a.action];
+      return { at: a.created_at, kind: 'cuenta', type: a.action, label, detail: '', c,
+        name: c ? displayName(c) : (a.name || (a.email ? a.email.split('@')[0] : 'Cliente eliminado')), email: c?.email || a.email || '', phone: c?.phone || '' };
+    });
+    const evs = st.events.filter(e => e.user_id).map(e => {
+      const c = byId.get(e.user_id);
+      return { at: e.created_at, kind: 'tienda', type: e.type, label: EVENT_LABEL[e.type] || e.type, detail: eventText(e).replace(/^[^<]*/, ''), c,
+        name: c ? displayName(c) : 'Cliente', email: c?.email || '', phone: c?.phone || '' };
+    });
+    return [...acc, ...evs];
+  }
+
+  function openLog() {
+    const el = document.createElement('div'); el.className = 'sheet';
+    document.body.appendChild(el); document.body.style.overflow = 'hidden';
+    const close = () => { el.remove(); document.body.style.overflow = ''; };
+    const f = { q: '', from: '', to: '', kind: 'todos', type: 'todos', order: 'new', limit: 150 };
+    const all = allMovements();
+    const types = [...new Map(all.map(m => [m.type, m.label])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
+    el.innerHTML = `
+    <div class="sheet__panel sheet__panel--wide" role="dialog" aria-modal="true" aria-label="Movimientos de los clientes">
+      <div class="sheet__head"><h2>Movimientos de los clientes</h2><button class="btn btn--sm btn--ghost" data-close>Cerrar</button></div>
+      <div class="sheet__body">
+        <div class="logf">
+          <input class="input" type="search" placeholder="Nombre, apodo, correo o celular…" data-lf="q">
+          <label class="field"><span>Desde</span><input class="input" type="date" data-lf="from"></label>
+          <label class="field"><span>Hasta</span><input class="input" type="date" data-lf="to"></label>
+          <label class="field"><span>Tipo</span><select class="select" data-lf="kind"><option value="todos">Todo</option><option value="cuenta">Cuenta (registro, ingresos, contraseña)</option><option value="tienda">Actividad en la tienda</option></select></label>
+          <label class="field"><span>Movimiento</span><select class="select" data-lf="type"><option value="todos">Todos</option>${types.map(([k, l]) => `<option value="${esc(k)}">${esc(l)}</option>`).join('')}</select></label>
+          <label class="field"><span>Orden</span><select class="select" data-lf="order"><option value="new">Más recientes primero</option><option value="old">Más antiguos primero</option><option value="name">Por cliente (A–Z)</option></select></label>
+        </div>
+        <div data-log></div>
+      </div>
+    </div>`;
+    const draw = () => {
+      const q = f.q.toLowerCase(), qDigits = f.q.replace(/\D/g, '');
+      const from = f.from ? new Date(f.from + 'T00:00:00').getTime() : -Infinity, to = f.to ? new Date(f.to + 'T23:59:59').getTime() : Infinity;
+      let rows = all.filter(m => {
+        const t = new Date(m.at).getTime();
+        if (t < from || t > to) return false;
+        if (f.kind !== 'todos' && m.kind !== f.kind) return false;
+        if (f.type !== 'todos' && m.type !== f.type) return false;
+        if (!q) return true;
+        const hay = [m.name, m.c?.nickname, m.email].join(' ').toLowerCase().includes(q);
+        return hay || (qDigits.length >= 3 && String(m.phone).replace(/\D/g, '').includes(qDigits));
+      });
+      rows.sort((a, b) => f.order === 'old' ? new Date(a.at) - new Date(b.at) : f.order === 'name' ? a.name.localeCompare(b.name) || new Date(b.at) - new Date(a.at) : new Date(b.at) - new Date(a.at));
+      const shown = rows.slice(0, f.limit);
+      $('[data-log]', el).innerHTML = `
+        <p class="muted small">${rows.length} movimiento${rows.length === 1 ? '' : 's'}${rows.length > shown.length ? ` · mostrando ${shown.length}` : ''}. La actividad en la tienda solo aparece si el cliente aceptó la analítica (últimos 90 días).</p>
+        ${shown.length ? `<div class="tbl-wrap"><table class="logt"><thead><tr><th>Fecha y hora</th><th>Cliente</th><th>Movimiento</th><th>Detalle</th></tr></thead><tbody>
+          ${shown.map(m => `<tr>
+            <td>${date(m.at)}</td>
+            <td>${m.c ? `<button class="linkbtn" style="padding:0" data-log-customer="${esc(m.c.id)}">${esc(m.name)}</button>` : esc(m.name)}<br><span class="muted small">${esc([m.phone ? fmtPhone(m.phone) : '', m.email].filter(Boolean).join(' · '))}</span></td>
+            <td><span class="chip ${m.kind === 'cuenta' ? 'chip--active' : 'chip--draft'}">${m.kind === 'cuenta' ? 'Cuenta' : 'Tienda'}</span> ${esc(m.label)}</td>
+            <td class="muted small">${m.detail || ''}</td></tr>`).join('')}
+        </tbody></table></div>
+        ${rows.length > shown.length ? '<button class="btn btn--sm btn--ghost" data-log-more style="margin-top:12px">Ver más</button>' : ''}` : '<div class="empty">No hay movimientos con esos filtros.</div>'}`;
+    };
+    el.addEventListener('input', (e) => { const k = e.target.dataset.lf; if (k) { f[k] = e.target.value; f.limit = 150; draw(); } });
+    el.addEventListener('change', (e) => { const k = e.target.dataset.lf; if (k) { f[k] = e.target.value; f.limit = 150; draw(); } });
+    el.addEventListener('click', (e) => {
+      if (e.target === el || e.target.closest('[data-close]')) close();
+      if (e.target.closest('[data-log-more]')) { f.limit += 150; draw(); }
+      const lc = e.target.closest('[data-log-customer]'); if (lc) openCustomer(lc.dataset.logCustomer);
+    });
+    draw();
+    setTimeout(() => $('[data-lf="q"]', el)?.focus(), 50);
+  }
+  app.addEventListener('click', (e) => { if (e.target.closest('[data-open-log]')) openLog(); });
+
+  /* ---------- Mensajes por WhatsApp desde la ficha del cliente ----------
+     El panel redacta el mensaje con los datos reales del cliente; ustedes lo pueden
+     editar y al tocar "Abrir WhatsApp" queda listo para enviar desde su WhatsApp. */
+  const SITE = () => location.origin + location.pathname.replace(/[^/]*$/, '');
+  // Ley 2300 de 2023: publicidad solo L–V 7 a. m.–7 p. m. y sábados 8 a. m.–3 p. m. (nunca domingos ni festivos)
+  function promoHourOk(d = new Date()) {
+    const day = d.getDay(), h = d.getHours() + d.getMinutes() / 60;
+    if (day === 0) return false;
+    if (day === 6) return h >= 8 && h < 15;
+    return h >= 7 && h < 19;
+  }
+  const STATUS_LINE = {
+    pending_payment: 'Lo tenemos reservado y te escribimos para coordinar el pago 🙌',
+    paid: 'Ya recibimos tu pago ✅ y lo estamos preparando con mucho cariño.',
+    shipped: '¡Ya va en camino! 🚚 Pronto lo tienes contigo.',
+    delivered: 'Esperamos que lo estés disfrutando 😎 ¿Nos cuentas qué tal te quedó?',
+    cancelled: 'Quedó cancelado. Si fue un error o quieres hacerlo de nuevo, aquí estamos.',
+    refunded: 'Ya hicimos el reembolso. Cualquier duda, nos escribes.',
+  };
+  function draftMessage(c, type, opt = {}) {
+    const n = nickOf(c) || displayName(c).split(' ')[0];
+    const s = customerStats(c);
+    if (type === 'fidelidad') {
+      const falta = 9 - s.inCard;
+      return `¡Hola ${n}! 👋 Te escribimos de SF Urban. Tu tarjeta SF Club va en *${s.inCard}/10* sellos 🔥 ${s.inCard === 9
+        ? '¡Tu próxima prenda tiene *60 % de descuento*! Se aplica sola en tu carrito con tu sesión iniciada.'
+        : `Te ${falta === 1 ? 'falta 1 prenda' : `faltan ${falta} prendas`} para que la siguiente te salga con *60 % de descuento*.`} Mira lo nuevo aquí 👉 ${SITE()} ¡Gracias por ser parte del club!`;
+    }
+    if (type === 'compras') {
+      const o = s.orders[0];
+      if (!o) return `¡Hola ${n}! 👋 Te escribimos de SF Urban. Gracias por crear tu cuenta 🙌 Cuando quieras estrenar algo, mira el catálogo aquí 👉 ${SITE()} Cualquier duda, nos escribes por aquí.`;
+      return `¡Hola ${n}! 👋 Te escribimos de SF Urban sobre tu pedido *${o.number}* (${(o.items || []).map(i => `${i.qty} × ${i.name}, talla ${i.size}`).join('; ')}). ${STATUS_LINE[o.status] || ''} Cualquier duda, responde este mensaje. ¡Gracias por tu compra! 🖤`;
+    }
+    if (type === 'descuento') {
+      const val = opt.kind === 'valor' ? money(+opt.amount || 0) : `${+opt.amount || 0} %`;
+      return `¡Hola ${n}! 🎁 Tenemos un regalo para ti: *${val} de descuento* ${opt.what || 'en tu próxima compra'}${opt.code ? ` con el código *${opt.code.toUpperCase()}*` : ''}${opt.until ? `, válido hasta el ${new Date(opt.until + 'T12:00:00').toLocaleDateString('es-CO', { day: 'numeric', month: 'long' })}` : ''}. Úsalo aquí 👉 ${SITE()} ¡Corre que vuela! 🔥\n\nSi no quieres recibir más promociones por WhatsApp, respóndenos "NO" y listo.`;
+    }
+    return `¡Hola ${n}! 👋 Te escribimos de SF Urban. `;
+  }
+
+  function composeMessage(c, type) {
+    const promo = type === 'fidelidad' || type === 'descuento';
+    const titles = { fidelidad: 'Mensaje de fidelidad', compras: 'Mensaje sobre sus compras', descuento: 'Enviar un descuento', libre: 'Mensaje libre' };
+    const opt = { kind: 'porcentaje', amount: 10, what: 'en tu próxima compra', code: '', until: '' };
+    const m = document.createElement('div'); m.className = 'ask';
+    const blocked = promo && !c.whatsapp_optin;
+    m.innerHTML = `<div class="ask__box ask__box--wide" role="dialog" aria-modal="true">
+      <p><b>${titles[type]}</b> para ${esc(displayName(c))} · ${esc(fmtPhone(c.phone))}</p>
+      ${blocked ? `<p class="warnbox">⚠️ Este cliente <b>no autorizó</b> promociones por WhatsApp. Por ley (Ley 1581 y Ley 2300) no se le pueden enviar descuentos ni publicidad por este medio.</p>` : ''}
+      ${type === 'descuento' && !blocked ? `<div class="disc">
+        <label class="field"><span>Tipo</span><select class="select" data-o="kind"><option value="porcentaje">Porcentaje (%)</option><option value="valor">Valor en pesos</option></select></label>
+        <label class="field"><span>Cuánto</span><input class="input" type="number" min="1" data-o="amount" value="10"></label>
+        <label class="field"><span>En qué</span><input class="input" data-o="what" value="en tu próxima compra" maxlength="60"></label>
+        <label class="field"><span>Código (opcional)</span><input class="input" data-o="code" maxlength="20" placeholder="Ej. BLACKFRIDAY"></label>
+        <label class="field"><span>Válido hasta (opcional)</span><input class="input" type="date" data-o="until"></label>
+      </div>
+      <p class="muted small" style="margin:0 0 10px">La tienda todavía no aplica códigos sola: el descuento lo aplican ustedes al coordinar el pago del pedido.</p>` : ''}
+      ${blocked ? '' : `<label class="field"><span>Mensaje (lo puedes editar)</span><textarea class="textarea" data-msg-text rows="7">${esc(draftMessage(c, type, opt))}</textarea></label>
+      ${promo && !promoHourOk() ? '<p class="warnbox">🕐 Por la Ley 2300, las promociones solo se envían de lunes a viernes de 7 a. m. a 7 p. m. y sábados de 8 a. m. a 3 p. m. (nunca domingos ni festivos). Mejor envíalo en ese horario.</p>' : ''}`}
+      <div class="ask__btns"><button class="btn btn--ghost" data-no>Cerrar</button>${blocked ? '' : '<a class="btn btn--wa" href="#" target="_blank" rel="noopener" data-send>Abrir WhatsApp</a>'}</div>
+    </div>`;
+    document.body.appendChild(m);
+    const ta = m.querySelector('[data-msg-text]');
+    let edited = false;
+    ta?.addEventListener('input', () => { edited = true; });
+    m.addEventListener('input', (e) => {
+      const k = e.target.dataset.o; if (!k) return;
+      opt[k] = e.target.value;
+      if (!edited) ta.value = draftMessage(c, type, opt); // mientras no lo hayan editado a mano, se actualiza solo
+    });
+    m.addEventListener('change', (e) => { const k = e.target.dataset.o; if (k) { opt[k] = e.target.value; if (!edited) ta.value = draftMessage(c, type, opt); } });
+    m.addEventListener('click', (e) => {
+      const send = e.target.closest('[data-send]');
+      if (send) {
+        const text = ta.value.trim();
+        if (!text) { e.preventDefault(); toast('Escribe el mensaje', true); return; }
+        send.href = `https://wa.me/${waNumber(c.phone)}?text=${encodeURIComponent(text)}`;
+        setTimeout(() => m.remove(), 300);
+        toast('WhatsApp abierto con el mensaje listo ✓');
+        return;
+      }
+      if (e.target.closest('[data-no]') || e.target === m) m.remove();
+    });
+    setTimeout(() => (ta || m.querySelector('[data-no]'))?.focus(), 50);
   }
 
   /* ---------- Clientes inactivos y eliminación de datos ---------- */
@@ -541,29 +720,47 @@
     el.addEventListener('click', (e) => {
       if (e.target === el || e.target.closest('[data-close]')) close();
       if (e.target.closest('[data-del-customer]')) deleteCustomer(c, close);
+      const mb = e.target.closest('[data-msg]'); if (mb) composeMessage(c, mb.dataset.msg);
     });
     const cons = st.consents.filter(x => x.email && x.email === c.email);
-    const inactiveDays = daysInactive(c);
+    const inactiveDays = daysInactive(c), seen = lastSeen(c);
     const stamps = Array.from({ length: 10 }, (_, i) => `<span class="stamp ${i < s.inCard ? 'is-on' : ''} ${i === 9 ? 'is-reward' : ''}">${i === 9 ? '60%' : `<img src="${LOGO}" alt="">`}</span>`).join('');
     const addr = c.address ? [c.address.line1, c.address.line2, c.address.city, c.address.region].filter(Boolean).join(', ') : '';
     el.innerHTML = `
     <div class="sheet__panel" role="dialog" aria-modal="true" aria-label="Cliente">
       <div class="sheet__head"><h2>${esc(displayName(c))}${isAdminEmail(c.email) ? '<span class="tag-admin">Admin</span>' : ''}</h2><button class="btn btn--sm btn--ghost" data-close>Cerrar</button></div>
       <div class="sheet__body">
+        <section class="cust-hero">
+          <span class="cust-hero__av">${c.avatar_url ? `<img src="${esc(c.avatar_url)}" alt="Foto de perfil">` : esc(displayName(c).charAt(0).toUpperCase())}</span>
+          <div>
+            <h3 class="cust-hero__name">${esc(displayName(c))}${nickOf(c) ? ` <span class="crow__nick">“${esc(nickOf(c))}”</span>` : ''}</h3>
+            <p class="crow__info">${[c.phone ? '📱 ' + esc(fmtPhone(c.phone)) : '', esc(c.email)].filter(Boolean).join(' · ')}</p>
+            <p class="crow__info crow__info--muted">Cliente desde ${new Date(c.created_at).toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+          </div>
+        </section>
+        <div class="kpis kpis--3">
+          ${kpi('En línea', seen ? ago(seen) : '—', seen ? date(seen) : 'aún no ha ingresado')}
+          ${kpi('Veces que ha ingresado', c.login_count || 0, c.last_login_at ? 'último: ' + date(c.last_login_at) : '')}
+          ${kpi('Sin actividad', `${inactiveDays} día${inactiveDays === 1 ? '' : 's'}`, inactiveDays >= INACTIVE_DAYS ? 'inactivo' : 'activo', inactiveDays >= INACTIVE_DAYS ? 'kpi--warn' : '')}
+        </div>
+        ${isAdminEmail(c.email) ? '' : `<section class="group">
+          <h3>Enviar mensaje por WhatsApp</h3>
+          ${waNumber(c.phone) ? `<div class="msg-actions">
+            <button class="btn btn--sm" data-msg="fidelidad">🎟️ Fidelidad</button>
+            <button class="btn btn--sm" data-msg="compras">🛍️ Compras</button>
+            <button class="btn btn--sm" data-msg="descuento">🎁 Descuento</button>
+            <button class="btn btn--sm" data-msg="libre">✍️ Mensaje libre</button>
+          </div>
+          <p class="muted small" style="margin:0">${c.whatsapp_optin ? '✅ Autorizó avisos y promociones por WhatsApp.' : '⚠️ No autorizó promociones por WhatsApp: puedes escribirle sobre sus compras o responderle, pero no enviarle descuentos ni publicidad.'}</p>`
+          : '<p class="muted small" style="margin:0">Este cliente no tiene celular registrado.</p>'}
+        </section>`}
         <section class="group">
           <h3>Datos</h3>
-          ${c.avatar_url ? `<img class="cust-photo" src="${esc(c.avatar_url)}" alt="Foto de perfil">` : ''}
           <dl class="dl">
-            <dt>Apodo</dt><dd>${esc(nickOf(c) || '—')}</dd>
-            <dt>Correo</dt><dd>${esc(c.email)}</dd>
-            <dt>Celular</dt><dd>${esc(c.phone || '—')}</dd>
             <dt>Avisos por WhatsApp</dt><dd>${c.whatsapp_optin ? '<span class="yes">Autorizados</span>' : '<span class="muted">No autorizados</span>'}</dd>
-            <dt>Sin actividad</dt><dd>${inactiveDays} día${inactiveDays === 1 ? '' : 's'}${inactiveDays >= INACTIVE_DAYS ? ' <span class="chip chip--o-cancelled">Inactivo</span>' : ''}</dd>
+            <dt>Publicidad por correo</dt><dd>${c.marketing ? '<span class="yes">Autorizada</span>' : '<span class="muted">No autorizada</span>'}</dd>
             <dt>Dirección</dt><dd>${esc(addr || '—')}</dd>
             <dt>Cuenta creada</dt><dd>${date(c.created_at)}</dd>
-            <dt>Último inicio de sesión</dt><dd>${c.last_login_at ? date(c.last_login_at) : '—'}</dd>
-            <dt>Inicios de sesión</dt><dd>${c.login_count || 0}</dd>
-            <dt>Publicidad</dt><dd>${c.marketing ? '<span class="yes">Autorizada</span>' : '<span class="muted">No autorizada</span>'}</dd>
           </dl>
         </section>
         <div class="kpis kpis--3">
@@ -582,7 +779,7 @@
         </section>
         <section class="group">
           <h3>Movimientos de la cuenta</h3>
-          ${accountList(st.accounts.filter(a => a.user_id === c.id).slice(0, 50), { withWho: false })}
+          ${accountList(st.accounts.filter(a => a.user_id === c.id).sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).slice(0, 50), { withWho: false })}
         </section>
         <section class="group">
           <h3>Actividad en la tienda</h3>
