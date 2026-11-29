@@ -50,7 +50,7 @@
             <div class="pay-opts pay-opts--choose" role="radiogroup" aria-label="Método de pago">
               ${SF.PAY_METHODS.map(m => `<label class="pay-opt ${m.soon ? 'is-soon' : ''}"><input type="radio" name="payment" value="${m.id}" ${m.soon ? 'disabled' : ''}><span class="pay-opt__t">${m.icon} ${m.label}</span><small>${m.soon ? 'Próximamente' : m.hint}</small></label>`).join('')}
             </div>
-            <p class="notice" style="margin-top:14px">Tu pedido queda <strong>reservado</strong> y te escribimos por WhatsApp para coordinar el pago y la entrega.</p>
+            <p class="notice" style="margin-top:14px">${SF.config.pagosEnLinea ? '💳 <strong>Pago en línea:</strong> pagas en la ventana segura de Wompi (Bancolombia); SF Urban nunca ve ni guarda los datos de tu tarjeta. Con los otros medios, tu pedido queda <strong>reservado</strong> y te escribimos por WhatsApp para coordinar el pago.' : 'Tu pedido queda <strong>reservado</strong> y te escribimos por WhatsApp para coordinar el pago y la entrega.'} Si pagas con medios electrónicos, tienes derecho a la <a href="${SF.config.legal.docs.reembolsos}#reversion" target="_blank" rel="noopener">reversión del pago</a>.</p>
           </div>
           <div class="panel">
             <h2><i>4</i>Confirmación</h2>
@@ -108,6 +108,9 @@
     let order;
     try { order = await SF.orders.create({ customer: { name: d.name, email: d.email, phone: d.phone }, address, notes: d.notes, paymentMethod: d.payment }); }
     catch (ex) { err.textContent = ex.message; btn.disabled = false; return; }
+
+    // Pago en línea: el pedido ya quedó reservado; ahora se va a la ventana segura de Wompi
+    if (d.payment === 'wompi') return goPay(order, d.email);
     root.innerHTML = `
       <div class="success" style="padding-top:calc(var(--header-h) + 60px)">
         <div class="success__check"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
@@ -121,6 +124,29 @@
       </div>`;
     $('[data-reg]')?.addEventListener('click', () => SF.openAuth('register'));
     scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  // Lleva a Wompi. Si algo falla, el pedido sigue reservado y se puede reintentar.
+  async function goPay(order, email) {
+    root.innerHTML = `
+      <div class="success" style="padding-top:calc(var(--header-h) + 60px)">
+        <div class="paygo"><span class="spin-lg"></span></div>
+        <span class="eyebrow">Pedido ${esc(order.number)} · ${SF.money(order.total)}</span>
+        <h1 class="display h-m">Te llevamos al <span class="serif">pago seguro</span></h1>
+        <p class="muted" style="max-width:480px" data-paymsg>Estamos abriendo la ventana de Wompi (Bancolombia). Ahí pagas con tarjeta, PSE, Nequi o Bancolombia. SF Urban nunca ve los datos de tu tarjeta.</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center" data-payactions hidden>
+          <button class="btn btn--accent" data-payretry>Intentar pagar de nuevo</button>
+          <a class="btn btn--ghost" href="index.html#perfil">Ver mis pedidos</a>
+        </div>
+      </div>`;
+    scrollTo({ top: 0, behavior: 'smooth' });
+    const fail = (msg) => {
+      $('.paygo').innerHTML = '⚠️';
+      $('[data-paymsg]').innerHTML = `${esc(msg)} Tu pedido <b>${esc(order.number)}</b> quedó reservado: puedes pagarlo ahora o más tarde desde <b>Perfil → Pedidos</b>.`;
+      $('[data-payactions]').hidden = false;
+    };
+    $('[data-payretry]')?.addEventListener('click', () => goPay(order, email));
+    try { await SF.payOnline(order.number, email); } catch (e) { fail(e.message); }
   }
 
   render();

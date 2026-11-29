@@ -498,6 +498,17 @@
     pending_payment: ['❌', 'No ha pagado', 'warn'], paid: ['✅', 'Pagado', 'ok'], shipped: ['✅', 'Pagado · enviado', 'ok'],
     delivered: ['✅', 'Pagado · entregado', 'ok'], cancelled: ['🚫', 'Cancelado', 'muted'], refunded: ['↩️', 'Reembolsado', 'muted'],
   };
+  // Datos del pago en línea (los escribe SOLO el servidor tras verificar con Wompi)
+  const WOMPI_STATE = { STARTED: 'Abrió el pago, aún no paga', PENDING: 'Pendiente en el banco', APPROVED: 'Aprobado', DECLINED: 'Rechazado', VOIDED: 'Anulado', ERROR: 'Error' };
+  const WOMPI_METHOD = { CARD: 'Tarjeta', PSE: 'PSE', NEQUI: 'Nequi', BANCOLOMBIA_TRANSFER: 'Botón Bancolombia', BANCOLOMBIA_QR: 'QR Bancolombia', DAVIPLATA: 'Daviplata', BANCOLOMBIA_COLLECT: 'Corresponsal Bancolombia' };
+  function wompiText(o) {
+    const p = o.payment_info; if (o.payment_method !== 'wompi' || !p) return '';
+    return [WOMPI_STATE[p.status] || p.status, p.method_type ? (WOMPI_METHOD[p.method_type] || p.method_type) : '', p.txn_id ? `transacción ${p.txn_id}` : ''].filter(Boolean).join(' · ');
+  }
+  function wompiBlock(o) {
+    const p = o.payment_info; if (o.payment_method !== 'wompi' || !p) return '';
+    return `<p class="small">💳 Wompi: <b>${esc(WOMPI_STATE[p.status] || p.status || '—')}</b>${p.method_type ? ` · ${esc(WOMPI_METHOD[p.method_type] || p.method_type)}` : ''}${p.txn_id ? `<br><span class="muted">Transacción ${esc(p.txn_id)}</span>` : ''}${p.at ? `<br><span class="muted">${date(p.at)}</span>` : ''}</p>${p.alerta ? `<p class="small" style="color:var(--accent)">⚠️ ${esc(p.alerta)}</p>` : ''}`;
+  }
   const addrText = (a) => a ? [a.line1, a.line2, a.city, a.region].filter(Boolean).join(', ') : '';
   const seenAt = () => { try { return localStorage.getItem(SEEN_KEY) || ''; } catch { return ''; } };
   const isNewSince = (o, s) => !s || new Date(o.created_at).getTime() > new Date(s).getTime();
@@ -525,6 +536,7 @@
       ``,
       `💳 Método de pago: *${payLabel(o.payment_method).replace(/^\S+\s/, '')}*`,
       `${ic} Estado del pago: *${state}*`,
+      wompiText(o) ? `🔐 Wompi: ${wompiText(o)}` : null,
       `📍 Dirección: ${addrText(o.address) || 'No registrada'}`,
       o.notes ? `📝 Nota: ${o.notes}` : null,
     ].filter(x => x !== null).join('\n');
@@ -554,6 +566,7 @@
         <section><h4>Entrega</h4>
           <p class="small">📍 ${esc(addrText(o.address) || 'Sin dirección')}</p>
           ${o.notes ? `<p class="small">📝 ${esc(o.notes)}</p>` : ''}
+          ${wompiBlock(o)}
         </section>
         <section class="buy__items"><h4>Prendas</h4>
           <ul>${(o.items || []).map(i => `<li><span>${esc(i.qty)} × ${esc(i.name)} <span class="muted">· talla ${esc(i.size)}</span></span><span>${money(i.unitPrice * i.qty)}</span></li>`).join('')}</ul>
@@ -1346,7 +1359,7 @@
         ${o.discount ? `<div class="loyal-note small"><b>Tarjeta SF Club: −${money(o.discount)}</b> (${esc(o.loyalty?.discountedUnits ?? 1)} prenda${(o.loyalty?.discountedUnits ?? 1) > 1 ? 's' : ''} al ${esc(o.loyalty?.pct ?? 60)} %).
           ${o.loyalty?.verificado ? `Verificado por la base de datos: el cliente tenía <b>${esc(o.loyalty.stampsBefore)}</b> prendas pagadas.` : `Verifica antes de cobrar: el cliente dice tener <b>${esc(o.loyalty?.stampsBefore ?? '?')}</b> prendas.`}</div>` : ''}
         <div class="order__head">
-          <span>Total <strong>${money(o.total)}</strong> <span class="muted small">(envío ${money(o.shipping)})</span> · <span class="paymethod">${esc(payLabel(o.payment_method))}</span></span>
+          <span>Total <strong>${money(o.total)}</strong> <span class="muted small">(envío ${money(o.shipping)})</span> · <span class="paymethod">${esc(payLabel(o.payment_method))}</span>${wompiText(o) ? ` <span class="muted small">· ${esc(wompiText(o))}</span>` : ''}</span>
           <select class="select" data-ostatus="${esc(o.id)}" aria-label="Estado del pedido">${Object.entries(ORDER_STATUS).map(([k, l]) => `<option value="${k}" ${o.status === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
         </div>
       </article>`;

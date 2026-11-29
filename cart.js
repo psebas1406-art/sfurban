@@ -99,6 +99,28 @@
     },
   };
 
+  /* ---------- Pago en línea con Wompi ----------
+     Pide al servidor el enlace de pago FIRMADO (el monto lo pone el servidor desde la
+     base de datos) y lleva al cliente a la ventana segura de Wompi. */
+  SF.payOnline = async (number, email) => {
+    if (!SF.config.pagosEnLinea) throw new Error('Los pagos en línea aún no están activos.');
+    const ctrl = new AbortController(); const to = setTimeout(() => ctrl.abort(), 70000); // el servidor gratis puede tardar en despertar
+    try {
+      const r = await fetch(SF.config.agentUrl + '/pago/iniciar', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctrl.signal,
+        body: JSON.stringify({ number, email: String(email || '').trim().toLowerCase() }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.url || !/^https:\/\/checkout\.wompi\.co\/p\/\?/.test(j.url)) throw new Error(j.error || 'No pudimos abrir el pago. Intenta de nuevo.');
+      SF.track?.('payment_started', { orderNumber: number, provider: 'wompi' });
+      try { sessionStorage.setItem('sf-pay', JSON.stringify({ number, email })); } catch {} // para reintentar desde pago.html
+
+      location.href = j.url;
+    } catch (e) {
+      throw new Error(e.name === 'AbortError' ? 'El pago está tardando en responder. Intenta de nuevo en un momento.' : e.message);
+    } finally { clearTimeout(to); }
+  };
+
   SF.orders = {
     // Crea el pedido en estado "pendiente de pago". La pasarela de pago
     // (Wompi / Mercado Pago / PayU / Stripe…) se conectará en este punto.

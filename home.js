@@ -187,7 +187,7 @@
       const initials = ((u.name || u.email || '?').trim().split(/\s+/).map(s => s[0]).slice(0, 2).join('') || '?').toUpperCase();
       const statusTxt = { pending_payment: 'Pendiente de pago', paid: 'Pagado', shipped: 'Enviado', delivered: 'Entregado', cancelled: 'Cancelado' };
       const panes = {
-        pedidos: orders.length ? `<div class="panel">${orders.map(o => `<div class="order"><div><strong>${esc(o.number)}</strong> <span class="muted">· ${new Date(o.createdAt).toLocaleDateString('es')}</span><br><span class="muted">${o.items.map(i => `${esc(i.name)} (${esc(i.size)}) x${i.qty}`).join(', ')}</span></div><div style="text-align:right"><strong>${SF.money(o.total)}</strong><br><span class="status">${statusTxt[o.status] || o.status}</span></div></div>`).join('')}</div>`
+        pedidos: orders.length ? `<div class="panel">${orders.map(o => `<div class="order"><div><strong>${esc(o.number)}</strong> <span class="muted">· ${new Date(o.createdAt).toLocaleDateString('es')}</span><br><span class="muted">${o.items.map(i => `${esc(i.name)} (${esc(i.size)}) x${i.qty}`).join(', ')}</span></div><div style="text-align:right"><strong>${SF.money(o.total)}</strong><br><span class="status">${statusTxt[o.status] || o.status}</span>${o.status === 'pending_payment' && SF.config.pagosEnLinea ? `<br><button class="btn btn--accent btn--sm order-pay" data-paynow="${esc(o.number)}">💳 Pagar ahora</button>` : ''}</div></div>`).join('')}</div>`
           : empty('box', 'Sin pedidos todavía', 'Cuando compres, verás aquí el estado de cada pedido.', `<button class="btn btn--ghost" data-go="explorar">Explorar</button>`),
         datos: `<div class="panel"><form class="form" data-profile>
             <div class="form-row"><label>Nombre<input name="name" value="${esc(u.name)}" required></label><label>Apodo <span class="muted">(cómo te llamamos en la tienda)</span><input name="nickname" maxlength="30" value="${esc(u.nickname || '')}" placeholder="${esc(String(u.name || '').split(' ')[0])}"></label></div>
@@ -304,6 +304,15 @@
   });
 
   /* ---------------- Interacciones ---------------- */
+  // Pagar en línea un pedido que quedó pendiente
+  view.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-paynow]'); if (!b) return;
+    const u = SF.auth.user(); if (!u) return;
+    b.disabled = true; const txt = b.textContent; b.textContent = 'Abriendo el pago…';
+    const o = SF.orders.mine().find(x => x.number === b.dataset.paynow);
+    try { await SF.payOnline(b.dataset.paynow, o?.customer?.email || u.email); }
+    catch (ex) { b.disabled = false; b.textContent = txt; SF.toast(ex.message, 'err'); }
+  });
   view.addEventListener('click', (e) => {
     const t = e.target.closest('[data-go],[data-cat-go],[data-ex-cat],[data-ex-size],[data-notify],[data-auth],[data-ptab],[data-export],[data-delete-account]');
     if (!t) return;

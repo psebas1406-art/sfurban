@@ -20,6 +20,9 @@ SF.config = {
   // Asistente de IA (servidor en Render). El chat de la web le habla a {agentUrl}/chat
   agentUrl: 'https://sfurban-agente.onrender.com',
 
+  // Pagos en línea (Wompi). false = la opción sale como "Próximamente".
+  pagosEnLinea: false,
+
   // Celulares de los administradores: reciben el aviso de cada compra nueva (con indicativo, sin +)
   adminWhatsapp: ['573125509318', '15219633472'],
 
@@ -44,8 +47,8 @@ SF.config = {
     telefono: '312 550 9318 / 15219633472',
     // Cada documento tiene versión: si cambia el texto, se sube la versión y se pide aceptarlo de nuevo.
     versions: {
-      terminos: 'T&C v1.1 · 2026-11-28',
-      privacidad: 'Privacidad v2.3 · 2026-11-28',
+      terminos: 'T&C v1.2 · 2026-11-28',
+      privacidad: 'Privacidad v2.4 · 2026-11-28',
       cookies: 'Cookies v1.0 · 2026-11-27',
       reembolsos: 'Reembolsos v1.0 · 2026-11-27',
     },
@@ -99,7 +102,8 @@ SF.PAY_METHODS = [
   { id: 'contraentrega', icon: '💵', label: 'Contra entrega', hint: 'Pagas en efectivo cuando recibes tu pedido' },
   { id: 'transferencia', icon: '📱', label: 'Nequi, Daviplata o transferencia', hint: 'Te enviamos los datos por WhatsApp para pagar' },
   { id: 'efectivo', icon: '🤝', label: 'Efectivo en persona', hint: 'Pagas en efectivo cuando te lo entregamos en persona' },
-  { id: 'tarjeta', icon: '💳', label: 'Tarjeta o PSE', hint: 'Pago en línea', soon: true },
+  // Pago en línea con Wompi: se activa poniendo pagosEnLinea: true (después de configurar las llaves en Render)
+  { id: 'wompi', icon: '💳', label: 'Pagar en línea', hint: 'Tarjeta débito o crédito, PSE, Nequi o Bancolombia · pago seguro con Wompi', online: true, get soon() { return !SF.config.pagosEnLinea; } },
 ];
 
 SF.money = (n) => new Intl.NumberFormat(SF.config.currency.locale, {

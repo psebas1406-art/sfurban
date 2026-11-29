@@ -876,3 +876,10 @@ html.intro-on:not(.intro-reveal) .cookie-banner { display: none; }
 }
 html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
 html.reduce-motion [data-reveal], html.reduce-motion .app-enter > * { opacity: 1 !important; transform: none !important; }
+
+/* ---------- Pago en línea (Wompi) ---------- */
+.paygo{width:72px;height:72px;margin:0 auto 6px;display:grid;place-items:center;font-size:34px;border-radius:50%;background:var(--surface);border:1px solid var(--line)}
+.spin-lg{width:34px;height:34px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--accent);animation:sfspin .8s linear infinite}
+@keyframes sfspin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin-lg{animation-duration:2.4s}}
+.order-pay{margin-top:10px}
