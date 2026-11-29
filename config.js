@@ -20,8 +20,12 @@ SF.config = {
   // Asistente de IA (servidor en Render). El chat de la web le habla a {agentUrl}/chat
   agentUrl: 'https://sfurban-agente.onrender.com',
 
-  // Pagos en línea (Wompi). false = la opción sale como "Próximamente".
-  pagosEnLinea: false,
+  // Pagos en línea (Wompi).
+  //   false     = la opción sale como "Próximamente" para todos.
+  //   'pruebas' = solo la ven quienes abran la tienda con ?pagopruebas=1 (para probar con llaves de PRUEBA).
+  //               Se quita con ?pagopruebas=0. Los clientes siguen viendo "Próximamente".
+  //   true      = activo para todos (solo con llaves de PRODUCCIÓN en Render).
+  pagosEnLinea: 'pruebas',
 
   // Celulares de los administradores: reciben el aviso de cada compra nueva (con indicativo, sin +)
   adminWhatsapp: ['573125509318', '15219633472'],
@@ -96,6 +100,19 @@ SF.config = {
   defaults: { palette: 'oficial', font: 'oficial' },
   showStylePanel: false,
 };
+
+// Modo 'pruebas': el pago en línea solo se activa en el navegador de quien prueba
+(function () {
+  if (SF.config.pagosEnLinea !== 'pruebas') { SF.config.pagosEnLinea = SF.config.pagosEnLinea === true; return; }
+  let on = false;
+  try {
+    const q = new URLSearchParams(location.search);
+    if (q.has('pagopruebas')) { if (q.get('pagopruebas') === '0') localStorage.removeItem('sf-pago-pruebas'); else localStorage.setItem('sf-pago-pruebas', '1'); }
+    on = localStorage.getItem('sf-pago-pruebas') === '1';
+  } catch {}
+  SF.config.pagosEnLinea = on;
+  SF.config.pagosModoPruebas = on;
+})();
 
 // Métodos de pago que el cliente elige al reservar (los usa la tienda y el panel)
 SF.PAY_METHODS = [

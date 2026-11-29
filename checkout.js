@@ -18,6 +18,7 @@
     const u = SF.auth.user() || {}; const a = u.address || {}; const t = SF.cart.totals();
     root.innerHTML = `
       <div class="page-head"><span class="eyebrow">Paso final</span><h1 class="display h-m mt-1">${SF.auth.nick() ? `Ya casi es tuyo, <span class="serif">${esc(SF.auth.nick())}</span>` : 'Finalizar <span class="serif">compra</span>'}</h1></div>
+      ${SF.config.pagosModoPruebas ? '<p class="notice" style="margin-bottom:16px">🧪 <strong>Modo pruebas de pago activo en este navegador.</strong> Con Wompi en pruebas no se cobra dinero real. Para salir, abre la tienda con <code>?pagopruebas=0</code>.</p>' : ''}
       <div class="checkout">
         <form class="form" data-form novalidate>
           ${u.id ? '' : `<div class="notice">¿Ya tienes cuenta? <button type="button" class="link-btn" data-login>Inicia sesión</button> para guardar tu pedido y tus datos.</div>`}
