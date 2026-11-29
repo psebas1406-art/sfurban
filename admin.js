@@ -737,7 +737,12 @@
     if (s < 30 * 86400) return `hace ${Math.round(s / 86400)} días`;
     return 'el ' + new Date(d).toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' });
   }
-  const fmtPhone = (p) => { const d = String(p || '').replace(/\D/g, ''); return d.length === 12 && d.startsWith('57') ? `+57 ${d.slice(2, 5)} ${d.slice(5, 8)} ${d.slice(8)}` : (d.length === 10 ? `${d.slice(0, 3)} ${d.slice(3, 6)} ${d.slice(6)}` : p); };
+  const fmtPhone = (p) => {
+    const d = String(p || '').replace(/\D/g, '');
+    if (d.length === 12 && d.startsWith('57')) return `+57 ${d.slice(2, 5)} ${d.slice(5, 8)} ${d.slice(8)}`;
+    if (d.startsWith('49') && d.length >= 12) return `+49 ${d.slice(2, 6)} ${d.slice(6)}`; // Alemania
+    return d.length === 10 ? `${d.slice(0, 3)} ${d.slice(3, 6)} ${d.slice(6)}` : p;
+  };
 
   /* ---------- Movimientos de los clientes (ventana aparte, solo si se abre) ---------- */
   function allMovements() {

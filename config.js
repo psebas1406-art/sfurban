@@ -28,7 +28,7 @@ SF.config = {
   pagosEnLinea: 'pruebas',
 
   // Celulares de los administradores: reciben el aviso de cada compra nueva (con indicativo, sin +)
-  adminWhatsapp: ['573125509318', '15219633472'],
+  adminWhatsapp: ['573125509318', '4915219633472'], // +57 312 550 9318 (Colombia) · +49 1521 9633472 (Alemania)
 
   // Base de datos (Supabase). La tienda lee de aquí el inventario que cambian en admin.html.
   // La "anon key" es PÚBLICA a propósito: solo permite lo que las reglas (RLS) dejan
@@ -48,7 +48,7 @@ SF.config = {
     documento: 'C.C. 1099342499',
     direccion: 'Piedecuesta',
     ciudad: 'Santander, Colombia',
-    telefono: '312 550 9318 / 15219633472',
+    telefono: '+57 312 550 9318 / +49 1521 9633472',
     // Cada documento tiene versión: si cambia el texto, se sube la versión y se pide aceptarlo de nuevo.
     versions: {
       terminos: 'T&C v1.2 · 2026-11-28',
