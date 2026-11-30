@@ -12,7 +12,8 @@
   const soon = () => SF.catalog.filter(p => p.status !== 'active');
   const catLabel = (id) => SF.categories.find(c => c.id === id)?.label || '';
 
-  SF.runIntro({ onDone: () => requestAnimationFrame(() => app.classList.add('is-in')) });
+  const startIntro = (o = {}) => SF.runIntro({ ...o, onDone: () => requestAnimationFrame(() => app.classList.add('is-in')) });
+  SF.runWelcome ? SF.runWelcome(startIntro) : startIntro();
 
   /* ---------------- Piezas reutilizables ---------------- */
   const card = (p) => {

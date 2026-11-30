@@ -15,9 +15,10 @@
   // Ejecuta una animación y continúa aunque el navegador no resuelva .finished (pestañas en segundo plano)
   const run = (elm, frames, opts) => { const a = elm.animate(frames, { fill: 'forwards', ...opts }); return Promise.race([a.finished.catch(() => {}), wait(opts.duration + 120)]); };
 
-  SF.runIntro = ({ onDone }) => {
+  SF.runIntro = ({ onDone, fromWelcome = false }) => {
     const cfg = SF.config.intro || {};
-    const force = new URLSearchParams(location.search).has('intro');
+    // Quien toca "Nuestro catálogo" en el menú de bienvenida siempre ve el video
+    const force = fromWelcome || new URLSearchParams(location.search).has('intro');
     let seen = false; try { seen = sessionStorage.getItem('sf-intro') === '1'; } catch {}
     const wantsIntro = SF.db.kv.get('pref:introOn', true), wantsSound = SF.db.kv.get('pref:introSound', true);
     if (!cfg.enabled || (!force && (seen || !wantsIntro))) { onDone(false); return; }

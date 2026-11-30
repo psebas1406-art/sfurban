@@ -85,12 +85,51 @@
     </svg>
     <nav class="dock" aria-label="Navegación principal" data-dock>
       <span class="dock__pill" data-dock-pill aria-hidden="true"></span>
-      ${SF.views.map(v => `
-        <a class="dock__item" href="index.html#${v.id}" data-dock-item="${v.id}" aria-label="${v.label}">
+      ${SF.views.map((v, i) => `
+        <a class="dock__item" style="--i:${i}" href="index.html#${v.id}" data-dock-item="${v.id}" aria-label="${v.label}">
           <span class="dock__ico">${icon[v.icon]}${v.id === 'carrito' ? '<span class="badge" data-cart-count hidden>0</span>' : ''}${v.id === 'favoritos' ? '<span class="badge badge--soft" data-wish-count hidden>0</span>' : ''}${v.id === 'perfil' ? '<span class="dot" data-user-dot hidden></span>' : ''}</span>
           <span class="dock__lbl">${v.label}</span>
         </a>`).join('')}
-    </nav>`;
+    </nav>
+    <button class="dock-handle" type="button" data-dock-handle aria-label="Mostrar el menú" aria-expanded="true" tabindex="-1">
+      <span class="dock-handle__lines" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span class="badge" data-cart-count hidden>0</span>
+    </button>`;
+  }
+
+  /* ---------- Barra que se esconde al bajar ----------
+     Al deslizar hacia abajo la barra se va hacia la derecha y queda una pestaña con tres
+     líneas. Tocándola (o volviendo arriba del todo) la barra regresa. */
+  function autoHideDock() {
+    const root = document.documentElement, dockEl = $('[data-dock]'), handle = $('[data-dock-handle]');
+    if (!dockEl || !handle) return;
+    let lastY = scrollY, travel = 0, hidden = false, ticking = false;
+    const set = (h, why) => {
+      if (h === hidden) return; hidden = h; travel = 0;
+      root.classList.toggle('dock-hidden', h);
+      handle.setAttribute('aria-expanded', String(!h));
+      handle.tabIndex = h ? 0 : -1;
+      dockEl.toggleAttribute('inert', h);
+      clearTimeout(set.t); dockEl.classList.toggle('is-returning', !h);
+      if (!h) set.t = setTimeout(() => dockEl.classList.remove('is-returning'), 900); // las opciones entran en cascada
+      // Mientras vuelve, no recibe toques (un doble toque en las líneas no cambia de apartado sin querer)
+      clearTimeout(set.p); dockEl.style.pointerEvents = 'none';
+      if (!h) set.p = setTimeout(() => { dockEl.style.pointerEvents = ''; }, 550);
+      if (!h && why === 'handle') { handle.classList.remove('is-pressed'); void handle.offsetWidth; handle.classList.add('is-pressed'); }
+    };
+    SF.dockShow = () => set(false, 'code');
+    const onScroll = () => {
+      ticking = false;
+      const y = scrollY, dy = y - lastY; lastY = y;
+      if (y < 90) return set(false, 'top');                       // arriba del todo: siempre visible
+      if (document.querySelector('.is-open[data-scrim], .drawer.is-open, .chat-panel.is-open')) return;
+      travel = Math.sign(dy) === Math.sign(travel) ? travel + dy : dy; // distancia seguida en la misma dirección
+      if (!hidden && travel > 36) set(true, 'scroll');              // bajó un poco: se esconde
+    };
+    addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
+    handle.addEventListener('click', () => { set(false, 'handle'); setTimeout(() => dockEl.querySelector('.is-on, .dock__item')?.focus({ preventScroll: true }), 50); });
+    // Al cambiar de apartado, la barra vuelve
+    addEventListener('hashchange', () => set(false, 'nav'));
   }
 
   function footer() {
@@ -441,6 +480,7 @@
     document.body.insertAdjacentHTML('beforeend', footer() + dock() + overlays());
     // Refracción "liquid glass" real solo en navegadores Chromium (en el resto: vidrio esmerilado)
     if (navigator.userAgentData?.brands?.some(b => /Chromium/i.test(b.brand))) document.documentElement.classList.add('glass-refract');
+    autoHideDock();
 
     document.addEventListener('click', (e) => {
       const t = e.target.closest('[data-close],[data-scrim],[data-auth-tab],[data-q],[data-rm],[data-soon],[data-chat],[data-chat-close],[data-wish],[data-settings],[data-settings-close],[data-logout],[data-wipe]');

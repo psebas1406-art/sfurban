@@ -13,8 +13,10 @@ SF.config = {
     motto: 'Dos letras, un solo movimiento.',
     email: 'sfurban.1814@gmail.com',     // correo de contacto (aparece en la web y en la política de privacidad)
     whatsapp: '573125509318',                      // número para "Hablar por WhatsApp" (con indicativo, sin +), ej. 573001234567. Vacío = se oculta el botón
-    instagram: 'https://instagram.com/', // TODO
-    tiktok: 'https://tiktok.com/',       // TODO
+    // Redes: vacío = sale "Próximamente" en el menú de bienvenida
+    instagram: '',        // ej. 'https://instagram.com/sfurban'
+    tiktok: '',           // ej. 'https://www.tiktok.com/@sfurban'
+    whatsappChannel: '',  // ej. 'https://whatsapp.com/channel/XXXX'
   },
 
   // Asistente de IA (servidor en Render). El chat de la web le habla a {agentUrl}/chat
@@ -63,6 +65,10 @@ SF.config = {
       reembolsos: 'reembolsos.html',
     },
   },
+
+  // Menú de bienvenida (primera pantalla): Nuestro catálogo · WhatsApp · Síguenos.
+  // false = se quita y se entra directo al video. ?bienvenida=1 lo fuerza para verlo.
+  bienvenida: { enabled: true },
 
   // Intro en video al entrar (una vez por visita). ?intro=1 la fuerza.
   intro: { enabled: true, video: 'sf-urban-intro-web.mp4' },
