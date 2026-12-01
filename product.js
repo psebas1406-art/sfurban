@@ -56,7 +56,7 @@
       <div class="perks">
         <div><b>Envío</b>Gratis desde ${SF.money(SF.config.shipping.freeFrom)}</div>
         <div><b>Cambios</b>30 días para cambiar</div>
-        <div><b>Pago seguro</b>Muy pronto en línea</div>
+        <div><b>Pago seguro</b>${SF.config.pagosEnLinea ? 'En línea con Wompi o contra entrega' : 'Muy pronto en línea'}</div>
       </div>
 
       <details class="acc" open><summary>Detalles</summary><ul>${(p.features || []).map(f => `<li><strong>${esc(f.title)}:</strong> ${esc(f.text)}</li>`).join('')}</ul></details>

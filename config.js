@@ -9,8 +9,10 @@ SF.config = {
   brand: {
     name: 'SF Urban',
     handle: 'sfurban',
-    tagline: 'Women & Men — Activewear',
-    motto: 'Dos letras, un solo movimiento.',
+    tagline: 'Women & Men · Activewear',
+    motto: 'Elegancia en movimiento',
+    lema: 'Clásico de corazón, urbano por naturaleza.',     // campañas y web (manual de marca)
+    lemaCorto: 'Hecho para moverse con estilo.',             // etiquetas y redes
     email: 'sfurban.1814@gmail.com',     // correo de contacto (aparece en la web y en la política de privacidad)
     whatsapp: '573125509318',                      // número para "Hablar por WhatsApp" (con indicativo, sin +), ej. 573001234567. Vacío = se oculta el botón
     // Redes: vacío = sale "Próximamente" en el menú de bienvenida
@@ -71,16 +73,35 @@ SF.config = {
   bienvenida: { enabled: true },
 
   // Intro en video al entrar (una vez por visita). ?intro=1 la fuerza.
-  intro: { enabled: true, video: 'sf-urban-intro-web.mp4' },
+  // APAGADA mientras se diseña el video nuevo de la marca vintage. Para volver: enabled: true y la ruta del video.
+  intro: { enabled: false, video: '' },
 
   // Moneda / formato de precios (TODO: confirmar país)
   currency: { code: 'COP', locale: 'es-CO', decimals: 0 },
 
   shipping: { flat: 15000, freeFrom: 250000 },
 
-  // Paleta oficial (manual de marca, lámina 04).
-  // Proporción: 60 negro · 20 blanco · 12 rojo · 5 grafito · 3 gris. Rojo nunca > 15 %.
+  // Paleta oficial (manual de marca 2026, lámina 03): Vino · Marfil · Arena · Perla · Ónix · Piedra.
+  // Proporción: 40 marfil · 22 vino · 14 arena · 12 perla · 8 ónix · 4 piedra.
   palettes: {
+    vintage: {
+      label: 'Vintage · Vino · Marfil · Arena · Perla · Ónix', note: 'Manual de marca 2026',
+      vars: {
+        '--bg': '#EFE9DF',        // Marfil (fondo principal)
+        '--bg-2': '#E8E0D5',
+        '--surface': '#F6F4F0',   // Perla (tarjetas)
+        '--surface-2': '#E2D8CC', // entre Piedra y Arena
+        '--ink': '#141212',       // Ónix
+        '--ink-soft': '#6F6259',
+        '--line': 'rgba(20,18,18,.13)',
+        '--accent': '#6B1420',    // Vino (color insignia)
+        '--accent-2': '#84202E',
+        '--on-accent': '#F6F4F0',
+        '--stage': '#6B1420', '--on-stage': '#EFE9DF',
+        '--arena': '#CDBEAE', '--piedra': '#D9D1C7',
+      },
+    },
+    // Estilo anterior (urbano oscuro): se conserva por si se quiere volver
     oficial: {
       label: 'Oficial · Negro carbón · Rojo competición · Blanco hielo', note: 'Manual de marca',
       vars: {
@@ -100,10 +121,12 @@ SF.config = {
   },
 
   fonts: {
+    // Manual 2026: Cormorant Garamond (títulos, nombre y eslogan) + Josefin Sans (texto y etiquetas)
+    vintage: { label: 'Vintage — Cormorant Garamond + Josefin Sans', display: "'Cormorant Garamond', 'Cormorant', Georgia, serif", body: "'Josefin Sans', 'Futura', system-ui, sans-serif", serif: "'Cormorant Garamond', Georgia, serif" },
     oficial: { label: 'Oficial — Unbounded + Instrument Serif + Inter', display: "'Unbounded', 'Arial Black', sans-serif", body: "'Inter', system-ui, sans-serif", serif: "'Instrument Serif', Georgia, serif" },
   },
 
-  defaults: { palette: 'oficial', font: 'oficial' },
+  defaults: { palette: 'vintage', font: 'vintage' },
   showStylePanel: false,
 };
 

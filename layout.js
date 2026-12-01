@@ -43,10 +43,10 @@
   };
   SF.icon = icon;
 
-  /* ---------- Logo oficial (isotipo SF + "Urban" + sudadera) ---------- */
-  SF.isoSVG = `<svg class="brand__iso" viewBox="240 385 610 440" aria-hidden="true"><g fill="#F5F5F2"><polygon points="338,395 897,395 880,479 321,479"/><polygon points="321,479 406,479 388,563 553,563 500,813 250,813 267,731 436,731 453,647 285,647"/><polygon points="628,479 713,479 641,813 558,813"/></g><polygon fill="#E4002B" points="697,556 838,604 677,653"/></svg>`;
-  const hoodSVG = `<svg class="brand__hood" viewBox="0 0 100 112" aria-hidden="true"><path fill="#E4002B" d="M50 4c11 0 19 8 19 18v4l15 7 12 40-11 3-5-18v52H20V58l-5 18-11-3 12-40 15-7v-4C31 12 39 4 50 4z"/><path fill="none" stroke="#0D0D0F" stroke-width="4" d="M41 20c0-6 4-9 9-9s9 3 9 9-4 9-9 9-9-3-9-9zM46 29v14M54 29v14M33 76h34l3 20H30z"/></svg>`;
-  SF.brandMark = (cls = '') => `<span class="brand ${cls}">${SF.isoSVG}<span class="brand__word">Urban</span>${hoodSVG}</span>`;
+  /* ---------- Logo oficial (manual de marca 2026): la bolsa en línea fina + «SF URBAN» ----------
+     Isotipo: bolsa de compras de un solo trazo con las asas en rizo (toma el color del texto). */
+  SF.isoSVG = `<svg class="brand__iso" viewBox="0 0 46 60" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M5 21h28v35H5z"/><path d="M33 21l7 2.6v31.2L33 56"/><path d="M14 21.5v-6.5a5 5 0 0 1 10 0v6.5"/><circle cx="14" cy="22.6" r="1.6"/><circle cx="24" cy="22.6" r="1.6"/></svg>`;
+  SF.brandMark = (cls = '') => `<span class="brand ${cls}">${SF.isoSVG}<span class="brand__rule" aria-hidden="true"></span><span class="brand__text"><span class="brand__name">SF URBAN</span><span class="brand__desc">Women &amp; Men · Activewear</span></span></span>`;
   SF.logo = `<a href="index.html#inicio" class="logo" aria-label="SF Urban, inicio" data-header-logo>${SF.brandMark()}</a>`;
 
   /* ---------- Navegación entre vistas ---------- */

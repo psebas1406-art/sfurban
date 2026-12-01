@@ -45,7 +45,7 @@
         <div class="welcome__head">
         <div class="welcome__logo">
           <span class="welcome__halo" aria-hidden="true"></span>
-          ${SF.brandMark()}
+          ${SF.brandMark('brand--stack')}
         </div>
         <p class="welcome__tag">Women &amp; Men — Activewear</p>
         <p class="welcome__motto">${esc(b.motto || '')}</p>

@@ -54,25 +54,34 @@
       <section class="story">
         <div class="story__txt">
           <span class="eyebrow">Nuestra historia</span>
-          <h1 class="display story__title">SF <span class="serif">Urban</span></h1>
+          <h1 class="display story__title">Elegancia <span class="serif">en movimiento</span></h1>
           <p class="story__lead">Todo comienza con una idea y las mismas ganas de salir adelante, crecer y construir algo propio. Un sueño compartido que hoy empieza a convertirse en realidad gracias al esfuerzo, la dedicación y la ilusión de llegar lejos.</p>
           <p class="muted">Así nace <strong>SF Urban</strong>, un proyecto que lleva nuestra esencia y el reflejo de nuestros sueños, con el propósito de ofrecerte estilo, actitud y calidad en cada prenda.</p>
           <p class="story__thanks serif">Gracias por confiar en nosotros y ser parte de esta historia.</p>
-          <a class="btn btn--accent story__cta" href="#catalogo" data-to-catalog>Ver catálogo <span class="story__down" aria-hidden="true">↓</span></a>
+          <a class="btn btn--accent story__cta" href="#catalogo" data-to-catalog>Ver la colección <span class="story__down" aria-hidden="true">↓</span></a>
         </div>
         <div class="story__fig" data-logo3d aria-hidden="true">
-          <div class="story__glow"></div>
-          <div class="story__orbit story__orbit--a"></div>
-          <div class="story__orbit story__orbit--b"></div>
-          <div class="story__logo">
-            <svg viewBox="240 385 610 440">
-              <polygon class="lp lp1" fill="#F5F5F2" points="338,395 897,395 880,479 321,479"/>
-              <polygon class="lp lp2" fill="#F5F5F2" points="321,479 406,479 388,563 553,563 500,813 250,813 267,731 436,731 453,647 285,647"/>
-              <polygon class="lp lp3" fill="#F5F5F2" points="628,479 713,479 641,813 558,813"/>
-              <polygon class="lp lp4" fill="#E4002B" points="697,556 838,604 677,653"/>
-            </svg>
+          <div class="hero-bag">
+            <div class="hero-bag__stage">
+              <div class="hero-bag__swing">
+                <svg class="hero-bag__svg" viewBox="-4 -2 54 66" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round">
+                  <path class="hb-draw hb-1" pathLength="1" d="M5 21h28v35H5z"/>
+                  <path class="hb-draw hb-2" pathLength="1" d="M33 21l7 2.6v31.2L33 56"/>
+                  <path class="hb-draw hb-3" pathLength="1" d="M14 21.5v-6.5a5 5 0 0 1 10 0v6.5"/>
+                  <circle class="hb-draw hb-4" pathLength="1" cx="14" cy="22.6" r="1.6"/>
+                  <circle class="hb-draw hb-4" pathLength="1" cx="24" cy="22.6" r="1.6"/>
+                </svg>
+                <span class="hero-bag__tag"><i></i>SF</span>
+              </div>
+              <span class="hero-bag__shadow"></span>
+            </div>
+            <div class="hero-brand">
+              <span class="hero-brand__name">${'SF URBAN'.split('').map((c, i) => `<span style="--i:${i}">${c === ' ' ? '&nbsp;' : c}</span>`).join('')}</span>
+              <span class="hero-brand__rule"></span>
+              <span class="hero-brand__desc">Women &amp; Men · Activewear</span>
+              <span class="hero-brand__motto">${esc(SF.config.brand.motto)}</span>
+            </div>
           </div>
-          <div class="story__shadow"></div>
         </div>
       </section>
 
