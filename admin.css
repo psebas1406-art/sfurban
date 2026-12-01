@@ -574,3 +574,8 @@ body, h1, h2, h3, .kpi__value { font-variant-numeric: lining-nums; font-feature-
 .tema__on::before { content: '● '; }
 .drawer__item--tool { margin-bottom: 4px; opacity: 1 !important; transform: none !important; }
 .tema__cards span { aspect-ratio: auto; height: 56px; } .temas { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+/* Restablecer (antes "Borrar datos"): vino, no rojo de alerta */
+.drawer__reset { color: #6B1420 !important; }
+.drawer__reset:hover { background: rgba(107,20,32,.06) !important; }
+.fab__item.is-reset, .fab__item.is-reset .fab__label { color: #6B1420; }
+[data-wipe-go] svg { width: 16px; height: 16px; }

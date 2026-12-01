@@ -37,6 +37,7 @@
     reload: svg('<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/>'),
     borrar: svg('<path d="M4 7h16"/><path d="M9 7V4.5h6V7"/><path d="M6.5 7l1 13h9l1-13"/><path d="M10 11v5M14 11v5"/>'),
     salir: svg('<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 16l-4-4 4-4"/><path d="M6 12h10"/>'),
+    restablecer: svg('<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4.5v4.6h4.6"/><path d="M12 8v4.2l2.8 1.8"/>'),
     lock: svg('<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>'),
     eye: svg('<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>'),
     colores: svg('<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.3 0 1.9-.9 1.9-1.8 0-1.4-1.2-1.6-1.2-2.8 0-.9.7-1.6 1.7-1.6h2.1a4 4 0 0 0 4-4C20.5 6.4 16.7 3.5 12 3.5z"/><circle cx="7.6" cy="11.5" r="1.1"/><circle cx="10.2" cy="7.6" r="1.1"/><circle cx="14.6" cy="7.4" r="1.1"/>'),
@@ -239,7 +240,7 @@
         <div class="drawer__foot">
           <button class="drawer__item drawer__item--tool" data-open-colors>${IC.colores}<span>Colores de la tienda</span></button>
           <p class="drawer__who">${esc(session?.email || '')}</p>
-          <button class="drawer__danger" data-open-wipe>${IC.borrar}<span>Borrar datos</span></button>
+          <button class="drawer__danger drawer__reset" data-open-wipe>${IC.restablecer}<span>Restablecer</span></button>
         </div>
       </nav>
     </div>
@@ -255,7 +256,7 @@
           ['tienda', 'Ver la tienda', 'data-go-store'],
           ['colores', 'Colores de la tienda', 'data-open-colors'],
           ['base', 'Base de datos', 'data-go-db'],
-          ['borrar', 'Borrar datos', 'data-open-wipe', '', 'is-danger'],
+          ['restablecer', 'Restablecer', 'data-open-wipe', '', 'is-reset'],
           ['salir', 'Salir', 'data-logout'],
         ].map(([ic, label, attr, extra = '', cls = ''], i, arr) => `<button class="fab__item ${cls}" role="menuitem" ${attr} style="--i:${arr.length - 1 - i}"><span class="fab__label">${label}</span><span class="fab__ic glass">${IC[ic]}${extra}</span></button>`).join('')}
       </div>
@@ -312,7 +313,7 @@
         api(`events?select=type,user_id,anon_id,path,data,created_at&created_at=gte.${since}&order=created_at.desc&limit=10000`).catch(() => []),
         api('account_activity?select=*&order=created_at.desc&limit=1000').catch(() => []),
       ]);
-      // "Borrar datos" del panel: solo se muestra lo creado después de cada fecha de corte
+      // "Restablecer" del panel: solo se muestra lo creado después de cada fecha de corte
       st.cuts = {};
       try { (await api('panel_cortes?select=categoria,desde')).forEach(c => { st.cuts[c.categoria] = c.desde; }); } catch {}
       applyCuts();
@@ -775,7 +776,7 @@
   }
 
   /* =========================================================
-     BORRAR DATOS (dejar en cero) — con la contraseña de administrador
+     RESTABLECER EL PANEL (empezar de cero) — con la contraseña de administrador
      La base de datos exige que la contraseña se haya escrito hace < 5 min
      (db/supabase-borrar-datos.sql), así que este menú no se puede saltar.
      ========================================================= */
@@ -786,15 +787,15 @@
     { id: 'clientes', title: 'Clientes', desc: 'La lista de clientes del panel. Sus cuentas siguen activas en la tienda.', count: () => `${realCustomers().length} clientes` },
   ];
   const cutDay = (d) => new Date(d).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' });
-  /* "Borrar datos": primero la contraseña de administrador; después se elige qué dejar en cero.
+  /* "Restablecer": primero la contraseña de administrador; después se elige qué dejar en cero.
      Solo se OCULTA del panel (fecha de corte); en la base de datos todo se conserva. */
   function openWipe() {
     const el = document.createElement('div'); el.className = 'sheet';
     document.body.appendChild(el); document.body.style.overflow = 'hidden';
     const close = () => { el.remove(); document.body.style.overflow = ''; };
     el.innerHTML = `
-    <div class="sheet__panel" role="dialog" aria-modal="true" aria-label="Borrar datos del panel">
-      <div class="sheet__head"><h2>Borrar datos del panel</h2><button class="btn btn--sm btn--ghost" data-close>Cerrar</button></div>
+    <div class="sheet__panel" role="dialog" aria-modal="true" aria-label="Restablecer el panel">
+      <div class="sheet__head"><h2>Restablecer el panel</h2><button class="btn btn--sm btn--ghost" data-close>Cerrar</button></div>
       <div class="sheet__body wipe" data-wipe-body></div>
     </div>`;
     const body = $('[data-wipe-body]', el);
@@ -824,20 +825,20 @@
       const cuts = st.cuts || {};
       const hidden = WIPE_CATS.filter(c => cuts[c.id]);
       body.innerHTML = `
-        <p class="wipe__info">Esto deja en cero lo que ves en el panel. <b>En la base de datos no se borra nada</b>: puedes consultarlo todo en "Base de datos" y volver a mostrarlo aquí cuando quieras.</p>
+        <p class="wipe__info"><b>Restablecer deja el panel como nuevo</b>: las ventas, compras, gráficas y contadores vuelven a cero para empezar de nuevo desde hoy. <b>No se borra nada</b>: todo lo anterior queda guardado en la base de datos y lo puedes recuperar aquí mismo cuando quieras.</p>
         <div class="wipe__list">
           ${WIPE_CATS.map(c => `
-            <label class="wipe__item">
-              <input type="checkbox" value="${c.id}" data-wipe-cat>
-              <span class="wipe__txt"><b>${c.title}</b><small>${esc(c.desc)}</small><em>En el panel: ${esc(c.count())}${cuts[c.id] ? ` · en cero desde ${cutDay(cuts[c.id])}` : ''}</em></span>
+            <label class="wipe__item is-on">
+              <input type="checkbox" value="${c.id}" data-wipe-cat checked>
+              <span class="wipe__txt"><b>${c.title}</b><small>${esc(c.desc)}</small><em>En el panel: ${esc(c.count())}${cuts[c.id] ? ` · desde el ${cutDay(cuts[c.id])}` : ''}</em></span>
             </label>`).join('')}
         </div>
-        <button class="btn btn--danger-solid btn--block" data-wipe-go disabled>Dejar en cero lo seleccionado</button>
+        <button class="btn btn--accent btn--block" data-wipe-go>${IC.restablecer}&nbsp;Restablecer y empezar de cero</button><p class="muted small" style="margin:0;text-align:center">Puedes desmarcar lo que no quieras reiniciar.</p>
         ${hidden.length ? `
         <div class="wipe__restore">
-          <h3>Volver a mostrar</h3>
-          <p class="muted small">Recupera en el panel lo que se dejó en cero (sigue guardado en la base de datos).</p>
-          ${hidden.map(c => `<div class="wipe__rrow"><span><b>${c.title}</b><small>Oculto desde ${cutDay(cuts[c.id])}</small></span><button class="btn btn--sm" data-restore="${c.id}">${IC.eye}Mostrar</button></div>`).join('')}
+          <h3>Recuperar lo anterior</h3>
+          <p class="muted small">Vuelve a mostrar en el panel lo que había antes de restablecer (nunca se borró).</p>
+          ${hidden.map(c => `<div class="wipe__rrow"><span><b>${c.title}</b><small>Restablecido el ${cutDay(cuts[c.id])}</small></span><button class="btn btn--sm" data-restore="${c.id}">${IC.eye}Recuperar</button></div>`).join('')}
         </div>` : ''}
         <button type="button" class="wipe__db" data-go-db>${IC.base}<span>Ver todos los datos en la base de datos</span></button>
         <p class="wipe__err" data-err></p>`;
@@ -851,7 +852,7 @@
           st.cuts = cutsNow || {};
           if (!restaurar && cats.includes('pedidos')) { try { localStorage.removeItem(SEEN_KEY); } catch {} }
           close();
-          toast(restaurar ? 'Listo, se vuelve a mostrar en el panel' : 'Listo, el panel quedó en cero. La base de datos conserva todo.');
+          toast(restaurar ? 'Listo, se recuperó lo anterior en el panel' : 'Panel restablecido: empieza de cero. Lo anterior quedó guardado.');
           await load(true);
         } catch (ex) {
           err.textContent = /contraseña/i.test(ex.message) ? 'Pasaron más de 5 minutos: cierra y vuelve a escribir tu contraseña.' : ex.message;
@@ -861,7 +862,7 @@
       go.addEventListener('click', async () => {
         const cats = chosen(); if (!cats.length) return;
         const names = cats.map(id => WIPE_CATS.find(c => c.id === id).title).join(', ');
-        if (!(await ask(`Dejar en cero en el panel:\n${names}\n\nLos datos siguen guardados en la base de datos.`, 'Dejar en cero', true))) return;
+        if (!(await ask(`Restablecer el panel y empezar de cero:\n${names}\n\nNo se borra nada: lo anterior queda guardado y lo puedes recuperar.`, 'Restablecer'))) return;
         run(cats, false, go);
       });
       body.addEventListener('click', (e) => { const r = e.target.closest('[data-restore]'); if (r) run([r.dataset.restore], true, r); });
