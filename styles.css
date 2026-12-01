@@ -1529,3 +1529,4 @@ svg[width="0"][height="0"] { width: 0; height: 0; position: absolute; overflow: 
 }
 .hero-bag__tag { left: 44.4%; top: 45%; transform-origin: 50% -55%; }
 .hero-bag__tag i { height: 55%; }
+body, .display, .sec__title, .pcard__name, .emblem__name, .hero-brand__name { font-variant-numeric: lining-nums; font-feature-settings: "lnum" 1; }

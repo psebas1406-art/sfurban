@@ -9,7 +9,7 @@
 (function () {
   const cfg = SF.config.supabase || {};
   const app = document.getElementById('app');
-  const LOGO = 'isotipo.svg';
+  const LOGO = 'bolsa-vino.svg';
   const SESSION = 'sf-admin-session';
 
   /* ---------------- Utilidades ---------------- */
@@ -40,6 +40,8 @@
     lock: svg('<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>'),
     eye: svg('<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>'),
   };
+  // Bolsa del logo (se balancea suave en la barra)
+  const BAG = '<svg class="tbag" viewBox="-4 -2 54 66" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M5 21h28v35H5z"/><path d="M33 21l7 2.6v31.2L33 56"/><path d="M14 21.5v-6.5a5 5 0 0 1 10 0v6.5"/><circle cx="14" cy="22.6" r="1.6"/><circle cx="24" cy="22.6" r="1.6"/></svg>';
   const DB_URL = `https://supabase.com/dashboard/project/${(cfg.url || '').replace(/^https:\/\/|\.supabase\.co.*$/g, '')}/editor`;
   let toastT;
   function toast(msg, err) {
@@ -161,8 +163,18 @@
     app.innerHTML = `
     <section class="login">
       <form class="login__box" data-login>
-        <div class="login__brand"><img src="${LOGO}" alt=""><h1>Panel <span class="serif">SF Urban</span></h1></div>
-        <p class="muted small">Solo para el equipo de la tienda.</p>
+        <div class="lbag" aria-hidden="true">
+          <div class="lbag__swing">
+            <svg class="lbag__svg" viewBox="-4 -2 54 66" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round">
+              <path class="lb-d lb-1" pathLength="1" d="M5 21h28v35H5z"/><path class="lb-d lb-2" pathLength="1" d="M33 21l7 2.6v31.2L33 56"/>
+              <path class="lb-d lb-3" pathLength="1" d="M14 21.5v-6.5a5 5 0 0 1 10 0v6.5"/><circle class="lb-d lb-4" pathLength="1" cx="14" cy="22.6" r="1.6"/><circle class="lb-d lb-4" pathLength="1" cx="24" cy="22.6" r="1.6"/>
+            </svg>
+            <span class="lbag__tag"><i></i>SF</span>
+          </div>
+          <span class="lbag__shadow"></span>
+        </div>
+        <div class="login__brand"><h1 class="lname">${'SF URBAN'.split('').map((c, i) => `<span style="--i:${i}">${c === ' ' ? '&nbsp;' : c}</span>`).join('')}</h1><span class="lrule"></span><p class="lkicker">Panel privado</p></div>
+        <p class="muted small login__note">Solo para el equipo de la tienda.</p>
         <label class="field"><span>Usuario</span><input class="input" name="user" type="text" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" required></label>
         <label class="field"><span>Contraseña</span><input class="input" name="password" type="password" autocomplete="current-password" required></label>
         <p class="err" data-err>${esc(msg)}</p>
@@ -209,7 +221,7 @@
     app.innerHTML = `
     <header class="top">
       <button class="glass-btn" data-menu-open aria-label="Abrir menú" aria-expanded="false" aria-controls="adminMenu">${IC.menu}</button>
-      <div class="top__brand"><img src="${LOGO}" alt=""><div><span class="top__kicker">Panel SF Urban</span><h1 data-top-title>${esc(tabLabel())}</h1></div></div>
+      <div class="top__brand">${BAG}<div><span class="top__kicker">Panel SF Urban</span><h1 data-top-title>${esc(tabLabel())}</h1></div></div>
       <button class="top__buys" data-open-buys aria-label="Compras">${IC.compras}<b class="buy-badge" data-buy-badge hidden></b></button>
     </header>
 
@@ -217,7 +229,7 @@
       <div class="drawer__scrim" data-menu-close></div>
       <nav class="drawer__panel glass" id="adminMenu" aria-label="Menú del panel">
         <div class="drawer__head">
-          <div class="top__brand"><img src="${LOGO}" alt=""><div><span class="top__kicker">Panel</span><h1>SF Urban</h1></div></div>
+          <div class="top__brand">${BAG}<div><span class="top__kicker">Panel</span><h1>SF URBAN</h1></div></div>
           <button class="glass-btn glass-btn--sm" data-menu-close aria-label="Cerrar menú">${IC.close}</button>
         </div>
         <div class="drawer__list">
