@@ -1144,3 +1144,30 @@ html.intro-on:not(.intro-reveal) .back-btn { opacity: 0; }
   .welcome-gate .wbtn__txt b { font-size: 14px; }
   .welcome-gate .welcome__foot { display: none; }
 }
+
+/* ---------- Entrar con Google / Facebook ---------- */
+.social-auth { display: grid; gap: 10px; margin: 6px 0 4px; }
+.social-auth[hidden] { display: none; }
+.social-btn { position: relative; height: 48px; width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 10px; border-radius: 12px;
+  font-weight: 600; font-size: 14.5px; border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+  transition: transform .2s var(--ease-out), background-color .2s, border-color .2s; }
+.social-btn svg { width: 20px; height: 20px; flex: none; }
+.social-btn:hover { background: var(--surface-2); border-color: rgba(245,245,242,.24); }
+.social-btn:active { transform: scale(.98); }
+.social-btn--google { background: #fff; color: #1f1f1f; border-color: #fff; }
+.social-btn--google:hover { background: #f1f1f1; }
+.social-btn--facebook { background: #1877F2; color: #fff; border-color: #1877F2; }
+.social-btn--facebook:hover { background: #166fe0; }
+.social-btn--facebook svg circle { fill: #fff; } .social-btn--facebook svg path { fill: #1877F2; }
+.social-btn.is-loading span { opacity: .5; }
+.social-btn.is-loading::after { content: ''; position: absolute; right: 16px; width: 16px; height: 16px; border-radius: 50%; border: 2px solid currentColor; border-top-color: transparent; animation: sfspin .7s linear infinite; }
+.social-auth__or { display: flex; align-items: center; gap: 12px; margin: 4px 0 2px; color: var(--ink-soft); font-size: 12px; }
+.social-auth__or::before, .social-auth__or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+
+/* Completa tu cuenta (primera vez con Google/Facebook) */
+.complete-ask__box { text-align: left; max-width: 440px; max-height: calc(100dvh - 32px); overflow: auto; display: grid; gap: 10px; }
+.complete-ask__box h3 { margin: 2px 0 0; }
+.complete-ask__box label:not(.check) { display: grid; gap: 6px; font-size: 13px; font-weight: 600; }
+.complete-ask__box .wa-ask__btns { margin-top: 4px; }
+.complete-ask__via { display: inline-flex; align-items: center; gap: 8px; justify-self: start; padding: 6px 12px 6px 8px; border-radius: 999px; background: var(--surface-2); font-size: 12px; font-weight: 600; color: var(--ink-soft); }
+.complete-ask__via svg { width: 18px; height: 18px; }

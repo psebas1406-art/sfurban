@@ -93,16 +93,64 @@
   }
   async function afterLogin() {
     try { await Promise.all([loadProfile(), loadOrders()]); } catch (e) { console.warn('[auth]', e.message); }
+    // Con Google/Facebook el perfil puede llegar sin nombre: se usa el del proveedor
+    const pend = SF.db.kv.get('oauthPending'), p = SF.db.kv.get(K.profile);
+    if (pend?.name && p && !p.name) SF.db.kv.set(K.profile, { ...p, name: pend.name });
     SF.cart?.mergeGuest?.();
     emit();
   }
 
-  /* ---------------- Enlaces del correo (confirmar cuenta / cambiar contraseña) ---------------- */
+  /* ---------------- Entrar con Google / Facebook ----------------
+     Supabase hace todo el inicio de sesión con el proveedor; la tienda nunca ve
+     contraseñas de Google ni de Facebook. Al volver llega la sesión en la URL (#access_token…). */
+  const PROVIDERS = { google: 'Google', facebook: 'Facebook' };
+  let providersCache = null;
+  async function enabledProviders() {
+    if (providersCache) return providersCache;
+    try { const c = JSON.parse(sessionStorage.getItem('sf-providers') || 'null'); if (c) return (providersCache = c); } catch {}
+    try {
+      const r = await fetch(`${cfg.url}/auth/v1/settings`, { headers: { apikey: cfg.anonKey } });
+      const j = await r.json(); const ext = j.external || {};
+      providersCache = { google: !!ext.google, facebook: !!ext.facebook };
+      try { sessionStorage.setItem('sf-providers', JSON.stringify(providersCache)); } catch {}
+    } catch { providersCache = { google: false, facebook: false }; }
+    return providersCache;
+  }
+  function decodeClaims(t) { try { return JSON.parse(decodeURIComponent(escape(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))))); } catch { return {}; } }
+
+  /* ---------------- Enlaces del correo (confirmar cuenta / cambiar contraseña) y regreso de Google/Facebook ---------------- */
   (function readEmailLink() {
     if (!/access_token=|error_description=/.test(location.hash)) return;
     const h = new URLSearchParams(location.hash.slice(1));
-    history.replaceState(null, '', location.pathname + location.search + '#perfil');
-    if (h.get('error_description')) { SF.db.kv.set('authNotice', 'El enlace ya no es válido o expiró. Pide uno nuevo.'); return; }
+    let social = null; try { social = JSON.parse(sessionStorage.getItem('sf-oauth') || 'null'); sessionStorage.removeItem('sf-oauth'); } catch {}
+    history.replaceState(null, '', location.pathname + location.search + (social?.hash || '#perfil'));
+    if (h.get('error_description')) {
+      const d = h.get('error_description') || '';
+      SF.db.kv.set('authNotice', social
+        ? (/email/i.test(d) ? `${PROVIDERS[social.provider] || 'Esa cuenta'} no nos compartió tu correo. Permite el acceso al correo o crea la cuenta con tu email.` : 'No se completó el inicio de sesión. Inténtalo de nuevo.')
+        : 'El enlace ya no es válido o expiró. Pide uno nuevo.');
+      return;
+    }
+    if (social) {
+      const claims = decodeClaims(h.get('access_token'));
+      saveSession({ access_token: h.get('access_token'), refresh_token: h.get('refresh_token'), expires_in: h.get('expires_in'), user: { id: claims.sub, email: claims.email } });
+      const meta = claims.user_metadata || {};
+      SF.db.kv.set('oauthPending', { provider: social.provider, name: meta.name || meta.full_name || '', back: social.back || '' });
+      fetch(`${cfg.url}/rest/v1/rpc/registrar_inicio_sesion`, { method: 'POST', headers: { ...authHeaders, Authorization: `Bearer ${h.get('access_token')}` }, body: '{}' }).catch(() => {});
+      SF.track?.('login', { method: social.provider });
+      afterLogin().then(() => {
+        // Ya había completado su cuenta antes (tiene celular): entra directo
+        if (SF.auth.user()?.phone) {
+          SF.db.kv.del('oauthPending');
+          SF.db.kv.set('authNotice', `Hola de nuevo, ${SF.auth.nick() || 'crack'} 👋`);
+          if (social.back) location.replace(social.back);
+        } else {
+          const pend = SF.db.kv.get('oauthPending'); if (pend) SF.db.kv.set('oauthPending', { ...pend, ready: true }); // ya se sabe que falta completar
+        }
+        emit();
+      });
+      return;
+    }
     saveSession({ access_token: h.get('access_token'), refresh_token: h.get('refresh_token'), expires_in: h.get('expires_in'), user: {} });
     try { // el id y el correo vienen dentro del token
       const claims = JSON.parse(atob(h.get('access_token').split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
@@ -186,7 +234,51 @@
       return SF.auth.user();
     },
 
+    /** Qué proveedores están activos en Supabase: { google: bool, facebook: bool } */
+    providers: enabledProviders,
+    providerName: (p) => PROVIDERS[p] || p,
+
+    /** Lleva a la ventana de Google o Facebook. Al volver, la sesión llega sola. */
+    async oauth(provider) {
+      if (!PROVIDERS[provider]) throw new Error('Proveedor no válido.');
+      const on = await enabledProviders();
+      if (!on[provider]) throw new Error(`El inicio con ${PROVIDERS[provider]} se está activando. Mientras tanto, usa tu correo.`);
+      const back = /index\.html$|\/$/.test(location.pathname) ? '' : location.pathname.split('/').pop() + location.search;
+      try { sessionStorage.setItem('sf-oauth', JSON.stringify({ provider, hash: /^#[a-z]+$/.test(location.hash) ? location.hash : '#perfil', back })); } catch {}
+      const q = new URLSearchParams({ provider, redirect_to: site() });
+      if (provider === 'google') q.set('scopes', 'email profile');
+      if (provider === 'facebook') q.set('scopes', 'email public_profile');
+      location.href = `${cfg.url}/auth/v1/authorize?${q}`;
+    },
+
+    /** ¿Entró con Google/Facebook y aún no completa celular y autorizaciones? */
+    socialPending() { return getSession() ? SF.db.kv.get('oauthPending') : null; },
+
+    /** Primera vez con Google/Facebook: celular + autorizaciones (igual que el registro con correo). */
+    async completeSocial({ name, phone, terms, privacy, adult, marketing = false, whatsapp = false }) {
+      const u = SF.auth.user(); if (!u) throw new Error('Tu sesión expiró. Inténtalo de nuevo.');
+      name = (name || '').trim();
+      if (name.length < 2) throw new Error('Escribe tu nombre.');
+      const p = SF.auth.cleanPhone(phone);
+      if (!p) throw new Error('Escribe tu número de celular (10 dígitos, ej. 300 123 4567).');
+      if (!terms) throw new Error('Para usar tu cuenta debes aceptar los Términos y condiciones.');
+      if (!privacy) throw new Error('Para usar tu cuenta debes autorizar el tratamiento de datos (Política de privacidad).');
+      if (!adult) throw new Error('Debes ser mayor de 18 años para tener una cuenta.');
+      const pend = SF.db.kv.get('oauthPending') || {};
+      await api(`customers?id=eq.${u.id}`, { method: 'PATCH', body: { name: name.slice(0, 80), phone: p, marketing: !!marketing, whatsapp_optin: !!whatsapp } });
+      const via = `inicio con ${PROVIDERS[pend.provider] || 'red social'}`;
+      await SF.consent.record({ form: 'registro', method: `ventana "Completa tu cuenta" (${via})`, email: u.email, userId: u.id,
+        items: [{ purpose: 'terminos', granted: true }, { purpose: 'privacidad', granted: true }, { purpose: 'mayoria_edad', granted: true }, { purpose: 'marketing', granted: !!marketing }] });
+      await SF.consent.record({ form: 'registro', method: `ventana de pregunta (Sí / No) · ${via}`, email: u.email, userId: u.id, items: [{ purpose: 'whatsapp', granted: !!whatsapp }] });
+      SF.db.kv.set(K.profile, { ...u, name, phone: p, marketing: !!marketing, whatsapp: !!whatsapp });
+      SF.db.kv.del('oauthPending');
+      SF.track('sign_up', { method: pend.provider || 'social' });
+      emit();
+      return { user: SF.auth.user(), back: pend.back || '' };
+    },
+
     async logout() {
+      SF.db.kv.del('oauthPending');
       const t = getSession()?.access_token;
       SF.track('logout');
       clearLocal(); emit();

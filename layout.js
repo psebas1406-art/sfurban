@@ -258,6 +258,9 @@
   SF.applyPrefs = () => document.documentElement.classList.toggle('reduce-motion', !!pref.get('reduceMotion', false));
 
   /** Casillas legales obligatorias, separadas y SIN marcar, cada una con su enlace. */
+  const GOOGLE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5a5.6 5.6 0 0 1-2.4 3.6v3h3.9c2.2-2.1 3.5-5.1 3.5-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3a7.2 7.2 0 0 1-10.8-3.8h-4v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.3 14.3a7.2 7.2 0 0 1 0-4.6V6.6h-4a12 12 0 0 0 0 10.8l4-3.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.4.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.3 6.6l4 3.1A7.2 7.2 0 0 1 12 4.8z"/></svg>';
+  const FB_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#1877F2"/><path fill="#fff" d="M15.1 15.5l.5-3.5h-3.3V9.8c0-.9.5-1.8 1.9-1.8h1.5V5.1s-1.4-.2-2.7-.2c-2.7 0-4.5 1.7-4.5 4.7V12H5.6v3.5h2.9V24h3.8v-8.5h2.8z"/></svg>';
+
   function legalChecks() {
     return `
       ${SF.consent.checkbox('terminos', { linkText: 'Términos y condiciones' })}
@@ -281,6 +284,11 @@
             <button role="tab" class="tab" data-auth-tab="register">Crear cuenta</button>
           </div>
           <h3 id="authTitle" class="sr-only">Cuenta</h3>
+          <div class="social-auth" data-social-auth>
+            <button type="button" class="social-btn social-btn--google" data-oauth="google">${GOOGLE_SVG}<span>Continuar con Google</span></button>
+            <button type="button" class="social-btn social-btn--facebook" data-oauth="facebook">${FB_SVG}<span>Continuar con Facebook</span></button>
+            <div class="social-auth__or"><span>o con tu correo</span></div>
+          </div>
           <form class="form" data-auth-form="login" novalidate>
             <label>Correo<input name="email" type="email" autocomplete="email" required></label>
             <label>Contraseña<input name="password" type="password" autocomplete="current-password" required></label>
@@ -383,6 +391,7 @@
   /* ---------- Cuenta ---------- */
   function authTab(name) {
     $$('[data-auth-form]').forEach(f => f.hidden = f.dataset.authForm !== name);
+    const so = $('[data-social-auth]'); if (so) so.hidden = !['login', 'register'].includes(name);
     $$('.tab[data-auth-tab]').forEach(t => t.classList.toggle('is-active', t.dataset.authTab === name));
     $$('[data-auth-form] [data-error]').forEach(e => e.textContent = '');
   }
@@ -438,6 +447,69 @@
       setTimeout(() => m.querySelector('.wa-ask__box').focus(), 50); // sin preseleccionar ninguna respuesta
     });
   }
+  /* ---------- Entrar con Google / Facebook ---------- */
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-oauth]'); if (!b) return;
+    const err = $('#authModal form:not([hidden]) [data-error]'); if (err) err.textContent = '';
+    b.classList.add('is-loading'); b.disabled = true;
+    try { await SF.auth.oauth(b.dataset.oauth); } // se va a Google/Facebook
+    catch (ex) { b.classList.remove('is-loading'); b.disabled = false; if (err) err.textContent = ex.message; else SF.toast(ex.message, 'info'); }
+  });
+
+  /* Primera vez con Google/Facebook: "Completa tu cuenta" (celular + autorizaciones).
+     Es obligatoria: sin aceptar, la cuenta no se usa y se cierra la sesión. */
+  let completing = false;
+  async function checkSocialPending() {
+    const pend = SF.auth.socialPending(); const u = SF.auth.user();
+    if (!pend || !pend.ready || !u || completing) return;
+    if (u.phone) return; // ya la había completado (auth.js lo resuelve)
+    completing = true;
+    const m = document.createElement('div'); m.className = 'wa-ask complete-ask';
+    m.innerHTML = `<form class="wa-ask__box complete-ask__box" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="cmpT" novalidate>
+      <div class="complete-ask__via">${pend.provider === 'facebook' ? FB_SVG : GOOGLE_SVG}<span>Entraste con ${esc(SF.auth.providerName(pend.provider))}</span></div>
+      <h3 id="cmpT">Completa tu cuenta</h3>
+      <p class="muted">Solo falta esto para activar tu cuenta SF Club.</p>
+      <label>Nombre<input name="name" autocomplete="name" value="${esc(u.name || pend.name || '')}" required></label>
+      <label>Celular<input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="Ej. 300 123 4567" required></label>
+      <p class="legal-note">Correo de la cuenta: <b>${esc(u.email || '')}</b></p>
+      ${legalChecks()}
+      ${SF.consent.checkbox('marketing', { required: false })}
+      <p class="form-error" data-error></p>
+      <div class="wa-ask__btns"><button type="button" class="btn btn--ghost" data-cmp-cancel>Cancelar</button><button type="submit" class="btn btn--accent">Activar mi cuenta</button></div>
+    </form>`;
+    document.body.appendChild(m); requestAnimationFrame(() => m.classList.add('is-in'));
+    const f = m.querySelector('form'), err = f.querySelector('[data-error]');
+    setTimeout(() => f.querySelector('[name="phone"]').focus(), 120);
+    f.querySelector('[data-cmp-cancel]').addEventListener('click', async () => {
+      m.remove(); completing = false; await SF.auth.logout();
+      SF.toast('No se activó la cuenta. Puedes intentarlo cuando quieras.', 'info');
+    });
+    f.addEventListener('submit', async (ev) => {
+      ev.preventDefault(); err.textContent = '';
+      const d = Object.fromEntries(new FormData(f));
+      const data = { name: d.name, phone: d.phone, terms: f.c_terminos.checked, privacy: f.c_privacidad.checked, adult: f.c_mayoria_edad.checked, marketing: f.c_marketing.checked };
+      // Se revisa antes de preguntar por WhatsApp
+      if ((data.name || '').trim().length < 2) { err.textContent = 'Escribe tu nombre.'; return; }
+      if (!SF.auth.cleanPhone(data.phone)) { err.textContent = 'Escribe tu número de celular (10 dígitos, ej. 300 123 4567).'; return; }
+      if (!data.terms) { err.textContent = 'Debes aceptar los Términos y condiciones.'; return; }
+      if (!data.privacy) { err.textContent = 'Debes autorizar el tratamiento de datos (Política de privacidad).'; return; }
+      if (!data.adult) { err.textContent = 'Debes ser mayor de 18 años.'; return; }
+      const btn = f.querySelector('[type=submit]'); btn.disabled = true;
+      m.style.visibility = 'hidden';
+      data.whatsapp = await askWhatsapp(data.name);
+      m.style.visibility = '';
+      try {
+        const { back } = await SF.auth.completeSocial(data);
+        m.remove(); completing = false;
+        const nick = await askNickname(data.name);
+        if (nick) await SF.auth.setNickname(nick).catch(() => {});
+        SF.toast(`¡Bienvenid@ al club, ${SF.auth.nick()}!`);
+        if (back) location.replace(back); else SF.goView ? SF.goView('perfil') : (location.href = 'index.html#perfil');
+      } catch (ex) { err.textContent = ex.message; btn.disabled = false; }
+    });
+  }
+  SF.checkSocialPending = checkSocialPending;
+
   async function onAuthSubmit(e) {
     e.preventDefault(); const f = e.target; const type = f.dataset.authForm; const err = f.querySelector('[data-error]');
     const data = Object.fromEntries(new FormData(f)); err.textContent = '';
@@ -542,6 +614,7 @@
     }
 
     SF.cart.onChange(updateBadges); SF.auth.onChange(updateBadges);
+    SF.auth.onChange(() => setTimeout(checkSocialPending, 0)); setTimeout(checkSocialPending, 400);
     updateBadges(); SF.reveal();
     // Página que no es el inicio: marca en la barra la sección relacionada
     if (!isHome()) setTimeout(() => SF.setDock(document.body.dataset.dock || ''), 0);

@@ -54,7 +54,7 @@ SF.config = {
     // Cada documento tiene versión: si cambia el texto, se sube la versión y se pide aceptarlo de nuevo.
     versions: {
       terminos: 'T&C v1.2 · 2026-11-28',
-      privacidad: 'Privacidad v2.4 · 2026-11-28',
+      privacidad: 'Privacidad v2.5 · 2026-12-01',
       cookies: 'Cookies v1.0 · 2026-11-27',
       reembolsos: 'Reembolsos v1.0 · 2026-11-27',
     },

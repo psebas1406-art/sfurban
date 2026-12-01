@@ -976,7 +976,7 @@
           <div>
             <h3 class="cust-hero__name">${esc(displayName(c))}${nickOf(c) ? ` <span class="crow__nick">“${esc(nickOf(c))}”</span>` : ''}</h3>
             <p class="crow__info">${[c.phone ? '📱 ' + esc(fmtPhone(c.phone)) : '', esc(c.email)].filter(Boolean).join(' · ')}</p>
-            <p class="crow__info crow__info--muted">Cliente desde ${new Date(c.created_at).toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+            <p class="crow__info crow__info--muted">Cliente desde ${new Date(c.created_at).toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' })}${c.provider && c.provider !== 'email' ? ` · entró con ${c.provider === 'google' ? 'Google' : c.provider === 'facebook' ? 'Facebook' : esc(c.provider)}` : ''}</p>
           </div>
         </section>
         <div class="kpis kpis--3">
