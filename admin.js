@@ -39,6 +39,7 @@
     salir: svg('<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 16l-4-4 4-4"/><path d="M6 12h10"/>'),
     lock: svg('<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>'),
     eye: svg('<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>'),
+    colores: svg('<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.3 0 1.9-.9 1.9-1.8 0-1.4-1.2-1.6-1.2-2.8 0-.9.7-1.6 1.7-1.6h2.1a4 4 0 0 0 4-4C20.5 6.4 16.7 3.5 12 3.5z"/><circle cx="7.6" cy="11.5" r="1.1"/><circle cx="10.2" cy="7.6" r="1.1"/><circle cx="14.6" cy="7.4" r="1.1"/>'),
   };
   // Bolsa del logo (se balancea suave en la barra)
   const BAG = '<svg class="tbag" viewBox="-4 -2 54 66" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M5 21h28v35H5z"/><path d="M33 21l7 2.6v31.2L33 56"/><path d="M14 21.5v-6.5a5 5 0 0 1 10 0v6.5"/><circle cx="14" cy="22.6" r="1.6"/><circle cx="24" cy="22.6" r="1.6"/></svg>';
@@ -236,6 +237,7 @@
           ${TABS.map(([k, l], i) => `<button class="drawer__item ${st.tab === k ? 'is-on' : ''}" data-tab="${k}" style="--i:${i}">${IC[k] || ''}<span>${l}</span></button>`).join('')}
         </div>
         <div class="drawer__foot">
+          <button class="drawer__item drawer__item--tool" data-open-colors>${IC.colores}<span>Colores de la tienda</span></button>
           <p class="drawer__who">${esc(session?.email || '')}</p>
           <button class="drawer__danger" data-open-wipe>${IC.borrar}<span>Borrar datos</span></button>
         </div>
@@ -251,6 +253,7 @@
           ['compras', 'Compras', 'data-open-buys', '<b class="buy-badge" data-buy-badge hidden></b>'],
           ['reload', 'Actualizar datos', 'data-reload'],
           ['tienda', 'Ver la tienda', 'data-go-store'],
+          ['colores', 'Colores de la tienda', 'data-open-colors'],
           ['base', 'Base de datos', 'data-go-db'],
           ['borrar', 'Borrar datos', 'data-open-wipe', '', 'is-danger'],
           ['salir', 'Salir', 'data-logout'],
@@ -273,7 +276,7 @@
         $('[data-top-title]').textContent = tabLabel();
         render(); scrollTo({ top: 0 }); closeMenu();
       }
-      if (e.target.closest('[data-open-wipe]')) closeMenu();
+      if (e.target.closest('[data-open-wipe], [data-open-colors]')) closeMenu();
     });
 
     // Botón + (acciones hacia arriba)
@@ -943,6 +946,66 @@
     existe ? showAsk() : showCreate(false);
   }
   document.addEventListener('click', (e) => { if (e.target.closest('[data-go-db]')) openDbGate(); });
+
+  /* =========================================================
+     COLORES DE LA TIENDA: los admins eligen la combinación (SF.TEMAS en config.js)
+     y la tienda la aplica sola a todos los clientes (tabla tienda_ajustes).
+     ========================================================= */
+  async function openColors() {
+    const temas = SF.TEMAS || [];
+    const el = document.createElement('div'); el.className = 'sheet';
+    document.body.appendChild(el); document.body.style.overflow = 'hidden';
+    const close = () => { el.remove(); document.body.style.overflow = ''; };
+    el.innerHTML = `
+    <div class="sheet__panel sheet__panel--wide" role="dialog" aria-modal="true" aria-label="Colores de la tienda">
+      <div class="sheet__head"><h2>Colores de la tienda</h2><button class="btn btn--sm btn--ghost" data-close>Cerrar</button></div>
+      <div class="sheet__body">
+        <p class="muted" style="margin:0">Elige la combinación que verán los clientes. Todas salen de la paleta del manual de marca. El cambio se ve en la tienda apenas la abran o recarguen.</p>
+        <div class="temas" data-temas><p class="muted"><span class="spin"></span> Cargando…</p></div>
+      </div>
+    </div>`;
+    el.addEventListener('click', (e) => { if (e.target === el || e.target.closest('[data-close]')) close(); });
+    let actual = 'vintage';
+    try { actual = (await api('tienda_ajustes?clave=eq.tema&select=valor'))?.[0]?.valor?.id || 'vintage'; }
+    catch (ex) { $('[data-temas]', el).innerHTML = `<div class="empty">${esc(ex.message)}<br><span class="small">¿Ya se ejecutó <b>db/supabase-tema.sql</b> en Supabase?</span></div>`; return; }
+    const card = (t) => `
+      <article class="tema ${t.id === actual ? 'is-on' : ''}" data-tema="${t.id}">
+        <div class="tema__prev" style="--t-bg:${t.bg};--t-card:${t.surface};--t-acc:${t.accent};--t-soft:${t.inkSoft};--t-bg2:${t.bg2}">
+          <div class="tema__bar"><i></i><b>SF URBAN</b></div>
+          <div class="tema__hero"><span class="tema__t1">Elegancia</span><span class="tema__t2">en movimiento</span><span class="tema__btn">Ver la colección</span></div>
+          <div class="tema__cards"><span></span><span></span><span></span></div>
+        </div>
+        <div class="tema__info">
+          <div class="tema__sw">${[t.bg, t.surface, t.accent, '#141212'].map(c => `<i style="background:${c}"></i>`).join('')}</div>
+          <h3>${esc(t.nombre)}</h3>
+          <p class="muted small">${esc(t.desc)}</p>
+          <div class="tema__btns">
+            ${t.id === actual ? '<span class="tema__on">En uso en la tienda</span>' : `<button class="btn btn--accent btn--sm" data-usar="${t.id}">Usar en la tienda</button>`}
+            <a class="btn btn--sm btn--ghost" href="index.html?tema=${t.id}" target="_blank" rel="noopener">Vista previa</a>
+          </div>
+        </div>
+      </article>`;
+    const draw = () => { $('[data-temas]', el).innerHTML = temas.map(card).join(''); };
+    draw();
+    el.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-usar]'); if (!b) return;
+      const t = temas.find(x => x.id === b.dataset.usar); if (!t) return;
+      if (!(await ask(`¿Cambiar los colores de la tienda a "${t.nombre}"?\n\nLos clientes lo verán al abrir o recargar la página.`, 'Cambiar colores'))) return;
+      b.disabled = true; b.innerHTML = '<span class="spin"></span>';
+      try {
+        const body = { valor: { id: t.id }, por: session?.email || null, updated_at: new Date().toISOString() };
+        const upd = await api('tienda_ajustes?clave=eq.tema', { method: 'PATCH', body, prefer: 'return=representation' });
+        if (!upd || !upd.length) await api('tienda_ajustes', { method: 'POST', body: { clave: 'tema', ...body }, prefer: 'return=representation' });
+        actual = t.id; draw();
+        toast(`Listo: la tienda ahora usa "${t.nombre}"`);
+      } catch (ex) { toast(ex.message, true); b.disabled = false; b.textContent = 'Usar en la tienda'; }
+    });
+  }
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('[data-open-colors]')) return;
+    $('[data-fab]')?.classList.remove('is-open');
+    openColors();
+  });
   app.addEventListener('click', (e) => { if (e.target.closest('[data-open-buys]')) openBuys(); });
 
   /* ---------- Compra nueva: el panel avisa al instante (mientras esté abierto) ---------- */

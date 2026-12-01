@@ -5,18 +5,43 @@
    o quitar este script.
    ========================================================= */
 (function () {
+  /* Combinación de colores que eligieron los administradores (tabla tienda_ajustes en Supabase).
+     Se aplica al instante con la última conocida (guardada en el navegador) y luego se revisa
+     la vigente. ?tema=<id> la muestra solo como vista previa, sin guardarla. */
+  const TK = 'tema-tienda';
+  const preview = new URLSearchParams(location.search).get('tema');
+  const temaActual = () => {
+    if (preview && SF.config.palettes[preview]) return preview;
+    const t = SF.db.kv.get(TK, ''); return SF.config.palettes[t] ? t : '';
+  };
   const apply = () => {
     const D = SF.config.defaults;
     let pk = SF.db.kv.get('palette', D.palette); if (!SF.config.palettes[pk] || SF.config.showStylePanel === false) pk = D.palette;
+    pk = temaActual() || pk;
     let fk = SF.db.kv.get('font', D.font); if (!SF.config.fonts[fk] || SF.config.showStylePanel === false) fk = D.font;
     const pal = SF.config.palettes[pk], font = SF.config.fonts[fk];
     const r = document.documentElement.style;
     Object.entries(pal.vars).forEach(([k, v]) => r.setProperty(k, v));
     r.setProperty('--f-display', font.display); r.setProperty('--f-body', font.body); r.setProperty('--f-serif', font.serif);
     document.documentElement.dataset.font = fk;
+    document.documentElement.dataset.tema = pk;
+    const m = document.querySelector('meta[name="theme-color"]'); if (m && pal.themeColor) m.content = pal.themeColor;
     document.documentElement.classList.toggle('reduce-motion', !!SF.db.kv.get('pref:reduceMotion', false));
   };
   apply(); // antes de pintar, evita parpadeo
+  SF.applyTheme = apply;
+
+  // Revisa el tema vigente (lo pueden haber cambiado los administradores)
+  (async () => {
+    const cfg = SF.config.supabase || {};
+    if (preview || !cfg.url || !cfg.anonKey) return;
+    try {
+      const r = await fetch(`${cfg.url}/rest/v1/tienda_ajustes?clave=eq.tema&select=valor`, { headers: { apikey: cfg.anonKey, Authorization: `Bearer ${cfg.anonKey}` }, cache: 'no-store' });
+      if (!r.ok) return;
+      const id = (await r.json())?.[0]?.valor?.id;
+      if (id && SF.config.palettes[id] && id !== SF.db.kv.get(TK, '')) { SF.db.kv.set(TK, id); apply(); }
+    } catch {}
+  })();
 
   SF.mountStylePanel = () => {
     if (SF.config.showStylePanel === false) return;

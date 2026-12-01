@@ -83,24 +83,8 @@ SF.config = {
 
   // Paleta oficial (manual de marca 2026, lámina 03): Vino · Marfil · Arena · Perla · Ónix · Piedra.
   // Proporción: 40 marfil · 22 vino · 14 arena · 12 perla · 8 ónix · 4 piedra.
+  // Las combinaciones de la tienda (las elige el panel en "Colores de la tienda") se arman abajo con SF.TEMAS
   palettes: {
-    vintage: {
-      label: 'Vintage · Vino · Marfil · Arena · Perla · Ónix', note: 'Manual de marca 2026',
-      vars: {
-        '--bg': '#EFE9DF',        // Marfil (fondo principal)
-        '--bg-2': '#E8E0D5',
-        '--surface': '#F6F4F0',   // Perla (tarjetas)
-        '--surface-2': '#E2D8CC', // entre Piedra y Arena
-        '--ink': '#141212',       // Ónix
-        '--ink-soft': '#6F6259',
-        '--line': 'rgba(20,18,18,.13)',
-        '--accent': '#6B1420',    // Vino (color insignia)
-        '--accent-2': '#84202E',
-        '--on-accent': '#F6F4F0',
-        '--stage': '#6B1420', '--on-stage': '#EFE9DF',
-        '--arena': '#CDBEAE', '--piedra': '#D9D1C7',
-      },
-    },
     // Estilo anterior (urbano oscuro): se conserva por si se quiere volver
     oficial: {
       label: 'Oficial · Negro carbón · Rojo competición · Blanco hielo', note: 'Manual de marca',
@@ -129,6 +113,34 @@ SF.config = {
   defaults: { palette: 'vintage', font: 'vintage' },
   showStylePanel: false,
 };
+
+/* ---------- Combinaciones de color de la tienda (manual de marca 2026) ----------
+   Todas salen de la paleta: Vino #6B1420 · Marfil #EFE9DF · Arena #CDBEAE · Perla #F6F4F0 · Ónix #141212 · Piedra #D9D1C7.
+   El panel de administración elige una y la tienda la aplica sola a todos los clientes. */
+SF.TEMAS = [
+  { id: 'vintage', nombre: 'Marfil y Vino', desc: 'La clásica del manual: fondo marfil, acentos vino.', bg: '#EFE9DF', bg2: '#E8E0D5', surface: '#F6F4F0', surface2: '#E2D8CC', field: '#FBFAF7', inkSoft: '#6F6259', accent: '#6B1420', hover: '#141212' },
+  { id: 'perla', nombre: 'Perla y Vino', desc: 'Más luminosa: blanco cálido con vino.', bg: '#F6F4F0', bg2: '#EFE9DF', surface: '#FCFBF8', surface2: '#E8E0D5', field: '#FFFFFF', inkSoft: '#6F6259', accent: '#6B1420', hover: '#141212' },
+  { id: 'arena', nombre: 'Arena y Vino', desc: 'Cálida y de boutique: fondo arena, tarjetas marfil.', bg: '#CDBEAE', bg2: '#C2B19E', surface: '#EFE9DF', surface2: '#D9D1C7', field: '#F6F4F0', inkSoft: '#4F433B', accent: '#6B1420', hover: '#141212' },
+  { id: 'piedra', nombre: 'Piedra y Ónix', desc: 'Sobria y moderna: piedra con detalles ónix.', bg: '#D9D1C7', bg2: '#CFC5B9', surface: '#F6F4F0', surface2: '#E2D8CC', field: '#FBFAF7', inkSoft: '#584D45', accent: '#141212', hover: '#6B1420' },
+  { id: 'marfil-onix', nombre: 'Marfil y Ónix', desc: 'Elegancia en blanco y negro, vino al pasar el mouse.', bg: '#EFE9DF', bg2: '#E8E0D5', surface: '#F6F4F0', surface2: '#E2D8CC', field: '#FBFAF7', inkSoft: '#6F6259', accent: '#141212', hover: '#6B1420' },
+  { id: 'arena-onix', nombre: 'Arena y Ónix', desc: 'Tierra y negro: fuerte y cálida a la vez.', bg: '#CDBEAE', bg2: '#C2B19E', surface: '#EFE9DF', surface2: '#D9D1C7', field: '#F6F4F0', inkSoft: '#4F433B', accent: '#141212', hover: '#6B1420' },
+];
+(function () {
+  const rgb = (h) => { const n = parseInt(h.slice(1), 16); return `${n >> 16 & 255} ${n >> 8 & 255} ${n & 255}`; };
+  SF.TEMAS.forEach(t => {
+    SF.config.palettes[t.id] = {
+      label: t.nombre, note: t.desc, themeColor: t.bg,
+      vars: {
+        '--bg': t.bg, '--bg-2': t.bg2, '--surface': t.surface, '--surface-2': t.surface2, '--field': t.field,
+        '--ink': '#141212', '--ink-soft': t.inkSoft, '--line': 'rgba(20,18,18,.13)',
+        '--accent': t.accent, '--accent-2': t.hover, '--on-accent': '#F6F4F0', '--stage': t.accent, '--on-stage': '#EFE9DF',
+        '--vino': t.accent, '--vino-rgb': rgb(t.accent), '--accent-hover': t.hover,
+        '--onix': '#141212', '--onix-rgb': '20 18 18', '--on-vino': '#F6F4F0', '--on-vino-rgb': '246 244 240',
+        '--bg-rgb': rgb(t.bg), '--surface-rgb': rgb(t.surface), '--arena': '#CDBEAE', '--piedra': '#D9D1C7',
+      },
+    };
+  });
+})();
 
 // Modo 'pruebas': el pago en línea solo se activa en el navegador de quien prueba
 (function () {
