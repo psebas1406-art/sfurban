@@ -274,8 +274,8 @@
       setFab(false);
       if (it.hasAttribute('data-reload')) load(true);
       else if (it.hasAttribute('data-go-store')) window.open('index.html', '_blank', 'noopener');
-      else if (it.hasAttribute('data-go-db')) window.open(DB_URL, '_blank', 'noopener');
       else if (it.hasAttribute('data-logout')) logout();
+      // data-go-db pide la clave de la base de datos (openDbGate)
       // data-open-buys y data-open-wipe los atienden sus propios escuchas
     });
     addEventListener('keydown', (e) => { if (e.key === 'Escape') { setFab(false); if (!drawer.hidden) closeMenu(); } });
@@ -824,7 +824,7 @@
           <p class="muted small">Recupera en el panel lo que se dejó en cero (sigue guardado en la base de datos).</p>
           ${hidden.map(c => `<div class="wipe__rrow"><span><b>${c.title}</b><small>Oculto desde ${cutDay(cuts[c.id])}</small></span><button class="btn btn--sm" data-restore="${c.id}">${IC.eye}Mostrar</button></div>`).join('')}
         </div>` : ''}
-        <a class="wipe__db" href="${DB_URL}" target="_blank" rel="noopener">${IC.base}<span>Ver todos los datos en la base de datos</span></a>
+        <button type="button" class="wipe__db" data-go-db>${IC.base}<span>Ver todos los datos en la base de datos</span></button>
         <p class="wipe__err" data-err></p>`;
       const go = $('[data-wipe-go]', body), err = $('[data-err]', body);
       const chosen = () => $$('[data-wipe-cat]:checked', body).map(i => i.value);
@@ -853,6 +853,84 @@
     }
   }
   app.addEventListener('click', (e) => { if (e.target.closest('[data-open-wipe]')) openWipe(); });
+
+  /* =========================================================
+     BASE DE DATOS: clave aparte que solo sabe el dueño.
+     Se guarda cifrada en Supabase (db/supabase-clave-bd.sql); el panel solo la envía
+     para comprobarla. 5 intentos fallidos = 15 minutos de espera.
+     ========================================================= */
+  async function openDbGate() {
+    document.querySelector('.sheet')?.remove();
+    const el = document.createElement('div'); el.className = 'sheet';
+    document.body.appendChild(el); document.body.style.overflow = 'hidden';
+    const close = () => { el.remove(); document.body.style.overflow = ''; };
+    el.innerHTML = `
+    <div class="sheet__panel" role="dialog" aria-modal="true" aria-label="Base de datos">
+      <div class="sheet__head"><h2>Base de datos</h2><button class="btn btn--sm btn--ghost" data-close>Cerrar</button></div>
+      <div class="sheet__body wipe" data-db-body><p class="muted"><span class="spin"></span> Un momento…</p></div>
+    </div>`;
+    el.addEventListener('click', (e) => { if (e.target === el || e.target.closest('[data-close]')) close(); });
+    const body = $('[data-db-body]', el);
+    let existe = false;
+    try { existe = !!(await api('rpc/admin_clave_bd_estado', { method: 'POST', body: {} }))?.existe; }
+    catch (ex) { body.innerHTML = `<div class="empty">${esc(ex.message)}<br><span class="small">¿Ya se ejecutó <b>db/supabase-clave-bd.sql</b> en Supabase?</span></div>`; return; }
+
+    const lockHead = (t, s) => `<span class="wipe__lock">${IC.lock}</span><h3>${t}</h3><p class="muted small">${s}</p>`;
+    const showOpen = () => {
+      body.innerHTML = `<div class="wipe__gate">${lockHead('Clave correcta', 'Abre la base de datos en Supabase. Allá te pedirá también tu cuenta de Supabase.')}
+        <a class="btn btn--accent btn--block" href="${DB_URL}" target="_blank" rel="noopener" data-db-open>${IC.base}&nbsp;Abrir la base de datos</a></div>`;
+      $('[data-db-open]', body).addEventListener('click', () => setTimeout(close, 300));
+    };
+    const showCreate = (change = false) => {
+      body.innerHTML = `
+        <form class="wipe__gate" data-db-form autocomplete="off">
+          ${lockHead(change ? 'Cambiar la clave' : 'Crea la clave de la base de datos', 'Es distinta a la del panel y solo tú la sabrás. Se guarda cifrada: nadie puede verla, ni en Supabase. Mínimo 8 caracteres.')}
+          ${change ? '<input class="input" type="password" name="actual" autocomplete="off" placeholder="Clave actual" required>' : ''}
+          <input class="input" type="password" name="nueva" autocomplete="new-password" placeholder="Clave nueva" minlength="8" required>
+          <input class="input" type="password" name="repite" autocomplete="new-password" placeholder="Repite la clave" required>
+          <p class="wipe__err" data-err></p>
+          <button class="btn btn--accent btn--block" type="submit">Guardar clave</button>
+          ${change ? '<button type="button" class="linkbtn" data-db-back>Volver</button>' : ''}
+        </form>`;
+      const f = $('[data-db-form]', body), err = $('[data-err]', f);
+      setTimeout(() => (f.actual || f.nueva).focus(), 60);
+      $('[data-db-back]', f)?.addEventListener('click', showAsk);
+      f.addEventListener('submit', async (e) => {
+        e.preventDefault(); err.textContent = '';
+        if (f.nueva.value.length < 8) { err.textContent = 'La clave debe tener al menos 8 caracteres.'; return; }
+        if (f.nueva.value !== f.repite.value) { err.textContent = 'Las dos claves no coinciden.'; return; }
+        const b = f.querySelector('[type=submit]'); b.disabled = true;
+        try {
+          await api('rpc/admin_clave_bd_guardar', { method: 'POST', body: { nueva: f.nueva.value, actual: change ? f.actual.value : null } });
+          f.reset(); toast('Clave de la base de datos guardada'); showOpen();
+        } catch (ex) { err.textContent = ex.message; b.disabled = false; }
+      });
+    };
+    const showAsk = () => {
+      body.innerHTML = `
+        <form class="wipe__gate" data-db-form autocomplete="off">
+          ${lockHead('Clave de la base de datos', 'Escribe la clave que solo tú sabes.')}
+          <input class="input" type="password" name="clave" autocomplete="off" placeholder="Clave de la base de datos" required>
+          <p class="wipe__err" data-err></p>
+          <button class="btn btn--accent btn--block" type="submit">Entrar</button>
+          <button type="button" class="linkbtn" data-db-change>Cambiar la clave</button>
+        </form>`;
+      const f = $('[data-db-form]', body), err = $('[data-err]', f);
+      setTimeout(() => f.clave.focus(), 60);
+      $('[data-db-change]', f).addEventListener('click', () => showCreate(true));
+      f.addEventListener('submit', async (e) => {
+        e.preventDefault(); err.textContent = '';
+        const b = f.querySelector('[type=submit]'); b.disabled = true; b.innerHTML = '<span class="spin"></span> Verificando…';
+        try {
+          const ok = await api('rpc/admin_clave_bd_verificar', { method: 'POST', body: { clave: f.clave.value } });
+          f.clave.value = '';
+          if (ok) showOpen(); else { err.textContent = 'Clave incorrecta.'; b.disabled = false; b.textContent = 'Entrar'; f.clave.focus(); }
+        } catch (ex) { err.textContent = ex.message; b.disabled = false; b.textContent = 'Entrar'; }
+      });
+    };
+    existe ? showAsk() : showCreate(false);
+  }
+  document.addEventListener('click', (e) => { if (e.target.closest('[data-go-db]')) openDbGate(); });
   app.addEventListener('click', (e) => { if (e.target.closest('[data-open-buys]')) openBuys(); });
 
   /* ---------- Compra nueva: el panel avisa al instante (mientras esté abierto) ---------- */

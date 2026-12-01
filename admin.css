@@ -448,3 +448,4 @@ th { background: var(--bg-2); color: var(--ink-soft); font-weight: 600; position
 .wipe__db:hover { color: var(--ink); border-color: rgba(245,245,242,.3); }
 @media (prefers-reduced-motion: reduce) { .drawer__panel, .drawer__item, .fab__item, .fab__btn svg { transition-duration: .01s !important; transition-delay: 0s !important; } }
 .sheet { z-index: 70; } .ask { z-index: 90; }
+.wipe__gate .btn svg { width: 18px; height: 18px; } .wipe__gate .linkbtn { justify-self: center; }
