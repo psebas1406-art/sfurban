@@ -188,6 +188,7 @@
       <div class="top__end">
         <button class="btn btn--sm btn--buys" data-open-buys>🧾 Compras <b class="buy-badge" data-buy-badge hidden></b></button>
         <a class="btn btn--sm btn--ghost" href="index.html" target="_blank" rel="noopener">Ver tienda</a>
+        <button class="btn btn--sm btn--ghost btn--wipe" data-open-wipe title="Borrar datos (deja en cero)">🗑️ Borrar datos</button>
         <button class="btn btn--sm btn--ghost" data-logout>Salir</button>
       </div>
     </header>
@@ -658,16 +659,95 @@
       const cp = e.target.closest('[data-copy-buy]');
       if (cp) { const o = st.orders.find(x => x.id === cp.dataset.copyBuy); try { await navigator.clipboard.writeText(adminOrderMessage(o).replace(/\*/g, '')); toast('Datos de la compra copiados ✓'); } catch { toast('No se pudo copiar', true); } }
       if (e.target.closest('[data-notify-on]')) { const r = await Notification.requestPermission(); toast(r === 'granted' ? 'Listo: este dispositivo te avisará de cada compra nueva 🔔' : 'No se activaron los avisos', r !== 'granted'); if (r === 'granted') e.target.closest('.notifybox')?.remove(); }
-      if (e.target.closest('[data-buy-csv]')) {
-        const cols = [['Pedido', o => o.number], ['Fecha', o => date(o.created_at)], ['Cliente', o => o.customer?.name], ['Celular', o => o.customer?.phone], ['Correo', o => o.customer?.email], ['Dirección', o => addrText(o.address)], ['Prendas', o => (o.items || []).map(i => `${i.qty}x ${i.name} (${i.size})`).join(' | ')], ['Subtotal', o => o.subtotal], ['Descuento', o => o.discount || 0], ['Envío', o => o.shipping], ['Total', o => o.total], ['Método de pago', o => payLabel(o.payment_method).replace(/^\S+\s/, '')], ['Estado', o => ORDER_STATUS[o.status]], ['Nota', o => o.notes]];
-        const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-        const csv = '﻿' + [cols.map(c => c[0]).join(','), ...filtered().map(o => cols.map(c => cell(c[1](o))).join(','))].join('\r\n');
-        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-        a.download = `compras-sfurban-${new Date().toISOString().slice(0, 10)}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-      }
+      if (e.target.closest('[data-buy-csv]')) downloadOrdersCsv(filtered());
     });
     draw();
   }
+  function downloadOrdersCsv(list) {
+    const cols = [['Pedido', o => o.number], ['Fecha', o => date(o.created_at)], ['Cliente', o => o.customer?.name], ['Celular', o => o.customer?.phone], ['Correo', o => o.customer?.email], ['Dirección', o => addrText(o.address)], ['Prendas', o => (o.items || []).map(i => `${i.qty}x ${i.name} (${i.size})`).join(' | ')], ['Subtotal', o => o.subtotal], ['Descuento', o => o.discount || 0], ['Envío', o => o.shipping], ['Total', o => o.total], ['Método de pago', o => payLabel(o.payment_method).replace(/^\S+\s/, '')], ['Estado', o => ORDER_STATUS[o.status]], ['Pago en línea', o => wompiText(o)], ['Nota', o => o.notes]];
+    const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const csv = '﻿' + [cols.map(c => c[0]).join(','), ...list.map(o => cols.map(c => cell(c[1](o))).join(','))].join('\r\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = `compras-sfurban-${new Date().toISOString().slice(0, 10)}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
+  /* =========================================================
+     BORRAR DATOS (dejar en cero) — con la contraseña de administrador
+     La base de datos exige que la contraseña se haya escrito hace < 5 min
+     (db/supabase-borrar-datos.sql), así que este menú no se puede saltar.
+     ========================================================= */
+  const WIPE_CATS = [
+    { id: 'pedidos', ico: '🧾', title: 'Compras y ventas', desc: 'Todos los pedidos. Deja en cero las ventas, el dinero recibido, las gráficas, los más vendidos y los sellos de la tarjeta SF Club. El inventario no cambia.', count: (c) => `${c.pedidos} pedidos · ${c.pagados} pagados · ${money(c.dinero)} recibido` },
+    { id: 'movimientos', ico: '📈', title: 'Movimientos de la tienda', desc: 'Visitas, búsquedas, favoritos, carritos y clics (estadísticas de uso).', count: (c) => `${c.movimientos} registros` },
+    { id: 'actividad', ico: '🔐', title: 'Actividad de cuentas', desc: 'Registros, inicios de sesión y cambios de contraseña de los clientes.', count: (c) => `${c.actividad} registros` },
+    { id: 'clientes', ico: '👥', title: 'Clientes', desc: 'Borra todas las cuentas de clientes con su perfil y foto: tendrán que crear una cuenta nueva. Las cuentas de administrador no se tocan.', count: (c) => `${c.clientes} cuentas` },
+  ];
+  async function openWipe() {
+    const el = document.createElement('div'); el.className = 'sheet';
+    document.body.appendChild(el); document.body.style.overflow = 'hidden';
+    const close = () => { el.remove(); document.body.style.overflow = ''; };
+    el.innerHTML = `
+    <div class="sheet__panel" role="dialog" aria-modal="true" aria-label="Borrar datos">
+      <div class="sheet__head"><h2>🗑️ Borrar datos</h2><button class="btn btn--sm btn--ghost" data-close>Cerrar</button></div>
+      <div class="sheet__body wipe">
+        <p class="wipe__warn">⚠️ Lo que borres aquí <b>no se puede recuperar</b>. Elige qué quieres dejar en cero.</p>
+        <div class="wipe__list" data-wipe-list><p class="muted"><span class="spin"></span> Contando…</p></div>
+        <p class="muted small wipe__keep">🔒 Nunca se borran: el inventario, las categorías, los administradores ni el <b>registro de autorizaciones</b> (la ley exige conservar la prueba de cada autorización).</p>
+        <form class="wipe__auth" data-wipe-form autocomplete="off">
+          <label class="field"><span>Contraseña de administrador</span><input class="input" type="password" name="pw" autocomplete="current-password" placeholder="La misma con la que entras al panel" required></label>
+          <p class="wipe__err" data-wipe-err></p>
+          <button class="btn btn--danger-solid btn--block" type="submit" data-wipe-go disabled>Borrar lo seleccionado</button>
+        </form>
+      </div>
+    </div>`;
+    const list = $('[data-wipe-list]', el), form = $('[data-wipe-form]', el), go = $('[data-wipe-go]', el), errEl = $('[data-wipe-err]', el);
+    let counts = null;
+    try { counts = await api('rpc/admin_conteos', { method: 'POST', body: {} }); }
+    catch (ex) { list.innerHTML = `<div class="empty">No se pudieron contar los datos: ${esc(ex.message)}<br><span class="small">¿Ya se ejecutó <b>db/supabase-borrar-datos.sql</b> en Supabase?</span></div>`; }
+    if (counts) {
+      list.innerHTML = WIPE_CATS.map(c => `
+        <label class="wipe__item">
+          <input type="checkbox" value="${c.id}" data-wipe-cat>
+          <span class="wipe__ico" aria-hidden="true">${c.ico}</span>
+          <span class="wipe__txt"><b>${c.title}</b><small>${esc(c.desc)}</small><em>${esc(c.count(counts))}</em>
+            ${c.id === 'pedidos' && counts.pedidos ? '<button type="button" class="linkbtn" data-wipe-csv>Descargar copia (CSV) antes de borrar</button>' : ''}</span>
+        </label>`).join('') +
+        (counts.pagados ? '<p class="small wipe__legal">📒 Si alguna de estas ventas fue real, la ley comercial obliga a conservar sus soportes contables (facturas y comprobantes) por varios años. Descarga la copia antes de borrar.</p>' : '');
+    }
+    const chosen = () => $$('[data-wipe-cat]:checked', el).map(i => i.value);
+    const sync = () => { go.disabled = !chosen().length || !form.pw.value; $$('.wipe__item', el).forEach(l => l.classList.toggle('is-on', l.querySelector('input').checked)); };
+    el.addEventListener('change', sync); form.pw.addEventListener('input', sync);
+    el.addEventListener('click', (e) => {
+      if (e.target === el || e.target.closest('[data-close]')) close();
+      if (e.target.closest('[data-wipe-csv]')) { e.preventDefault(); downloadOrdersCsv(st.orders); toast('Copia de las compras descargada ✓'); }
+    });
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault(); errEl.textContent = '';
+      const cats = chosen(); if (!cats.length) return;
+      const names = cats.map(id => WIPE_CATS.find(c => c.id === id).title).join(', ');
+      if (!(await ask(`Vas a borrar para siempre:\n${names}\n\nNo se puede deshacer.`, 'Sí, borrar todo eso', true))) return;
+      go.disabled = true; go.innerHTML = '<span class="spin"></span> Borrando…';
+      try {
+        // 1) Se confirma la contraseña con Supabase (sesión nueva con la marca de "contraseña reciente")
+        try { await login(session?.email || ADMIN_USERS.sfurban1812, form.pw.value); }
+        catch { throw new Error('Contraseña incorrecta.'); }
+        form.pw.value = '';
+        // 2) La base de datos revisa que sea admin y que la contraseña sea reciente, y borra
+        const r = await api('rpc/admin_borrar_datos', { method: 'POST', body: { categorias: cats } });
+        // 3) Fotos de perfil de los clientes borrados
+        for (const url of (r.fotos || [])) {
+          const m = String(url).match(/\/avatars\/(.+)$/); if (!m) continue;
+          fetch(`${cfg.url}/storage/v1/object/avatars/${m[1]}`, { method: 'DELETE', headers: { apikey: cfg.anonKey, Authorization: `Bearer ${await token()}` } }).catch(() => {});
+        }
+        const parts = [r.pedidos && `${r.pedidos} pedidos`, r.movimientos && `${r.movimientos} movimientos`, r.actividad && `${r.actividad} registros de actividad`, r.clientes && `${r.clientes} clientes`].filter(Boolean);
+        if (cats.includes('pedidos')) { try { localStorage.removeItem(SEEN_KEY); } catch {} }
+        close(); toast(parts.length ? `Borrado ✓ ${parts.join(' · ')}` : 'Listo: no había nada que borrar ✓');
+        await load(true);
+      } catch (ex) { errEl.textContent = ex.message; go.disabled = false; go.textContent = 'Borrar lo seleccionado'; sync(); }
+    });
+    setTimeout(() => $('[data-wipe-cat]', el)?.focus(), 60);
+  }
+  app.addEventListener('click', (e) => { if (e.target.closest('[data-open-wipe]')) openWipe(); });
   app.addEventListener('click', (e) => { if (e.target.closest('[data-open-buys]')) openBuys(); });
 
   /* ---------- Compra nueva: el panel avisa al instante (mientras esté abierto) ---------- */

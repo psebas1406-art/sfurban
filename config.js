@@ -27,7 +27,7 @@ SF.config = {
   //   'pruebas' = solo la ven quienes abran la tienda con ?pagopruebas=1 (para probar con llaves de PRUEBA).
   //               Se quita con ?pagopruebas=0. Los clientes siguen viendo "Próximamente".
   //   true      = activo para todos (solo con llaves de PRODUCCIÓN en Render).
-  pagosEnLinea: 'pruebas',
+  pagosEnLinea: true,
 
   // Celulares de los administradores: reciben el aviso de cada compra nueva (con indicativo, sin +)
   adminWhatsapp: ['573125509318', '573003704630'], // +57 312 550 9318 · +57 300 370 4630
