@@ -17,8 +17,8 @@
 
   SF.runIntro = ({ onDone, fromWelcome = false }) => {
     const cfg = SF.config.intro || {};
-    // Quien toca "Nuestro catálogo" en el menú de bienvenida siempre ve el video
-    const force = fromWelcome || new URLSearchParams(location.search).has('intro');
+    // Desde el menú de bienvenida el video sale si aún no se ha visto en esta visita
+    const force = new URLSearchParams(location.search).has('intro');
     let seen = false; try { seen = sessionStorage.getItem('sf-intro') === '1'; } catch {}
     const wantsIntro = SF.db.kv.get('pref:introOn', true), wantsSound = SF.db.kv.get('pref:introSound', true);
     if (!cfg.enabled || (!force && (seen || !wantsIntro))) { onDone(false); return; }

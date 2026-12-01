@@ -66,6 +66,7 @@
     <header class="site-header" id="siteHeader">
       <div class="site-header__inner">
         <div class="header-left">
+          ${SF.config.bienvenida?.enabled ? `<button class="back-btn" data-welcome-back aria-label="Volver al menú de inicio" title="Menú de inicio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg></button>` : ''}
           <button class="gear-btn" data-settings aria-label="Ajustes" aria-expanded="false" aria-controls="settingsPanel">${icon.gear}</button>
           <button class="chat-btn" data-chat aria-label="Asistente de SF Urban">${icon.chat}<span>Asistente</span></button>
         </div>
@@ -502,6 +503,14 @@
         }
       }
       else if (t.matches('[data-wish]')) { e.preventDefault(); const on = SF.wish.toggle(t.dataset.wish); t.classList.toggle('is-on', on); t.setAttribute('aria-pressed', on); SF.toast(on ? 'Guardado en favoritos ♥' : 'Quitado de favoritos', 'info', on ? { label: 'Ver', href: 'index.html#favoritos' } : null); }
+    });
+    // Flecha ←: vuelve al menú de bienvenida (en otras páginas, va al inicio y lo abre)
+    document.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-welcome-back]'); if (!b) return;
+      if (SF.closeAll) SF.closeAll(); SF.chat?.close?.();
+      b.classList.remove('is-go'); void b.offsetWidth; b.classList.add('is-go');
+      if (SF.runWelcome && document.body.dataset.page === 'home') SF.runWelcome(() => {}, { reopen: true });
+      else setTimeout(() => { location.href = 'index.html?bienvenida=1'; }, 180);
     });
     document.addEventListener('change', (e) => {
       const s = e.target.closest('[data-pref]'); if (!s) return;

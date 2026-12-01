@@ -19,16 +19,18 @@
     chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>',
   };
 
-  SF.runWelcome = (next) => {
+  // opts.reopen = se abrió con la flecha ← (no se repite el video al volver a la tienda)
+  SF.runWelcome = (next, opts = {}) => {
     const cfg = SF.config.bienvenida || {};
-    const force = new URLSearchParams(location.search).has('bienvenida');
+    if (document.querySelector('.welcome-gate:not(.is-out)')) return;
+    const force = opts.reopen || new URLSearchParams(location.search).has('bienvenida');
     let seen = false; try { seen = sessionStorage.getItem('sf-welcome') === '1'; } catch {}
     // Si entran directo a un apartado (#explorar, #carrito…) no se interrumpe
     const deep = location.hash && !/^#(inicio)?$/.test(location.hash);
     if (!cfg.enabled || (!force && (seen || deep))) { next(); return; }
 
     const root = document.documentElement;
-    root.classList.add('welcome-on', 'intro-on'); scrollTo(0, 0);
+    root.classList.add('welcome-on', 'intro-on'); if (!opts.reopen) scrollTo(0, 0);
     const b = SF.config.brand;
     const socials = [
       { id: 'tiktok', label: 'TikTok', url: b.tiktok },
@@ -36,16 +38,18 @@
       { id: 'channel', label: 'Canal de WhatsApp', url: b.whatsappChannel },
     ];
     const el = document.createElement('div');
-    el.className = 'welcome'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Bienvenido a SF Urban');
+    el.className = 'welcome-gate'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Bienvenido a SF Urban');
     el.innerHTML = `
       <div class="welcome__bg" aria-hidden="true"><i class="wb wb--1"></i><i class="wb wb--2"></i><i class="wb wb--3"></i><span class="welcome__grain"></span><span class="welcome__lines"></span></div>
       <div class="welcome__inner">
+        <div class="welcome__head">
         <div class="welcome__logo">
           <span class="welcome__halo" aria-hidden="true"></span>
           ${SF.brandMark()}
         </div>
         <p class="welcome__tag">Women &amp; Men — Activewear</p>
         <p class="welcome__motto">${esc(b.motto || '')}</p>
+        </div>
         <nav class="welcome__card" aria-label="Opciones">
           <button class="wbtn wbtn--main" data-w="catalog" style="--d:0">
             <span class="wbtn__ico">${ICONS.bag}</span><span class="wbtn__txt"><b>Nuestro catálogo</b><small>Entra a la tienda</small></span><span class="wbtn__go">${ICONS.arrow}</span>
@@ -77,6 +81,8 @@
       t.style.setProperty('--mx', `${e.clientX - r.left}px`); t.style.setProperty('--my', `${e.clientY - r.top}px`);
     });
 
+    const onKey = (e) => { if (e.key === 'Escape' && opts.reopen) enterStore(); };
+    addEventListener('keydown', onKey);
     let done = false;
     const enterStore = () => {
       if (done) return; done = true;
@@ -85,6 +91,7 @@
       root.classList.remove('welcome-on', 'intro-on');
       // Arranca la intro YA (el toque permite el video con sonido) y el menú se desvanece encima
       next({ fromWelcome: true });
+      removeEventListener('keydown', onKey);
       el.classList.add('is-out');
       setTimeout(() => { el.remove(); if (force) history.replaceState(null, '', location.pathname + location.hash); }, 900);
     };
