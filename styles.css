@@ -1533,3 +1533,12 @@ svg[width="0"][height="0"] { width: 0; height: 0; position: absolute; overflow: 
 .hero-bag__tag { left: 44.4%; top: 45%; transform-origin: 50% -55%; }
 .hero-bag__tag i { height: 55%; }
 body, .display, .sec__title, .pcard__name, .emblem__name, .hero-brand__name { font-variant-numeric: lining-nums; font-feature-settings: "lnum" 1; }
+/* Intro en video (marca vintage): logo final en marfil sobre negro y botones finos */
+.intro__logo .brand { color: #EFE9DF; }
+.intro__tag { font-family: var(--f-body); letter-spacing: .34em; color: rgba(239,233,223,.7); }
+.intro__gate .brand__iso { color: #EFE9DF; width: 70px; stroke-width: 1.1; }
+.intro__enter { border-radius: 0; background: #6B1420; color: #F6F4F0; font-family: var(--f-body); font-size: 12px; letter-spacing: .28em; }
+.intro__enter i { border-left-color: #F6F4F0; }
+.intro__hint { font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: 17px; letter-spacing: .02em; text-transform: none; color: rgba(239,233,223,.75); }
+.intro__controls button { border-radius: 0; font-family: var(--f-body); font-size: 11px; letter-spacing: .2em; text-transform: uppercase; background: rgba(239,233,223,.1); color: #EFE9DF; border: 1px solid rgba(239,233,223,.25); }
+.intro__controls button:hover { background: rgba(239,233,223,.2); }

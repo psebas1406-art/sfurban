@@ -73,8 +73,9 @@ SF.config = {
   bienvenida: { enabled: true },
 
   // Intro en video al entrar (una vez por visita). ?intro=1 la fuerza.
-  // APAGADA mientras se diseña el video nuevo de la marca vintage. Para volver: enabled: true y la ruta del video.
-  intro: { enabled: false, video: '' },
+  // Video de bienvenida (marca vintage 2026). Comprimido a ~12 MB para que cargue rápido y quepa en GitHub.
+  // El original sin comprimir queda en videos/sf-urban-intro-original.mp4 (no se sube).
+  intro: { enabled: true, video: 'sf-urban-intro-web.mp4' },
 
   // Moneda / formato de precios (TODO: confirmar país)
   currency: { code: 'COP', locale: 'es-CO', decimals: 0 },
