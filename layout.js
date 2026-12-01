@@ -447,6 +447,15 @@
       setTimeout(() => m.querySelector('.wa-ask__box').focus(), 50); // sin preseleccionar ninguna respuesta
     });
   }
+  /* ---------- Celular: ayuda en vivo mientras se escribe (registro y "Completa tu cuenta") ---------- */
+  document.addEventListener('input', (e) => {
+    const i = e.target; if (!i.matches?.('input[name="phone"]') || !i.closest('#authModal, .complete-ask')) return;
+    let h = i.parentElement.querySelector('.phone-hint');
+    if (!h) { h = document.createElement('small'); h.className = 'phone-hint'; h.setAttribute('aria-live', 'polite'); i.insertAdjacentElement('afterend', h); }
+    const r = SF.auth.phoneHint(i.value);
+    h.textContent = r.text; h.classList.toggle('is-ok', r.ok); i.classList.toggle('is-ok', r.ok);
+  });
+
   /* ---------- Entrar con Google / Facebook ---------- */
   document.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-oauth]'); if (!b) return;
@@ -495,7 +504,7 @@
       // Se revisa antes de preguntar por WhatsApp
       if ((data.nombres || '').trim().length < 2) { err.textContent = 'Escribe tus nombres.'; return; }
       if ((data.apellidos || '').trim().length < 2) { err.textContent = 'Escribe tus apellidos.'; return; }
-      if (!SF.auth.cleanPhone(data.phone)) { err.textContent = 'Escribe tu número de celular (10 dígitos, ej. 300 123 4567).'; return; }
+      if (!SF.auth.cleanPhone(data.phone)) { err.textContent = `El celular no está completo: ${SF.auth.phoneHint(data.phone).text}`; f.phone.focus(); return; }
       if (!data.terms) { err.textContent = 'Debes aceptar los Términos y condiciones.'; return; }
       if (!data.privacy) { err.textContent = 'Debes autorizar el tratamiento de datos (Política de privacidad).'; return; }
       if (!data.adult) { err.textContent = 'Debes ser mayor de 18 años.'; return; }

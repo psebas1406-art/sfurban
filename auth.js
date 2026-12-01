@@ -182,7 +182,7 @@
     checkRegister({ nombres, apellidos, email, phone, password, terms, privacy, adult }) {
       if ((nombres || '').trim().length < 2) throw new Error('Escribe tus nombres.');
       if ((apellidos || '').trim().length < 2) throw new Error('Escribe tus apellidos.');
-      if (!SF.auth.cleanPhone(phone)) throw new Error('Escribe tu número de celular (10 dígitos, ej. 300 123 4567).');
+      if (!SF.auth.cleanPhone(phone)) throw new Error(`El celular no está completo: ${SF.auth.phoneHint(phone).text}`);
       if (!emailOk((email || '').trim())) throw new Error('Ese correo no parece válido.');
       if ((password || '').length < 8) throw new Error('La contraseña debe tener al menos 8 caracteres.');
       if (!terms) throw new Error('Para crear la cuenta debes aceptar los Términos y condiciones.');
@@ -267,7 +267,7 @@
       if (apellidos.length < 2) throw new Error('Escribe tus apellidos.');
       const name = `${nombres} ${apellidos}`;
       const p = SF.auth.cleanPhone(phone);
-      if (!p) throw new Error('Escribe tu número de celular (10 dígitos, ej. 300 123 4567).');
+      if (!p) throw new Error(`El celular no está completo: ${SF.auth.phoneHint(phone).text}`);
       if (!terms) throw new Error('Para usar tu cuenta debes aceptar los Términos y condiciones.');
       if (!privacy) throw new Error('Para usar tu cuenta debes autorizar el tratamiento de datos (Política de privacidad).');
       if (!adult) throw new Error('Debes ser mayor de 18 años para tener una cuenta.');
@@ -325,9 +325,23 @@
 
     /** Deja solo dígitos; a un celular colombiano de 10 dígitos le agrega el 57. */
     cleanPhone(p) {
-      let d = String(p || '').replace(/\D/g, '');
-      if (d.length === 10 && d.startsWith('3')) d = '57' + d;
+      // Acepta cualquier forma de escribirlo: espacios, guiones, paréntesis, +57, 0057,
+      // dígitos de ancho completo y caracteres invisibles que pegan los celulares al copiar contactos.
+      let d = String(p || '').normalize('NFKC').replace(/\D/g, '');
+      if (d.startsWith('00')) d = d.slice(2);                 // 0057… → 57…
+      if (d.length === 11 && d.startsWith('03')) d = d.slice(1); // 0312… → 312…
+      if (d.length === 10 && d.startsWith('3')) d = '57' + d; // celular colombiano
+      if (d.length === 10 && d.startsWith('60')) d = '57' + d; // fijo colombiano (60X + 7 dígitos)
       return d.length >= 10 && d.length <= 15 ? d : '';
+    },
+    /** Mensaje de ayuda mientras escribe el celular. */
+    phoneHint(p) {
+      const raw = String(p || '').normalize('NFKC').replace(/\D/g, '');
+      if (!raw) return { ok: false, text: 'Ej. 312 550 9318' };
+      const c = SF.auth.cleanPhone(p);
+      if (c) return { ok: true, text: c.startsWith('57') && c.length === 12 ? `Listo: +57 ${c.slice(2, 5)} ${c.slice(5, 8)} ${c.slice(8)}` : `Listo: +${c}` };
+      const n = raw.replace(/^0+/, '').replace(/^57(?=3)/, '').length;
+      return { ok: false, text: n < 10 ? `Faltan ${10 - n} dígito${10 - n === 1 ? '' : 's'} (son 10, ej. 312 550 9318)` : 'Revisa el número: tiene demasiados dígitos' };
     },
 
     /** Autorizar o retirar los avisos por WhatsApp (queda registrado). */

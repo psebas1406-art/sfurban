@@ -1171,3 +1171,8 @@ html.intro-on:not(.intro-reveal) .back-btn { opacity: 0; }
 .complete-ask__box .wa-ask__btns { margin-top: 4px; }
 .complete-ask__via { display: inline-flex; align-items: center; gap: 8px; justify-self: start; padding: 6px 12px 6px 8px; border-radius: 999px; background: var(--surface-2); font-size: 12px; font-weight: 600; color: var(--ink-soft); }
 .complete-ask__via svg { width: 18px; height: 18px; }
+
+/* Ayuda del celular */
+.phone-hint { display: block; margin-top: 5px; font-size: 12px; font-weight: 500; color: var(--ink-soft); }
+.phone-hint.is-ok { color: #3ddc84; }
+input.is-ok { border-color: rgba(61,220,132,.55) !important; }
