@@ -191,7 +191,8 @@
         pedidos: orders.length ? `<div class="panel">${orders.map(o => `<div class="order"><div><strong>${esc(o.number)}</strong> <span class="muted">· ${new Date(o.createdAt).toLocaleDateString('es')}</span><br><span class="muted">${o.items.map(i => `${esc(i.name)} (${esc(i.size)}) x${i.qty}`).join(', ')}</span></div><div style="text-align:right"><strong>${SF.money(o.total)}</strong><br><span class="status">${statusTxt[o.status] || o.status}</span>${o.status === 'pending_payment' && SF.config.pagosEnLinea ? `<br><button class="btn btn--accent btn--sm order-pay" data-paynow="${esc(o.number)}">💳 Pagar ahora</button>` : ''}</div></div>`).join('')}</div>`
           : empty('box', 'Sin pedidos todavía', 'Cuando compres, verás aquí el estado de cada pedido.', `<button class="btn btn--ghost" data-go="explorar">Explorar</button>`),
         datos: `<div class="panel"><form class="form" data-profile>
-            <div class="form-row"><label>Nombre<input name="name" value="${esc(u.name)}" required></label><label>Apodo <span class="muted">(cómo te llamamos en la tienda)</span><input name="nickname" maxlength="30" value="${esc(u.nickname || '')}" placeholder="${esc(String(u.name || '').split(' ')[0])}"></label></div>
+            <div class="form-row"><label>Nombres<input name="nombres" autocomplete="given-name" value="${esc(u.nombres || '')}" required></label><label>Apellidos<input name="apellidos" autocomplete="family-name" value="${esc(u.apellidos || '')}" required></label></div>
+            <label>Apodo <span class="muted">(cómo te llamamos en la tienda)</span><input name="nickname" maxlength="30" value="${esc(u.nickname || '')}" placeholder="${esc(String(u.nombres || u.name || '').split(' ')[0])}"></label>
             <div class="form-row"><label>Correo<input value="${esc(u.email)}" disabled></label><label>Celular / WhatsApp <span class="muted">(opcional: entregas y avisos si los autorizas)</span><input name="phone" type="tel" inputmode="tel" value="${esc(u.phone || '')}"></label></div>
             <button class="btn btn--accent" style="justify-self:start">Guardar cambios</button></form></div>`,
         privacidad: (() => {
@@ -371,7 +372,9 @@
   view.addEventListener('submit', (e) => {
     const f = e.target; e.preventDefault();
     if (f.matches('[data-profile]')) {
-      SF.auth.updateProfile({ name: f.name.value.trim() || SF.auth.user().name, phone: f.phone.value });
+      const nombres = f.nombres.value.trim(), apellidos = f.apellidos.value.trim();
+      if (nombres.length < 2 || apellidos.length < 2) { SF.toast('Escribe tus nombres y tus apellidos.', 'err'); (nombres.length < 2 ? f.nombres : f.apellidos).focus(); return; }
+      SF.auth.updateProfile({ nombres, apellidos, phone: f.phone.value });
       SF.auth.setNickname(f.nickname.value).then(() => SF.toast(`Datos guardados ✓ ${SF.auth.nick() ? '¡Listo, ' + SF.auth.nick() + '!' : ''}`)).catch(ex => SF.toast(ex.message, 'err'));
     }
     if (f.matches('[data-address]')) { SF.auth.updateProfile({ address: { line1: f.line1.value, line2: f.line2.value, city: f.city.value, region: f.region.value } }); SF.toast('Dirección guardada ✓'); }

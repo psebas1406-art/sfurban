@@ -26,6 +26,7 @@
     if (/rate limit|too many/i.test(m)) return 'Demasiados intentos. Espera unos minutos e inténtalo de nuevo.';
     if (/password/i.test(m) && /(weak|short|least)/i.test(m)) return 'La contraseña es muy débil: usa al menos 8 caracteres con letras y números.';
     if (/signups not allowed/i.test(m)) return 'El registro está cerrado por ahora.';
+    if (/nombres y apellidos|database error saving new user/i.test(m)) return 'Escribe tus nombres y tus apellidos completos.';
     return fallback || m || 'Algo salió mal. Inténtalo de nuevo.';
   }
 
@@ -73,7 +74,7 @@
   }
 
   /* ---------------- Perfil y pedidos (caché local) ---------------- */
-  const fromProfile = (c) => c && ({ id: c.id, email: c.email, name: c.name, nickname: c.nickname || '', phone: c.phone || '', address: c.address || null, marketing: !!c.marketing, whatsapp: !!c.whatsapp_optin, avatar: c.avatar_url || null, createdAt: c.created_at });
+  const fromProfile = (c) => c && ({ id: c.id, email: c.email, name: c.name, nombres: c.nombres || '', apellidos: c.apellidos || '', nickname: c.nickname || '', phone: c.phone || '', address: c.address || null, marketing: !!c.marketing, whatsapp: !!c.whatsapp_optin, avatar: c.avatar_url || null, createdAt: c.created_at });
   const fromOrder = (o) => ({
     id: o.id, number: o.number, userId: o.user_id, customer: o.customer, address: o.address, notes: o.notes,
     items: o.items || [], subtotal: o.subtotal, discount: o.discount || 0, shipping: o.shipping, total: o.total,
@@ -178,8 +179,9 @@
     },
 
     /** Revisa el formulario de registro ANTES de preguntar por WhatsApp (lanza el error que falte). */
-    checkRegister({ name, email, phone, password, terms, privacy, adult }) {
-      if ((name || '').trim().length < 2) throw new Error('Escribe tu nombre.');
+    checkRegister({ nombres, apellidos, email, phone, password, terms, privacy, adult }) {
+      if ((nombres || '').trim().length < 2) throw new Error('Escribe tus nombres.');
+      if ((apellidos || '').trim().length < 2) throw new Error('Escribe tus apellidos.');
       if (!SF.auth.cleanPhone(phone)) throw new Error('Escribe tu número de celular (10 dígitos, ej. 300 123 4567).');
       if (!emailOk((email || '').trim())) throw new Error('Ese correo no parece válido.');
       if ((password || '').length < 8) throw new Error('La contraseña debe tener al menos 8 caracteres.');
@@ -189,13 +191,15 @@
     },
 
     // Datos de la cuenta: nombre, celular, correo y contraseña.
-    async register({ name, email, password, terms, privacy, adult, marketing = false, whatsapp = false, phone = '' }) {
-      SF.auth.checkRegister({ name, email, phone, password, terms, privacy, adult });
-      name = (name || '').trim(); email = (email || '').trim().toLowerCase();
+    async register({ nombres, apellidos, email, password, terms, privacy, adult, marketing = false, whatsapp = false, phone = '' }) {
+      SF.auth.checkRegister({ nombres, apellidos, email, phone, password, terms, privacy, adult });
+      const clean = (s) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+      nombres = clean(nombres); apellidos = clean(apellidos);
+      const name = `${nombres} ${apellidos}`.slice(0, 80); email = (email || '').trim().toLowerCase();
       phone = SF.auth.cleanPhone(phone);
       const r = await fetch(`${cfg.url}/auth/v1/signup?redirect_to=${encodeURIComponent(site())}`, {
         method: 'POST', headers: authHeaders,
-        body: JSON.stringify({ email, password, data: { name: name.slice(0, 80), marketing: !!marketing, whatsapp: !!whatsapp, phone } }),
+        body: JSON.stringify({ email, password, data: { first_name: nombres, last_name: apellidos, name, marketing: !!marketing, whatsapp: !!whatsapp, phone } }),
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(niceError(j, 'No se pudo crear la cuenta.'));
@@ -215,7 +219,7 @@
       SF.track('sign_up', { method: 'email' });
       if (!j.access_token) return { name, email, pending: true }; // debe confirmar el correo
       saveSession(j);
-      SF.db.kv.set(K.profile, { id: userId, email, name, marketing: !!marketing, whatsapp: !!whatsapp, phone, avatar: null, address: null, createdAt: new Date().toISOString() });
+      SF.db.kv.set(K.profile, { id: userId, email, name, nombres, apellidos, marketing: !!marketing, whatsapp: !!whatsapp, phone, avatar: null, address: null, createdAt: new Date().toISOString() });
       api('rpc/registrar_inicio_sesion', { method: 'POST', body: {} }).catch(() => {});
       await afterLogin();
       return SF.auth.user();
@@ -255,22 +259,25 @@
     socialPending() { return getSession() ? SF.db.kv.get('oauthPending') : null; },
 
     /** Primera vez con Google/Facebook: celular + autorizaciones (igual que el registro con correo). */
-    async completeSocial({ name, phone, terms, privacy, adult, marketing = false, whatsapp = false }) {
+    async completeSocial({ nombres, apellidos, phone, terms, privacy, adult, marketing = false, whatsapp = false }) {
       const u = SF.auth.user(); if (!u) throw new Error('Tu sesión expiró. Inténtalo de nuevo.');
-      name = (name || '').trim();
-      if (name.length < 2) throw new Error('Escribe tu nombre.');
+      nombres = String(nombres || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+      apellidos = String(apellidos || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+      if (nombres.length < 2) throw new Error('Escribe tus nombres.');
+      if (apellidos.length < 2) throw new Error('Escribe tus apellidos.');
+      const name = `${nombres} ${apellidos}`;
       const p = SF.auth.cleanPhone(phone);
       if (!p) throw new Error('Escribe tu número de celular (10 dígitos, ej. 300 123 4567).');
       if (!terms) throw new Error('Para usar tu cuenta debes aceptar los Términos y condiciones.');
       if (!privacy) throw new Error('Para usar tu cuenta debes autorizar el tratamiento de datos (Política de privacidad).');
       if (!adult) throw new Error('Debes ser mayor de 18 años para tener una cuenta.');
       const pend = SF.db.kv.get('oauthPending') || {};
-      await api(`customers?id=eq.${u.id}`, { method: 'PATCH', body: { name: name.slice(0, 80), phone: p, marketing: !!marketing, whatsapp_optin: !!whatsapp } });
+      await api(`customers?id=eq.${u.id}`, { method: 'PATCH', body: { nombres, apellidos, phone: p, marketing: !!marketing, whatsapp_optin: !!whatsapp } });
       const via = `inicio con ${PROVIDERS[pend.provider] || 'red social'}`;
       await SF.consent.record({ form: 'registro', method: `ventana "Completa tu cuenta" (${via})`, email: u.email, userId: u.id,
         items: [{ purpose: 'terminos', granted: true }, { purpose: 'privacidad', granted: true }, { purpose: 'mayoria_edad', granted: true }, { purpose: 'marketing', granted: !!marketing }] });
       await SF.consent.record({ form: 'registro', method: `ventana de pregunta (Sí / No) · ${via}`, email: u.email, userId: u.id, items: [{ purpose: 'whatsapp', granted: !!whatsapp }] });
-      SF.db.kv.set(K.profile, { ...u, name, phone: p, marketing: !!marketing, whatsapp: !!whatsapp });
+      SF.db.kv.set(K.profile, { ...u, name, nombres, apellidos, phone: p, marketing: !!marketing, whatsapp: !!whatsapp });
       SF.db.kv.del('oauthPending');
       SF.track('sign_up', { method: pend.provider || 'social' });
       emit();
@@ -288,9 +295,12 @@
     // Guarda al instante en este dispositivo y luego en la base de datos
     updateProfile(patch) {
       const u = SF.auth.user(); if (!u) return null;
-      const allowed = ['name', 'nickname', 'phone', 'address'];
+      const allowed = ['nombres', 'apellidos', 'nickname', 'phone', 'address'];
       const clean = Object.fromEntries(Object.entries(patch).filter(([k]) => allowed.includes(k)));
-      SF.db.kv.set(K.profile, { ...u, ...clean }); emit();
+      // El nombre completo lo arma la base de datos con nombres + apellidos
+      const local = { ...u, ...clean };
+      if (clean.nombres) local.name = `${clean.nombres} ${clean.apellidos || u.apellidos || ''}`.trim();
+      SF.db.kv.set(K.profile, local); emit();
       api(`customers?id=eq.${u.id}`, { method: 'PATCH', body: clean }).catch(e => SF.toast?.(e.message, 'err'));
       return SF.auth.user();
     },

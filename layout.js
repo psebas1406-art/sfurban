@@ -297,7 +297,7 @@
             <button class="btn btn--accent btn--block" type="submit">Entrar</button>
           </form>
           <form class="form" data-auth-form="register" novalidate hidden>
-            <label>Nombre<input name="name" autocomplete="name" required></label>
+            <div class="form-row"><label>Nombres<input name="nombres" autocomplete="given-name" required></label><label>Apellidos<input name="apellidos" autocomplete="family-name" required></label></div>
             <label>Celular<input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="Ej. 300 123 4567" required></label>
             <label>Correo<input name="email" type="email" autocomplete="email" required></label>
             <label>Contraseña<input name="password" type="password" autocomplete="new-password" minlength="8" required><small class="muted">Mínimo 8 caracteres.</small></label>
@@ -469,7 +469,11 @@
       <div class="complete-ask__via">${pend.provider === 'facebook' ? FB_SVG : GOOGLE_SVG}<span>Entraste con ${esc(SF.auth.providerName(pend.provider))}</span></div>
       <h3 id="cmpT">Completa tu cuenta</h3>
       <p class="muted">Solo falta esto para activar tu cuenta SF Club.</p>
-      <label>Nombre<input name="name" autocomplete="name" value="${esc(u.name || pend.name || '')}" required></label>
+      ${(() => { // nombre que dio Google/Facebook, separado en nombres y apellidos
+        const w = String(u.name || pend.name || '').trim().split(/\s+/).filter(Boolean);
+        const k = w.length >= 4 ? 2 : 1; const n = u.nombres || w.slice(0, k).join(' '), a = u.apellidos || w.slice(k).join(' ');
+        return `<div class="form-row"><label>Nombres<input name="nombres" autocomplete="given-name" value="${esc(n)}" required></label><label>Apellidos<input name="apellidos" autocomplete="family-name" value="${esc(a)}" required></label></div>`;
+      })()}
       <label>Celular<input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="Ej. 300 123 4567" required></label>
       <p class="legal-note">Correo de la cuenta: <b>${esc(u.email || '')}</b></p>
       ${legalChecks()}
@@ -487,21 +491,22 @@
     f.addEventListener('submit', async (ev) => {
       ev.preventDefault(); err.textContent = '';
       const d = Object.fromEntries(new FormData(f));
-      const data = { name: d.name, phone: d.phone, terms: f.c_terminos.checked, privacy: f.c_privacidad.checked, adult: f.c_mayoria_edad.checked, marketing: f.c_marketing.checked };
+      const data = { nombres: d.nombres, apellidos: d.apellidos, phone: d.phone, terms: f.c_terminos.checked, privacy: f.c_privacidad.checked, adult: f.c_mayoria_edad.checked, marketing: f.c_marketing.checked };
       // Se revisa antes de preguntar por WhatsApp
-      if ((data.name || '').trim().length < 2) { err.textContent = 'Escribe tu nombre.'; return; }
+      if ((data.nombres || '').trim().length < 2) { err.textContent = 'Escribe tus nombres.'; return; }
+      if ((data.apellidos || '').trim().length < 2) { err.textContent = 'Escribe tus apellidos.'; return; }
       if (!SF.auth.cleanPhone(data.phone)) { err.textContent = 'Escribe tu número de celular (10 dígitos, ej. 300 123 4567).'; return; }
       if (!data.terms) { err.textContent = 'Debes aceptar los Términos y condiciones.'; return; }
       if (!data.privacy) { err.textContent = 'Debes autorizar el tratamiento de datos (Política de privacidad).'; return; }
       if (!data.adult) { err.textContent = 'Debes ser mayor de 18 años.'; return; }
       const btn = f.querySelector('[type=submit]'); btn.disabled = true;
       m.style.visibility = 'hidden';
-      data.whatsapp = await askWhatsapp(data.name);
+      data.whatsapp = await askWhatsapp(data.nombres);
       m.style.visibility = '';
       try {
         const { back } = await SF.auth.completeSocial(data);
         m.remove(); completing = false;
-        const nick = await askNickname(data.name);
+        const nick = await askNickname(data.nombres);
         if (nick) await SF.auth.setNickname(nick).catch(() => {});
         SF.toast(`¡Bienvenid@ al club, ${SF.auth.nick()}!`);
         if (back) location.replace(back); else SF.goView ? SF.goView('perfil') : (location.href = 'index.html#perfil');
@@ -517,11 +522,11 @@
     try {
       if (type === 'register') {
         const reg = {
-          name: data.name, email: data.email, password: data.password, phone: data.phone,
+          nombres: data.nombres, apellidos: data.apellidos, email: data.email, password: data.password, phone: data.phone,
           terms: f.c_terminos.checked, privacy: f.c_privacidad.checked, adult: f.c_mayoria_edad.checked, marketing: f.c_marketing.checked,
         };
         SF.auth.checkRegister(reg);                   // primero se revisa todo el formulario…
-        reg.whatsapp = await askWhatsapp(data.name);  // …y luego la pregunta: Sí o No, decide el cliente
+        reg.whatsapp = await askWhatsapp(data.nombres);  // …y luego la pregunta: Sí o No, decide el cliente
         const u = await SF.auth.register(reg);
         SF.closeAll();
         if (u.pending) SF.toast(`¡Listo, ${u.name.split(' ')[0]}! Te enviamos un correo a ${u.email}: ábrelo para activar tu cuenta.`, 'info');
