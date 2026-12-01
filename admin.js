@@ -19,6 +19,28 @@
   const slugify = (s) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  // Íconos de línea (sin emojis)
+  const svg = (d, extra = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${d}</svg>`;
+  const IC = {
+    menu: svg('<path d="M4 7h16M4 12h16M4 17h16"/>'),
+    plus: svg('<path d="M12 5v14M5 12h14"/>'),
+    close: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
+    resumen: svg('<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>'),
+    ventas: svg('<path d="M4 19V5M4 19h16"/><path d="M8 15l3.5-4 3 2.5L20 7"/>'),
+    inventario: svg('<path d="M4 8l8-4 8 4-8 4-8-4z"/><path d="M4 8v8l8 4 8-4V8"/><path d="M12 12v8"/>'),
+    pedidos: svg('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3z"/><path d="M9 8h6M9 12h6"/>'),
+    clientes: svg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a5.5 5.5 0 0 1 3.5 6"/>'),
+    consentimientos: svg('<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/>'),
+    compras: svg('<path d="M5 8h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8L5 8z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/>'),
+    tienda: svg('<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>'),
+    base: svg('<ellipse cx="12" cy="5.5" rx="7.5" ry="2.5"/><path d="M4.5 5.5v13c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5v-13"/><path d="M4.5 12c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5"/>'),
+    reload: svg('<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/>'),
+    borrar: svg('<path d="M4 7h16"/><path d="M9 7V4.5h6V7"/><path d="M6.5 7l1 13h9l1-13"/><path d="M10 11v5M14 11v5"/>'),
+    salir: svg('<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 16l-4-4 4-4"/><path d="M6 12h10"/>'),
+    lock: svg('<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>'),
+    eye: svg('<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>'),
+  };
+  const DB_URL = `https://supabase.com/dashboard/project/${(cfg.url || '').replace(/^https:\/\/|\.supabase\.co.*$/g, '')}/editor`;
   let toastT;
   function toast(msg, err) {
     const t = $('[data-toast]'); t.textContent = msg; t.classList.toggle('is-err', !!err); t.hidden = false;
@@ -53,7 +75,7 @@
       const gone = await api(`products?id=eq.${encodeURIComponent(p.id)}`, { method: 'DELETE', prefer: 'return=representation' });
       if (!gone || !gone.length) throw new Error('No se pudo eliminar: la prenda ya no existe o tu usuario no tiene permiso.');
       st.products = st.products.filter(x => x.id !== p.id);
-      toast(`"${p.name}" eliminada ✓`); render();
+      toast(`"${p.name}" eliminada`); render();
       return true;
     } catch (ex) { toast(ex.message, true); return false; }
   }
@@ -181,28 +203,82 @@
     await load();
   }
 
+  /* ---------- Estructura: barra superior con menú ≡, menú lateral y botón + ---------- */
   function shell() {
+    const tabLabel = () => (TABS.find(t => t[0] === st.tab) || [, ''])[1];
     app.innerHTML = `
     <header class="top">
-      <div class="top__brand"><img src="${LOGO}" alt=""><h1>Panel <span class="serif">SF Urban</span></h1></div>
-      <div class="top__end">
-        <button class="btn btn--sm btn--buys" data-open-buys>🧾 Compras <b class="buy-badge" data-buy-badge hidden></b></button>
-        <a class="btn btn--sm btn--ghost" href="index.html" target="_blank" rel="noopener">Ver tienda</a>
-        <button class="btn btn--sm btn--ghost btn--wipe" data-open-wipe title="Borrar datos (deja en cero)">🗑️ Borrar datos</button>
-        <button class="btn btn--sm btn--ghost" data-logout>Salir</button>
-      </div>
+      <button class="glass-btn" data-menu-open aria-label="Abrir menú" aria-expanded="false" aria-controls="adminMenu">${IC.menu}</button>
+      <div class="top__brand"><img src="${LOGO}" alt=""><div><span class="top__kicker">Panel SF Urban</span><h1 data-top-title>${esc(tabLabel())}</h1></div></div>
+      <button class="top__buys" data-open-buys aria-label="Compras">${IC.compras}<b class="buy-badge" data-buy-badge hidden></b></button>
     </header>
-    <nav class="tabs" role="tablist">
-      ${TABS.map(([k, l]) => `<button role="tab" data-tab="${k}" class="${st.tab === k ? 'is-on' : ''}">${l}</button>`).join('')}
-      <button class="tabs__reload" data-reload title="Actualizar datos" aria-label="Actualizar datos">↻</button>
-    </nav>
-    <div class="wrap" data-view><p class="muted"><span class="spin"></span> Cargando…</p></div>`;
-    $('[data-logout]').onclick = logout;
-    $$('[data-tab]').forEach(b => b.onclick = () => {
-      st.tab = b.dataset.tab; st.q = ''; history.replaceState(null, '', '#' + st.tab);
-      $$('[data-tab]').forEach(x => x.classList.toggle('is-on', x === b)); render(); scrollTo({ top: 0 });
+
+    <div class="drawer" data-drawer hidden>
+      <div class="drawer__scrim" data-menu-close></div>
+      <nav class="drawer__panel glass" id="adminMenu" aria-label="Menú del panel">
+        <div class="drawer__head">
+          <div class="top__brand"><img src="${LOGO}" alt=""><div><span class="top__kicker">Panel</span><h1>SF Urban</h1></div></div>
+          <button class="glass-btn glass-btn--sm" data-menu-close aria-label="Cerrar menú">${IC.close}</button>
+        </div>
+        <div class="drawer__list">
+          ${TABS.map(([k, l], i) => `<button class="drawer__item ${st.tab === k ? 'is-on' : ''}" data-tab="${k}" style="--i:${i}">${IC[k] || ''}<span>${l}</span></button>`).join('')}
+        </div>
+        <div class="drawer__foot">
+          <p class="drawer__who">${esc(session?.email || '')}</p>
+          <button class="drawer__danger" data-open-wipe>${IC.borrar}<span>Borrar datos</span></button>
+        </div>
+      </nav>
+    </div>
+
+    <div class="wrap" data-view><p class="muted"><span class="spin"></span> Cargando…</p></div>
+
+    <div class="fab" data-fab>
+      <div class="fab__scrim" data-fab-close></div>
+      <div class="fab__menu" role="menu" aria-label="Acciones">
+        ${[
+          ['compras', 'Compras', 'data-open-buys', '<b class="buy-badge" data-buy-badge hidden></b>'],
+          ['reload', 'Actualizar datos', 'data-reload'],
+          ['tienda', 'Ver la tienda', 'data-go-store'],
+          ['base', 'Base de datos', 'data-go-db'],
+          ['borrar', 'Borrar datos', 'data-open-wipe', '', 'is-danger'],
+          ['salir', 'Salir', 'data-logout'],
+        ].map(([ic, label, attr, extra = '', cls = ''], i, arr) => `<button class="fab__item ${cls}" role="menuitem" ${attr} style="--i:${arr.length - 1 - i}"><span class="fab__label">${label}</span><span class="fab__ic glass">${IC[ic]}${extra}</span></button>`).join('')}
+      </div>
+      <button class="fab__btn glass" data-fab-toggle aria-label="Más acciones" aria-expanded="false">${IC.plus}</button>
+    </div>`;
+
+    // Menú lateral (≡)
+    const drawer = $('[data-drawer]'), openBtn = $('[data-menu-open]');
+    const openMenu = () => { drawer.hidden = false; requestAnimationFrame(() => drawer.classList.add('is-open')); openBtn.setAttribute('aria-expanded', 'true'); setTimeout(() => $('.drawer__item.is-on', drawer)?.focus(), 80); };
+    const closeMenu = () => { drawer.classList.remove('is-open'); openBtn.setAttribute('aria-expanded', 'false'); setTimeout(() => { if (!drawer.classList.contains('is-open')) drawer.hidden = true; }, 380); };
+    openBtn.onclick = openMenu;
+    drawer.addEventListener('click', (e) => {
+      if (e.target.closest('[data-menu-close]')) closeMenu();
+      const t = e.target.closest('[data-tab]');
+      if (t) {
+        st.tab = t.dataset.tab; st.q = ''; history.replaceState(null, '', '#' + st.tab);
+        $$('.drawer__item', drawer).forEach(x => x.classList.toggle('is-on', x === t));
+        $('[data-top-title]').textContent = tabLabel();
+        render(); scrollTo({ top: 0 }); closeMenu();
+      }
+      if (e.target.closest('[data-open-wipe]')) closeMenu();
     });
-    $('[data-reload]').onclick = () => load(true);
+
+    // Botón + (acciones hacia arriba)
+    const fab = $('[data-fab]'), fabBtn = $('[data-fab-toggle]');
+    const setFab = (on) => { fab.classList.toggle('is-open', on); fabBtn.setAttribute('aria-expanded', String(on)); };
+    fabBtn.onclick = () => setFab(!fab.classList.contains('is-open'));
+    fab.addEventListener('click', (e) => {
+      if (e.target.closest('[data-fab-close]')) return setFab(false);
+      const it = e.target.closest('.fab__item'); if (!it) return;
+      setFab(false);
+      if (it.hasAttribute('data-reload')) load(true);
+      else if (it.hasAttribute('data-go-store')) window.open('index.html', '_blank', 'noopener');
+      else if (it.hasAttribute('data-go-db')) window.open(DB_URL, '_blank', 'noopener');
+      else if (it.hasAttribute('data-logout')) logout();
+      // data-open-buys y data-open-wipe los atienden sus propios escuchas
+    });
+    addEventListener('keydown', (e) => { if (e.key === 'Escape') { setFab(false); if (!drawer.hidden) closeMenu(); } });
   }
 
   // Trae todo una vez (y al tocar ↻). Los cálculos de estadísticas se hacen aquí mismo.
@@ -221,10 +297,23 @@
         api(`events?select=type,user_id,anon_id,path,data,created_at&created_at=gte.${since}&order=created_at.desc&limit=10000`).catch(() => []),
         api('account_activity?select=*&order=created_at.desc&limit=1000').catch(() => []),
       ]);
+      // "Borrar datos" del panel: solo se muestra lo creado después de cada fecha de corte
+      st.cuts = {};
+      try { (await api('panel_cortes?select=categoria,desde')).forEach(c => { st.cuts[c.categoria] = c.desde; }); } catch {}
+      applyCuts();
       st.loaded = true;
       updateBuyBadge(); startOrderWatch();
       render();
     } catch (ex) { if (v) v.innerHTML = `<div class="empty">${esc(ex.message)}</div>`; }
+  }
+
+  const CUT_FIELD = { pedidos: 'orders', movimientos: 'events', actividad: 'accounts', clientes: 'customers' };
+  function applyCuts() {
+    for (const [cat, key] of Object.entries(CUT_FIELD)) {
+      const since = st.cuts?.[cat]; if (!since) continue;
+      const t = new Date(since).getTime();
+      st[key] = st[key].filter(r => new Date(r.created_at).getTime() > t);
+    }
   }
 
   function render() {
@@ -249,13 +338,13 @@
 
   /* ---------- Movimientos de cuentas (registro de seguridad, siempre activo) ---------- */
   const ACCOUNT_ACTION = {
-    signup: ['✚', 'Creó su cuenta'],
-    email_confirmed: ['✉', 'Confirmó su correo'],
-    login: ['→', 'Inició sesión'],
+    signup: ['+', 'Creó su cuenta'],
+    email_confirmed: ['@', 'Confirmó su correo'],
+    login: ['›', 'Inició sesión'],
     password_reset_requested: ['?', 'Pidió recuperar la contraseña'],
-    password_changed: ['🔑', 'Cambió su contraseña'],
-    account_deleted: ['✕', 'Eliminó su cuenta'],
-    deleted_by_admin: ['✕', 'Datos eliminados por la tienda'],
+    password_changed: ['*', 'Cambió su contraseña'],
+    account_deleted: ['×', 'Eliminó su cuenta'],
+    deleted_by_admin: ['×', 'Datos eliminados por la tienda'],
   };
   function accountList(rows, { withWho = true } = {}) {
     if (!rows.length) return '<p class="muted small" style="margin:0">Aún no hay movimientos.</p>';
@@ -470,7 +559,7 @@
         <span class="crow__avatar">${c.avatar_url ? `<img src="${esc(c.avatar_url)}" alt="">` : esc(displayName(c).charAt(0).toUpperCase())}</span>
         <span class="crow__main">
           <b class="crow__name">${esc(displayName(c))}${nickOf(c) ? ` <span class="crow__nick">“${esc(nickOf(c))}”</span>` : ''}${isAdminEmail(c.email) ? '<span class="tag-admin">Admin</span>' : ''}</b>
-          <span class="crow__info">${[c.phone ? '📱 ' + esc(fmtPhone(c.phone)) : '', esc(c.email)].filter(Boolean).join(' · ')}</span>
+          <span class="crow__info">${[c.phone ? esc(fmtPhone(c.phone)) : '', esc(c.email)].filter(Boolean).join(' · ')}</span>
           <span class="crow__info crow__info--muted">${seen ? 'En línea ' + ago(seen) : 'Sin ingresos todavía'} · ${c.login_count || 0} ingreso${c.login_count === 1 ? '' : 's'}${daysInactive(c) >= INACTIVE_DAYS && !isAdminEmail(c.email) ? ' · <span class="low">Inactivo</span>' : ''}</span>
         </span>
         <span class="crow__stat"><b>${s.paid.length}</b><span class="muted small">compras</span></span>
@@ -494,10 +583,10 @@
   const ADMIN_WA = (SF.config.adminWhatsapp || []).map(n => String(n).replace(/\D/g, '')).filter(Boolean);
   const SEEN_KEY = 'sf-admin-compras-vistas';
   const payMethod = (id) => (SF.PAY_METHODS || []).find(m => m.id === id);
-  const payLabel = (id) => { const m = payMethod(id); return m ? `${m.icon} ${m.label}` : 'Sin elegir'; };
+  const payLabel = (id) => { const m = payMethod(id); return m ? m.label : 'Sin elegir'; };
   const PAY_STATE = {
-    pending_payment: ['❌', 'No ha pagado', 'warn'], paid: ['✅', 'Pagado', 'ok'], shipped: ['✅', 'Pagado · enviado', 'ok'],
-    delivered: ['✅', 'Pagado · entregado', 'ok'], cancelled: ['🚫', 'Cancelado', 'muted'], refunded: ['↩️', 'Reembolsado', 'muted'],
+    pending_payment: ['', 'No ha pagado', 'warn'], paid: ['', 'Pagado', 'ok'], shipped: ['', 'Pagado · enviado', 'ok'],
+    delivered: ['', 'Pagado · entregado', 'ok'], cancelled: ['', 'Cancelado', 'muted'], refunded: ['', 'Reembolsado', 'muted'],
   };
   // Datos del pago en línea (los escribe SOLO el servidor tras verificar con Wompi)
   const WOMPI_STATE = { STARTED: 'Abrió el pago, aún no paga', PENDING: 'Pendiente en el banco', APPROVED: 'Aprobado', DECLINED: 'Rechazado', VOIDED: 'Anulado', ERROR: 'Error' };
@@ -508,22 +597,21 @@
   }
   function wompiBlock(o) {
     const p = o.payment_info; if (o.payment_method !== 'wompi' || !p) return '';
-    return `<p class="small">💳 Wompi: <b>${esc(WOMPI_STATE[p.status] || p.status || '—')}</b>${p.method_type ? ` · ${esc(WOMPI_METHOD[p.method_type] || p.method_type)}` : ''}${p.txn_id ? `<br><span class="muted">Transacción ${esc(p.txn_id)}</span>` : ''}${p.at ? `<br><span class="muted">${date(p.at)}</span>` : ''}</p>${p.alerta ? `<p class="small" style="color:var(--accent)">⚠️ ${esc(p.alerta)}</p>` : ''}`;
+    return `<p class="small">Wompi: <b>${esc(WOMPI_STATE[p.status] || p.status || '—')}</b>${p.method_type ? ` · ${esc(WOMPI_METHOD[p.method_type] || p.method_type)}` : ''}${p.txn_id ? `<br><span class="muted">Transacción ${esc(p.txn_id)}</span>` : ''}${p.at ? `<br><span class="muted">${date(p.at)}</span>` : ''}</p>${p.alerta ? `<p class="small" style="color:var(--accent)">Alerta: ${esc(p.alerta)}</p>` : ''}`;
   }
   const addrText = (a) => a ? [a.line1, a.line2, a.city, a.region].filter(Boolean).join(', ') : '';
   const seenAt = () => { try { return localStorage.getItem(SEEN_KEY) || ''; } catch { return ''; } };
   const isNewSince = (o, s) => !s || new Date(o.created_at).getTime() > new Date(s).getTime();
   const markSeen = () => { try { localStorage.setItem(SEEN_KEY, new Date().toISOString()); } catch {} updateBuyBadge(); };
   function updateBuyBadge() {
-    const b = $('[data-buy-badge]'); if (!b) return;
     const s = seenAt(); const n = st.orders.filter(o => isNewSince(o, s)).length;
-    b.textContent = n > 99 ? '99+' : n; b.hidden = !n;
+    $$('[data-buy-badge]').forEach(b => { b.textContent = n > 99 ? '99+' : n; b.hidden = !n; });
     $('[data-open-buys]')?.classList.toggle('has-new', !!n);
   }
 
   // Mensaje para avisar a los administradores (lo redacta el panel con los datos reales)
   function adminOrderMessage(o) {
-    const c = o.customer || {}, [ic, state] = PAY_STATE[o.status] || ['', o.status];
+    const c = o.customer || {}, [, state, tone0] = PAY_STATE[o.status] || ['', o.status, ''], ic = { ok: '✅', warn: '❌', muted: '🚫' }[tone0] || '';
     const lines = (o.items || []).map(i => `• ${i.qty} × ${i.name} (talla ${i.size}) — ${money(i.unitPrice * i.qty)}`).join('\n');
     return [
       `🛍️ *Nueva compra en SF Urban*`,
@@ -535,7 +623,7 @@
       o.discount ? `Descuento tarjeta SF Club: −${money(o.discount)}` : null,
       `*Total: ${money(o.total)}*${o.shipping ? ` (envío ${money(o.shipping)})` : ' (envío gratis)'}`,
       ``,
-      `💳 Método de pago: *${payLabel(o.payment_method).replace(/^\S+\s/, '')}*`,
+      `💳 Método de pago: *${payLabel(o.payment_method)}*`,
       `${ic} Estado del pago: *${state}*`,
       wompiText(o) ? `🔐 Wompi: ${wompiText(o)}` : null,
       `📍 Dirección: ${addrText(o.address) || 'No registrada'}`,
@@ -562,11 +650,11 @@
       <div class="buy__grid">
         <section><h4>Cliente</h4>
           <p><b>${esc(c.name || '—')}</b>${o.user_id && st.customers.some(x => x.id === o.user_id) ? ` <button class="linkbtn" data-customer-open="${esc(o.user_id)}">ver ficha</button>` : ' <span class="muted small">(sin cuenta)</span>'}</p>
-          <p class="small">${c.phone ? `📱 ${esc(fmtPhone(c.phone))}` : '📱 —'}<br>${c.email ? `✉️ ${esc(c.email)}` : '✉️ —'}</p>
+          <p class="small">${c.phone ? esc(fmtPhone(c.phone)) : 'Sin celular'}<br>${c.email ? esc(c.email) : 'Sin correo'}</p>
         </section>
         <section><h4>Entrega</h4>
-          <p class="small">📍 ${esc(addrText(o.address) || 'Sin dirección')}</p>
-          ${o.notes ? `<p class="small">📝 ${esc(o.notes)}</p>` : ''}
+          <p class="small">${esc(addrText(o.address) || 'Sin dirección')}</p>
+          ${o.notes ? `<p class="small">Nota: ${esc(o.notes)}</p>` : ''}
           ${wompiBlock(o)}
         </section>
         <section class="buy__items"><h4>Prendas</h4>
@@ -600,18 +688,18 @@
     const canNotify = 'Notification' in window;
     el.innerHTML = `
     <div class="sheet__panel sheet__panel--wide" role="dialog" aria-modal="true" aria-label="Registro de compras">
-      <div class="sheet__head"><h2>🧾 Registro de compras</h2><button class="btn btn--sm btn--ghost" data-close>Cerrar</button></div>
+      <div class="sheet__head"><h2>Registro de compras</h2><button class="btn btn--sm btn--ghost" data-close>Cerrar</button></div>
       <div class="sheet__body">
         <div data-buy-kpis></div>
         <div class="logf">
           <input class="input" type="search" placeholder="Nombre, celular, correo, ciudad o número de pedido…" data-bf="q">
           <label class="field"><span>Desde</span><input class="input" type="date" data-bf="from"></label>
           <label class="field"><span>Hasta</span><input class="input" type="date" data-bf="to"></label>
-          <label class="field"><span>Método de pago</span><select class="select" data-bf="method"><option value="todos">Todos</option>${(SF.PAY_METHODS || []).map(m => `<option value="${m.id}">${m.icon} ${esc(m.label)}</option>`).join('')}<option value="ninguno">Sin elegir</option></select></label>
-          <label class="field"><span>Pago</span><select class="select" data-bf="state"><option value="todos">Todos</option><option value="nopago">❌ No ha pagado</option><option value="pago">✅ Pagado</option><option value="cancelado">🚫 Cancelado / reembolsado</option></select></label>
+          <label class="field"><span>Método de pago</span><select class="select" data-bf="method"><option value="todos">Todos</option>${(SF.PAY_METHODS || []).map(m => `<option value="${m.id}">${esc(m.label)}</option>`).join('')}<option value="ninguno">Sin elegir</option></select></label>
+          <label class="field"><span>Pago</span><select class="select" data-bf="state"><option value="todos">Todos</option><option value="nopago">No ha pagado</option><option value="pago">Pagado</option><option value="cancelado">Cancelado / reembolsado</option></select></label>
           <div class="field"><span>&nbsp;</span><button class="btn btn--sm" data-buy-csv>Descargar CSV</button></div>
         </div>
-        ${canNotify && Notification.permission !== 'granted' ? '<p class="notifybox">🔔 <button class="linkbtn" data-notify-on>Activar avisos en este dispositivo</button> para que el panel te avise apenas alguien compre (con el panel abierto).</p>' : ''}
+        ${canNotify && Notification.permission !== 'granted' ? '<p class="notifybox"><button class="linkbtn" data-notify-on>Activar avisos en este dispositivo</button> para que el panel te avise apenas alguien compre (con el panel abierto).</p>' : ''}
         <div data-buys></div>
       </div>
     </div>`;
@@ -657,14 +745,14 @@
       if (e.target === el || e.target.closest('[data-close]')) close();
       const co = e.target.closest('[data-customer-open]'); if (co) openCustomer(co.dataset.customerOpen);
       const cp = e.target.closest('[data-copy-buy]');
-      if (cp) { const o = st.orders.find(x => x.id === cp.dataset.copyBuy); try { await navigator.clipboard.writeText(adminOrderMessage(o).replace(/\*/g, '')); toast('Datos de la compra copiados ✓'); } catch { toast('No se pudo copiar', true); } }
-      if (e.target.closest('[data-notify-on]')) { const r = await Notification.requestPermission(); toast(r === 'granted' ? 'Listo: este dispositivo te avisará de cada compra nueva 🔔' : 'No se activaron los avisos', r !== 'granted'); if (r === 'granted') e.target.closest('.notifybox')?.remove(); }
+      if (cp) { const o = st.orders.find(x => x.id === cp.dataset.copyBuy); try { await navigator.clipboard.writeText(adminOrderMessage(o).replace(/\*/g, '')); toast('Datos de la compra copiados'); } catch { toast('No se pudo copiar', true); } }
+      if (e.target.closest('[data-notify-on]')) { const r = await Notification.requestPermission(); toast(r === 'granted' ? 'Listo: este dispositivo te avisará de cada compra nueva' : 'No se activaron los avisos', r !== 'granted'); if (r === 'granted') e.target.closest('.notifybox')?.remove(); }
       if (e.target.closest('[data-buy-csv]')) downloadOrdersCsv(filtered());
     });
     draw();
   }
   function downloadOrdersCsv(list) {
-    const cols = [['Pedido', o => o.number], ['Fecha', o => date(o.created_at)], ['Cliente', o => o.customer?.name], ['Celular', o => o.customer?.phone], ['Correo', o => o.customer?.email], ['Dirección', o => addrText(o.address)], ['Prendas', o => (o.items || []).map(i => `${i.qty}x ${i.name} (${i.size})`).join(' | ')], ['Subtotal', o => o.subtotal], ['Descuento', o => o.discount || 0], ['Envío', o => o.shipping], ['Total', o => o.total], ['Método de pago', o => payLabel(o.payment_method).replace(/^\S+\s/, '')], ['Estado', o => ORDER_STATUS[o.status]], ['Pago en línea', o => wompiText(o)], ['Nota', o => o.notes]];
+    const cols = [['Pedido', o => o.number], ['Fecha', o => date(o.created_at)], ['Cliente', o => o.customer?.name], ['Celular', o => o.customer?.phone], ['Correo', o => o.customer?.email], ['Dirección', o => addrText(o.address)], ['Prendas', o => (o.items || []).map(i => `${i.qty}x ${i.name} (${i.size})`).join(' | ')], ['Subtotal', o => o.subtotal], ['Descuento', o => o.discount || 0], ['Envío', o => o.shipping], ['Total', o => o.total], ['Método de pago', o => payLabel(o.payment_method)], ['Estado', o => ORDER_STATUS[o.status]], ['Pago en línea', o => wompiText(o)], ['Nota', o => o.notes]];
     const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const csv = '﻿' + [cols.map(c => c[0]).join(','), ...list.map(o => cols.map(c => cell(c[1](o))).join(','))].join('\r\n');
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
@@ -677,75 +765,92 @@
      (db/supabase-borrar-datos.sql), así que este menú no se puede saltar.
      ========================================================= */
   const WIPE_CATS = [
-    { id: 'pedidos', ico: '🧾', title: 'Compras y ventas', desc: 'Todos los pedidos. Deja en cero las ventas, el dinero recibido, las gráficas, los más vendidos y los sellos de la tarjeta SF Club. El inventario no cambia.', count: (c) => `${c.pedidos} pedidos · ${c.pagados} pagados · ${money(c.dinero)} recibido` },
-    { id: 'movimientos', ico: '📈', title: 'Movimientos de la tienda', desc: 'Visitas, búsquedas, favoritos, carritos y clics (estadísticas de uso).', count: (c) => `${c.movimientos} registros` },
-    { id: 'actividad', ico: '🔐', title: 'Actividad de cuentas', desc: 'Registros, inicios de sesión y cambios de contraseña de los clientes.', count: (c) => `${c.actividad} registros` },
-    { id: 'clientes', ico: '👥', title: 'Clientes', desc: 'Borra todas las cuentas de clientes con su perfil y foto: tendrán que crear una cuenta nueva. Las cuentas de administrador no se tocan.', count: (c) => `${c.clientes} cuentas` },
+    { id: 'pedidos', title: 'Compras y ventas', desc: 'Pedidos, ventas, dinero recibido, gráficas y más vendidos.', count: () => { const paid = st.orders.filter(isPaid); return `${st.orders.length} pedidos · ${money(paid.reduce((a, o) => a + (+o.total || 0), 0))} recibido`; } },
+    { id: 'movimientos', title: 'Movimientos de la tienda', desc: 'Visitas, búsquedas, favoritos, carritos y clics.', count: () => `${st.events.length} registros` },
+    { id: 'actividad', title: 'Actividad de cuentas', desc: 'Registros, inicios de sesión y cambios de contraseña.', count: () => `${st.accounts.length} registros` },
+    { id: 'clientes', title: 'Clientes', desc: 'La lista de clientes del panel. Sus cuentas siguen activas en la tienda.', count: () => `${realCustomers().length} clientes` },
   ];
-  async function openWipe() {
+  const cutDay = (d) => new Date(d).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' });
+  /* "Borrar datos": primero la contraseña de administrador; después se elige qué dejar en cero.
+     Solo se OCULTA del panel (fecha de corte); en la base de datos todo se conserva. */
+  function openWipe() {
     const el = document.createElement('div'); el.className = 'sheet';
     document.body.appendChild(el); document.body.style.overflow = 'hidden';
     const close = () => { el.remove(); document.body.style.overflow = ''; };
     el.innerHTML = `
-    <div class="sheet__panel" role="dialog" aria-modal="true" aria-label="Borrar datos">
-      <div class="sheet__head"><h2>🗑️ Borrar datos</h2><button class="btn btn--sm btn--ghost" data-close>Cerrar</button></div>
-      <div class="sheet__body wipe">
-        <p class="wipe__warn">⚠️ Lo que borres aquí <b>no se puede recuperar</b>. Elige qué quieres dejar en cero.</p>
-        <div class="wipe__list" data-wipe-list><p class="muted"><span class="spin"></span> Contando…</p></div>
-        <p class="muted small wipe__keep">🔒 Nunca se borran: el inventario, las categorías, los administradores ni el <b>registro de autorizaciones</b> (la ley exige conservar la prueba de cada autorización).</p>
-        <form class="wipe__auth" data-wipe-form autocomplete="off">
-          <label class="field"><span>Contraseña de administrador</span><input class="input" type="password" name="pw" autocomplete="current-password" placeholder="La misma con la que entras al panel" required></label>
-          <p class="wipe__err" data-wipe-err></p>
-          <button class="btn btn--danger-solid btn--block" type="submit" data-wipe-go disabled>Borrar lo seleccionado</button>
-        </form>
-      </div>
+    <div class="sheet__panel" role="dialog" aria-modal="true" aria-label="Borrar datos del panel">
+      <div class="sheet__head"><h2>Borrar datos del panel</h2><button class="btn btn--sm btn--ghost" data-close>Cerrar</button></div>
+      <div class="sheet__body wipe" data-wipe-body></div>
     </div>`;
-    const list = $('[data-wipe-list]', el), form = $('[data-wipe-form]', el), go = $('[data-wipe-go]', el), errEl = $('[data-wipe-err]', el);
-    let counts = null;
-    try { counts = await api('rpc/admin_conteos', { method: 'POST', body: {} }); }
-    catch (ex) { list.innerHTML = `<div class="empty">No se pudieron contar los datos: ${esc(ex.message)}<br><span class="small">¿Ya se ejecutó <b>db/supabase-borrar-datos.sql</b> en Supabase?</span></div>`; }
-    if (counts) {
-      list.innerHTML = WIPE_CATS.map(c => `
-        <label class="wipe__item">
-          <input type="checkbox" value="${c.id}" data-wipe-cat>
-          <span class="wipe__ico" aria-hidden="true">${c.ico}</span>
-          <span class="wipe__txt"><b>${c.title}</b><small>${esc(c.desc)}</small><em>${esc(c.count(counts))}</em>
-            ${c.id === 'pedidos' && counts.pedidos ? '<button type="button" class="linkbtn" data-wipe-csv>Descargar copia (CSV) antes de borrar</button>' : ''}</span>
-        </label>`).join('') +
-        (counts.pagados ? '<p class="small wipe__legal">📒 Si alguna de estas ventas fue real, la ley comercial obliga a conservar sus soportes contables (facturas y comprobantes) por varios años. Descarga la copia antes de borrar.</p>' : '');
-    }
-    const chosen = () => $$('[data-wipe-cat]:checked', el).map(i => i.value);
-    const sync = () => { go.disabled = !chosen().length || !form.pw.value; $$('.wipe__item', el).forEach(l => l.classList.toggle('is-on', l.querySelector('input').checked)); };
-    el.addEventListener('change', sync); form.pw.addEventListener('input', sync);
-    el.addEventListener('click', (e) => {
-      if (e.target === el || e.target.closest('[data-close]')) close();
-      if (e.target.closest('[data-wipe-csv]')) { e.preventDefault(); downloadOrdersCsv(st.orders); toast('Copia de las compras descargada ✓'); }
+    const body = $('[data-wipe-body]', el);
+    el.addEventListener('click', (e) => { if (e.target === el || e.target.closest('[data-close]')) close(); });
+
+    // Paso 1: contraseña
+    body.innerHTML = `
+      <form class="wipe__gate" data-gate autocomplete="off">
+        <span class="wipe__lock">${IC.lock}</span>
+        <h3>Confirma que eres administrador</h3>
+        <p class="muted small">Escribe la misma contraseña con la que entras al panel.</p>
+        <input class="input" type="password" name="pw" autocomplete="current-password" placeholder="Contraseña" required>
+        <p class="wipe__err" data-err></p>
+        <button class="btn btn--accent btn--block" type="submit">Continuar</button>
+      </form>`;
+    const gate = $('[data-gate]', body);
+    setTimeout(() => gate.pw.focus(), 60);
+    gate.addEventListener('submit', async (e) => {
+      e.preventDefault(); const err = $('[data-err]', gate); err.textContent = '';
+      const b = gate.querySelector('[type=submit]'); b.disabled = true; b.innerHTML = '<span class="spin"></span> Verificando…';
+      try { await login(session?.email || ADMIN_USERS.sfurban1812, gate.pw.value); gate.pw.value = ''; step2(); }
+      catch { err.textContent = 'Contraseña incorrecta.'; b.disabled = false; b.textContent = 'Continuar'; gate.pw.select(); }
     });
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault(); errEl.textContent = '';
-      const cats = chosen(); if (!cats.length) return;
-      const names = cats.map(id => WIPE_CATS.find(c => c.id === id).title).join(', ');
-      if (!(await ask(`Vas a borrar para siempre:\n${names}\n\nNo se puede deshacer.`, 'Sí, borrar todo eso', true))) return;
-      go.disabled = true; go.innerHTML = '<span class="spin"></span> Borrando…';
-      try {
-        // 1) Se confirma la contraseña con Supabase (sesión nueva con la marca de "contraseña reciente")
-        try { await login(session?.email || ADMIN_USERS.sfurban1812, form.pw.value); }
-        catch { throw new Error('Contraseña incorrecta.'); }
-        form.pw.value = '';
-        // 2) La base de datos revisa que sea admin y que la contraseña sea reciente, y borra
-        const r = await api('rpc/admin_borrar_datos', { method: 'POST', body: { categorias: cats } });
-        // 3) Fotos de perfil de los clientes borrados
-        for (const url of (r.fotos || [])) {
-          const m = String(url).match(/\/avatars\/(.+)$/); if (!m) continue;
-          fetch(`${cfg.url}/storage/v1/object/avatars/${m[1]}`, { method: 'DELETE', headers: { apikey: cfg.anonKey, Authorization: `Bearer ${await token()}` } }).catch(() => {});
+
+    // Paso 2: qué dejar en cero (y qué volver a mostrar)
+    function step2() {
+      const cuts = st.cuts || {};
+      const hidden = WIPE_CATS.filter(c => cuts[c.id]);
+      body.innerHTML = `
+        <p class="wipe__info">Esto deja en cero lo que ves en el panel. <b>En la base de datos no se borra nada</b>: puedes consultarlo todo en "Base de datos" y volver a mostrarlo aquí cuando quieras.</p>
+        <div class="wipe__list">
+          ${WIPE_CATS.map(c => `
+            <label class="wipe__item">
+              <input type="checkbox" value="${c.id}" data-wipe-cat>
+              <span class="wipe__txt"><b>${c.title}</b><small>${esc(c.desc)}</small><em>En el panel: ${esc(c.count())}${cuts[c.id] ? ` · en cero desde ${cutDay(cuts[c.id])}` : ''}</em></span>
+            </label>`).join('')}
+        </div>
+        <button class="btn btn--danger-solid btn--block" data-wipe-go disabled>Dejar en cero lo seleccionado</button>
+        ${hidden.length ? `
+        <div class="wipe__restore">
+          <h3>Volver a mostrar</h3>
+          <p class="muted small">Recupera en el panel lo que se dejó en cero (sigue guardado en la base de datos).</p>
+          ${hidden.map(c => `<div class="wipe__rrow"><span><b>${c.title}</b><small>Oculto desde ${cutDay(cuts[c.id])}</small></span><button class="btn btn--sm" data-restore="${c.id}">${IC.eye}Mostrar</button></div>`).join('')}
+        </div>` : ''}
+        <a class="wipe__db" href="${DB_URL}" target="_blank" rel="noopener">${IC.base}<span>Ver todos los datos en la base de datos</span></a>
+        <p class="wipe__err" data-err></p>`;
+      const go = $('[data-wipe-go]', body), err = $('[data-err]', body);
+      const chosen = () => $$('[data-wipe-cat]:checked', body).map(i => i.value);
+      body.addEventListener('change', () => { go.disabled = !chosen().length; $$('.wipe__item', body).forEach(l => l.classList.toggle('is-on', l.querySelector('input').checked)); });
+      const run = async (cats, restaurar, btn) => {
+        err.textContent = ''; btn.disabled = true;
+        try {
+          const cutsNow = await api('rpc/admin_limpiar_panel', { method: 'POST', body: { categorias: cats, restaurar } });
+          st.cuts = cutsNow || {};
+          if (!restaurar && cats.includes('pedidos')) { try { localStorage.removeItem(SEEN_KEY); } catch {} }
+          close();
+          toast(restaurar ? 'Listo, se vuelve a mostrar en el panel' : 'Listo, el panel quedó en cero. La base de datos conserva todo.');
+          await load(true);
+        } catch (ex) {
+          err.textContent = /contraseña/i.test(ex.message) ? 'Pasaron más de 5 minutos: cierra y vuelve a escribir tu contraseña.' : ex.message;
+          btn.disabled = false;
         }
-        const parts = [r.pedidos && `${r.pedidos} pedidos`, r.movimientos && `${r.movimientos} movimientos`, r.actividad && `${r.actividad} registros de actividad`, r.clientes && `${r.clientes} clientes`].filter(Boolean);
-        if (cats.includes('pedidos')) { try { localStorage.removeItem(SEEN_KEY); } catch {} }
-        close(); toast(parts.length ? `Borrado ✓ ${parts.join(' · ')}` : 'Listo: no había nada que borrar ✓');
-        await load(true);
-      } catch (ex) { errEl.textContent = ex.message; go.disabled = false; go.textContent = 'Borrar lo seleccionado'; sync(); }
-    });
-    setTimeout(() => $('[data-wipe-cat]', el)?.focus(), 60);
+      };
+      go.addEventListener('click', async () => {
+        const cats = chosen(); if (!cats.length) return;
+        const names = cats.map(id => WIPE_CATS.find(c => c.id === id).title).join(', ');
+        if (!(await ask(`Dejar en cero en el panel:\n${names}\n\nLos datos siguen guardados en la base de datos.`, 'Dejar en cero', true))) return;
+        run(cats, false, go);
+      });
+      body.addEventListener('click', (e) => { const r = e.target.closest('[data-restore]'); if (r) run([r.dataset.restore], true, r); });
+    }
   }
   app.addEventListener('click', (e) => { if (e.target.closest('[data-open-wipe]')) openWipe(); });
   app.addEventListener('click', (e) => { if (e.target.closest('[data-open-buys]')) openBuys(); });
@@ -768,7 +873,7 @@
     updateBuyBadge(); render();
     chime();
     if ('Notification' in window && Notification.permission === 'granted') {
-      fresh.forEach(o => { try { new Notification('🛍️ Nueva compra en SF Urban', { body: `${o.customer?.name || 'Cliente'} · ${money(o.total)} · ${payLabel(o.payment_method).replace(/^\S+\s/, '')}`, icon: LOGO, tag: o.id }); } catch {} });
+      fresh.forEach(o => { try { new Notification('Nueva compra en SF Urban', { body: `${o.customer?.name || 'Cliente'} · ${money(o.total)} · ${payLabel(o.payment_method)}`, icon: LOGO, tag: o.id }); } catch {} });
     }
     newOrderPopup(fresh[fresh.length - 1], fresh.length);
   }
@@ -776,7 +881,7 @@
     $('.newbuy')?.remove();
     const m = document.createElement('div'); m.className = 'ask newbuy';
     m.innerHTML = `<div class="ask__box ask__box--wide" role="alertdialog" aria-modal="true">
-      <p class="newbuy__title">🛍️ ${count > 1 ? `${count} compras nuevas` : '¡Nueva compra!'}</p>
+      <p class="newbuy__title">${count > 1 ? `${count} compras nuevas` : '¡Nueva compra!'}</p>
       <pre class="newbuy__msg">${esc(adminOrderMessage(o).replace(/\*/g, ''))}</pre>
       <p class="muted small" style="margin:0 0 12px">Envía el aviso a cada administrador (se abre WhatsApp con el mensaje listo):</p>
       <div class="ask__btns">${adminWaButtons(o)}<button class="btn btn--ghost" data-see-buys>Ver en Compras</button><button class="btn btn--ghost" data-no>Cerrar</button></div>
@@ -948,7 +1053,7 @@
     const blocked = promo && !c.whatsapp_optin;
     m.innerHTML = `<div class="ask__box ask__box--wide" role="dialog" aria-modal="true">
       <p><b>${titles[type]}</b> para ${esc(displayName(c))} · ${esc(fmtPhone(c.phone))}</p>
-      ${blocked ? `<p class="warnbox">⚠️ Este cliente <b>no autorizó</b> promociones por WhatsApp. Por ley (Ley 1581 y Ley 2300) no se le pueden enviar descuentos ni publicidad por este medio.</p>` : ''}
+      ${blocked ? `<p class="warnbox">Este cliente <b>no autorizó</b> promociones por WhatsApp. Por ley (Ley 1581 y Ley 2300) no se le pueden enviar descuentos ni publicidad por este medio.</p>` : ''}
       ${type === 'descuento' && !blocked ? `<div class="disc">
         <label class="field"><span>Tipo</span><select class="select" data-o="kind"><option value="porcentaje">Porcentaje (%)</option><option value="valor">Valor en pesos</option></select></label>
         <label class="field"><span>Cuánto</span><input class="input" type="number" min="1" data-o="amount" value="10"></label>
@@ -958,7 +1063,7 @@
       </div>
       <p class="muted small" style="margin:0 0 10px">La tienda todavía no aplica códigos sola: el descuento lo aplican ustedes al coordinar el pago del pedido.</p>` : ''}
       ${blocked ? '' : `<label class="field"><span>Mensaje (lo puedes editar)</span><textarea class="textarea" data-msg-text rows="7">${esc(draftMessage(c, type, opt))}</textarea></label>
-      ${promo && !promoHourOk() ? '<p class="warnbox">🕐 Por la Ley 2300, las promociones solo se envían de lunes a viernes de 7 a. m. a 7 p. m. y sábados de 8 a. m. a 3 p. m. (nunca domingos ni festivos). Mejor envíalo en ese horario.</p>' : ''}`}
+      ${promo && !promoHourOk() ? '<p class="warnbox">Por la Ley 2300, las promociones solo se envían de lunes a viernes de 7 a. m. a 7 p. m. y sábados de 8 a. m. a 3 p. m. (nunca domingos ni festivos). Mejor envíalo en ese horario.</p>' : ''}`}
       <div class="ask__btns"><button class="btn btn--ghost" data-no>Cerrar</button>${blocked ? '' : '<a class="btn btn--wa" href="#" target="_blank" rel="noopener" data-send>Abrir WhatsApp</a>'}</div>
     </div>`;
     document.body.appendChild(m);
@@ -978,7 +1083,7 @@
         if (!text) { e.preventDefault(); toast('Escribe el mensaje', true); return; }
         send.href = `https://api.whatsapp.com/send?phone=${waNumber(c.phone)}&text=${encodeURIComponent(text)}`;
         setTimeout(() => m.remove(), 300);
-        toast('WhatsApp abierto con el mensaje listo ✓');
+        toast('WhatsApp abierto con el mensaje listo');
         return;
       }
       if (e.target.closest('[data-no]') || e.target === m) m.remove();
@@ -1021,7 +1126,7 @@
     const n = waNumber(phone), msg = deletionMessage(name);
     const m = document.createElement('div'); m.className = 'ask';
     m.innerHTML = `<div class="ask__box" role="alertdialog" aria-modal="true">
-      <p><b>Datos eliminados ✓</b><br>${n ? `Avísale a ${esc(name || 'la persona')} por WhatsApp. El mensaje ya va escrito:` : `${esc(name || 'Esta persona')} no registró número de celular. Puedes avisarle por correo:`}</p>
+      <p><b>Datos eliminados</b><br>${n ? `Avísale a ${esc(name || 'la persona')} por WhatsApp. El mensaje ya va escrito:` : `${esc(name || 'Esta persona')} no registró número de celular. Puedes avisarle por correo:`}</p>
       <p class="ask__msg">${esc(msg)}</p>
       <div class="ask__btns">
         <button class="btn btn--ghost" data-no>Cerrar</button>
@@ -1055,7 +1160,7 @@
           <span class="cust-hero__av">${c.avatar_url ? `<img src="${esc(c.avatar_url)}" alt="Foto de perfil">` : esc(displayName(c).charAt(0).toUpperCase())}</span>
           <div>
             <h3 class="cust-hero__name">${esc(displayName(c))}${nickOf(c) ? ` <span class="crow__nick">“${esc(nickOf(c))}”</span>` : ''}</h3>
-            <p class="crow__info">${[c.phone ? '📱 ' + esc(fmtPhone(c.phone)) : '', esc(c.email)].filter(Boolean).join(' · ')}</p>
+            <p class="crow__info">${[c.phone ? esc(fmtPhone(c.phone)) : '', esc(c.email)].filter(Boolean).join(' · ')}</p>
             <p class="crow__info crow__info--muted">Cliente desde ${new Date(c.created_at).toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' })}${c.provider && c.provider !== 'email' ? ` · entró con ${c.provider === 'google' ? 'Google' : c.provider === 'facebook' ? 'Facebook' : esc(c.provider)}` : ''}</p>
           </div>
         </section>
@@ -1067,12 +1172,12 @@
         ${isAdminEmail(c.email) ? '' : `<section class="group">
           <h3>Enviar mensaje por WhatsApp</h3>
           ${waNumber(c.phone) ? `<div class="msg-actions">
-            <button class="btn btn--sm" data-msg="fidelidad">🎟️ Fidelidad</button>
-            <button class="btn btn--sm" data-msg="compras">🛍️ Compras</button>
-            <button class="btn btn--sm" data-msg="descuento">🎁 Descuento</button>
-            <button class="btn btn--sm" data-msg="libre">✍️ Mensaje libre</button>
+            <button class="btn btn--sm" data-msg="fidelidad">Fidelidad</button>
+            <button class="btn btn--sm" data-msg="compras">Compras</button>
+            <button class="btn btn--sm" data-msg="descuento">Descuento</button>
+            <button class="btn btn--sm" data-msg="libre">Mensaje libre</button>
           </div>
-          <p class="muted small" style="margin:0">${c.whatsapp_optin ? '✅ Autorizó avisos y promociones por WhatsApp.' : '⚠️ No autorizó promociones por WhatsApp: puedes escribirle sobre sus compras o responderle, pero no enviarle descuentos ni publicidad.'}</p>`
+          <p class="muted small" style="margin:0">${c.whatsapp_optin ? 'Autorizó avisos y promociones por WhatsApp.' : 'No autorizó promociones por WhatsApp: puedes escribirle sobre sus compras o responderle, pero no enviarle descuentos ni publicidad.'}</p>`
           : '<p class="muted small" style="margin:0">Este cliente no tiene celular registrado.</p>'}
         </section>`}
         <section class="group">
@@ -1198,7 +1303,7 @@
     const b = $('.quick__save', f); b.disabled = true; b.innerHTML = '<span class="spin"></span>';
     try {
       const [saved] = await api(`products?id=eq.${encodeURIComponent(p.id)}`, { method: 'PATCH', body: { price, stock, status }, prefer: 'return=representation' });
-      Object.assign(p, saved); toast('Guardado ✓ Ya se ve en la tienda'); render();
+      Object.assign(p, saved); toast('Guardado. Ya se ve en la tienda'); render();
     } catch (ex) { toast(ex.message, true); b.disabled = false; b.textContent = 'Guardar'; }
   });
 
@@ -1245,7 +1350,7 @@
       <div class="img" style="background-image:url('${esc(u)}')">
         ${i === 0 ? '<span class="img__first">Principal</span>' : ''}
         <div class="img__tools">
-          <button type="button" data-img-first="${i}" title="Usar como principal" ${i === 0 ? 'disabled' : ''}>★</button>
+          <button type="button" data-img-first="${i}" title="Usar como principal" aria-label="Usar como principal" ${i === 0 ? 'disabled' : ''}><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg></button>
           <button type="button" data-img-rm="${i}" title="Quitar foto">×</button>
         </div>
       </div>`).join('')}
@@ -1408,7 +1513,7 @@
         }
         // Solo una prenda destacada a la vez
         if (row.featured) await api(`products?featured=eq.true&id=neq.${encodeURIComponent(saved.id)}`, { method: 'PATCH', body: { featured: false } });
-        toast(isNew ? 'Prenda creada ✓' : 'Cambios guardados ✓ Ya se ven en la tienda');
+        toast(isNew ? 'Prenda creada' : 'Cambios guardados. Ya se ven en la tienda');
         close(); await load();
       } catch (ex) { toast(ex.message, true); b.disabled = false; b.textContent = isNew ? 'Crear prenda' : 'Guardar cambios'; }
     }
