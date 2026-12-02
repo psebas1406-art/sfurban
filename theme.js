@@ -14,10 +14,15 @@
     if (preview && SF.config.palettes[preview]) return preview;
     const t = SF.db.kv.get(TK, ''); return SF.config.palettes[t] ? t : '';
   };
+  const q = new URLSearchParams(location.search);
+  // Modo noche: lo activan los admins (o ?noche=1 / ?noche=0 como vista previa)
+  const noche = () => q.has('noche') ? q.get('noche') !== '0' : !!(SF.ajustes && SF.ajustes.noche);
   const apply = () => {
     const D = SF.config.defaults;
     let pk = SF.db.kv.get('palette', D.palette); if (!SF.config.palettes[pk] || SF.config.showStylePanel === false) pk = D.palette;
     pk = temaActual() || pk;
+    if (noche() && SF.config.palettes.noche) pk = 'noche';
+    document.documentElement.dataset.modo = pk === 'noche' ? 'noche' : 'dia';
     let fk = SF.db.kv.get('font', D.font); if (!SF.config.fonts[fk] || SF.config.showStylePanel === false) fk = D.font;
     const pal = SF.config.palettes[pk], font = SF.config.fonts[fk];
     const r = document.documentElement.style;
@@ -34,12 +39,19 @@
   // Revisa el tema vigente (lo pueden haber cambiado los administradores)
   (async () => {
     const cfg = SF.config.supabase || {};
-    if (preview || !cfg.url || !cfg.anonKey) return;
+    if (!cfg.url || !cfg.anonKey) return;
     try {
-      const r = await fetch(`${cfg.url}/rest/v1/tienda_ajustes?clave=eq.tema&select=valor`, { headers: { apikey: cfg.anonKey, Authorization: `Bearer ${cfg.anonKey}` }, cache: 'no-store' });
+      const r = await fetch(`${cfg.url}/rest/v1/tienda_ajustes?select=clave,valor`, { headers: { apikey: cfg.anonKey, Authorization: `Bearer ${cfg.anonKey}` }, cache: 'no-store' });
       if (!r.ok) return;
-      const id = (await r.json())?.[0]?.valor?.id;
-      if (id && SF.config.palettes[id] && id !== SF.db.kv.get(TK, '')) { SF.db.kv.set(TK, id); apply(); }
+      const rows = Object.fromEntries((await r.json() || []).map(x => [x.clave, x.valor || {}]));
+      // Medios de pago habilitados + modo noche
+      const antes = JSON.stringify(SF.ajustes);
+      SF.ajustes = { ...SF.ajustes, noche: !!rows.tema?.noche, pagos: { ...SF.ajustes.pagos, ...(rows.pagos || {}) } };
+      SF.db.kv.set('ajustes-tienda', SF.ajustes);
+      const id = rows.tema?.id;
+      const temaCambio = !preview && id && SF.config.palettes[id] && id !== SF.db.kv.get(TK, '');
+      if (temaCambio) SF.db.kv.set(TK, id);
+      if (temaCambio || antes !== JSON.stringify(SF.ajustes)) { apply(); dispatchEvent(new Event('sf:ajustes')); }
     } catch {}
   })();
 

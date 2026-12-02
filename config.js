@@ -75,7 +75,7 @@ SF.config = {
   // Intro en video al entrar (una vez por visita). ?intro=1 la fuerza.
   // Video de bienvenida (marca vintage 2026). Comprimido a ~12 MB para que cargue rápido y quepa en GitHub.
   // El original sin comprimir queda en videos/sf-urban-intro-original.mp4 (no se sube).
-  intro: { enabled: true, video: 'sf-urban-intro-web.mp4' },
+  intro: { enabled: true, video: 'sf-urban-intro-web.mp4', videoMovil: 'sf-urban-intro-movil.mp4' }, // celulares: 720p, ~3 MB
 
   // Moneda / formato de precios (TODO: confirmar país)
   currency: { code: 'COP', locale: 'es-CO', decimals: 0 },
@@ -143,6 +143,20 @@ SF.TEMAS = [
   });
 })();
 
+// Modo noche (lo activan los admins en el panel): ónix de fondo, marfil para el texto, arena como acento.
+// La tarjeta SF Club y los detalles insignia siguen en vino.
+SF.config.palettes.noche = {
+  label: 'Modo noche', note: 'Ónix, marfil y arena', themeColor: '#141212',
+  vars: {
+    '--bg': '#141212', '--bg-2': '#1B1717', '--surface': '#211C1C', '--surface-2': '#2C2525', '--field': '#1B1717',
+    '--ink': '#EFE9DF', '--ink-soft': '#B3A79C', '--line': 'rgba(239,233,223,.14)',
+    '--accent': '#CDBEAE', '--accent-2': '#EFE9DF', '--on-accent': '#141212', '--stage': '#6B1420', '--on-stage': '#EFE9DF',
+    '--vino': '#CDBEAE', '--vino-rgb': '205 190 174', '--accent-hover': '#EFE9DF',
+    '--onix': '#EFE9DF', '--onix-rgb': '239 233 223', '--on-vino': '#141212', '--on-vino-rgb': '20 18 18',
+    '--bg-rgb': '20 18 18', '--surface-rgb': '33 28 28', '--arena': '#CDBEAE', '--piedra': '#D9D1C7',
+  },
+};
+
 // Modo 'pruebas': el pago en línea solo se activa en el navegador de quien prueba
 (function () {
   if (SF.config.pagosEnLinea !== 'pruebas') { SF.config.pagosEnLinea = SF.config.pagosEnLinea === true; return; }
@@ -156,13 +170,24 @@ SF.TEMAS = [
   SF.config.pagosModoPruebas = on;
 })();
 
-// Métodos de pago que el cliente elige al reservar (los usa la tienda y el panel)
+/* Ajustes que eligen los administradores en el panel (tabla tienda_ajustes):
+   medios de pago habilitados y modo noche. Se guardan en el navegador para aplicarse
+   al instante y theme.js los actualiza con los de Supabase. */
+SF.ajustes = (function () {
+  const base = { pagos: { contraentrega: false, efectivo: false }, noche: false };
+  try { const g = JSON.parse(localStorage.getItem('sfurban:kv:ajustes-tienda') || 'null'); if (g) return { ...base, ...g, pagos: { ...base.pagos, ...(g.pagos || {}) } }; } catch {}
+  return base;
+})();
+
+// Métodos de pago que el cliente elige al comprar (los usa la tienda y el panel).
+// "Pago en línea" reúne tarjeta, PSE, Nequi, Daviplata y Bancolombia con Wompi.
+// Contra entrega y efectivo se habilitan desde el panel (Ajustes de la tienda).
 SF.PAY_METHODS = [
-  { id: 'contraentrega', icon: '💵', label: 'Contra entrega', hint: 'Pagas en efectivo cuando recibes tu pedido' },
-  { id: 'transferencia', icon: '📱', label: 'Nequi, Daviplata o transferencia', hint: 'Te enviamos los datos por WhatsApp para pagar' },
-  { id: 'efectivo', icon: '🤝', label: 'Efectivo en persona', hint: 'Pagas en efectivo cuando te lo entregamos en persona' },
-  // Pago en línea con Wompi: se activa poniendo pagosEnLinea: true (después de configurar las llaves en Render)
-  { id: 'wompi', icon: '💳', label: 'Pagar en línea', hint: 'Tarjeta débito o crédito, PSE, Nequi o Bancolombia · pago seguro con Wompi', online: true, get soon() { return !SF.config.pagosEnLinea; } },
+  { id: 'wompi', icon: '💳', label: 'Pago en línea', hint: 'Tarjeta débito o crédito, PSE, Nequi, Daviplata o Bancolombia · pago seguro con Wompi', online: true, get soon() { return !SF.config.pagosEnLinea; } },
+  { id: 'contraentrega', icon: '💵', label: 'Contra entrega', hint: 'Pagas en efectivo cuando recibes tu pedido', get soon() { return !SF.ajustes.pagos.contraentrega; } },
+  { id: 'efectivo', icon: '🤝', label: 'Efectivo al entregarlo', get hint() { return `Pagas en efectivo cuando te lo entregamos en persona · solo en ${SF.config.legal.direccion}`; }, get soon() { return !SF.ajustes.pagos.efectivo; } },
+  // Ya no se ofrece (se paga por Wompi); se conserva para leer pedidos antiguos
+  { id: 'transferencia', icon: '📱', label: 'Nequi, Daviplata o transferencia', hint: 'Te enviamos los datos por WhatsApp para pagar', hidden: true, soon: true },
 ];
 
 SF.money = (n) => new Intl.NumberFormat(SF.config.currency.locale, {

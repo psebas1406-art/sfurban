@@ -1542,3 +1542,137 @@ body, .display, .sec__title, .pcard__name, .emblem__name, .hero-brand__name { fo
 .intro__hint { font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: 17px; letter-spacing: .02em; text-transform: none; color: rgba(239,233,223,.75); }
 .intro__controls button { border-radius: 0; font-family: var(--f-body); font-size: 11px; letter-spacing: .2em; text-transform: uppercase; background: rgba(239,233,223,.1); color: #EFE9DF; border: 1px solid rgba(239,233,223,.25); }
 .intro__controls button:hover { background: rgba(239,233,223,.2); }
+/* Pagos: cada medio es un botón real */
+.method { width: 100%; text-align: left; cursor: pointer; border-radius: 0; background: var(--surface); color: var(--ink); font: inherit; transition: border-color .25s, transform .2s, background-color .25s; -webkit-tap-highlight-color: transparent; }
+.method:hover { border-color: var(--vino); }
+.method:active { transform: scale(.985); }
+.method__ic { border-radius: 0; background: transparent; border: 1px solid var(--line); color: var(--vino); }
+.method__go { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 10.5px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; color: var(--vino); white-space: nowrap; }
+.method__go svg { width: 14px; height: 14px; }
+.method.is-soon { opacity: .7; }
+.method.is-soon .method__go { color: var(--ink-soft); }
+.trust div { border-radius: 0; }
+/* Tarjeta SF Club abierta: textos claros sobre el fondo oscuro */
+.lmodal__caption p { color: rgba(239,233,223,.78); }
+.lmodal__caption p b { color: #F6F4F0; font-family: var(--f-display); font-weight: 500; font-size: 22px; }
+.lmodal__rule { color: rgba(239,233,223,.65); }
+.lmodal .btn--ghost { --c: #F6F4F0; border-color: rgba(239,233,223,.45); }
+.lmodal .btn--ghost:hover { --b: #F6F4F0; --c: #141212; border-color: #F6F4F0; }
+.lmodal__close { color: #F6F4F0; }
+@media (max-width: 760px) {
+  .pay-layout { grid-template-columns: 1fr; }
+  .trust { grid-template-columns: 1fr; }
+  .method { padding: 13px 14px; gap: 12px; }
+  .method b { font-size: 13.5px; }
+  .method small { font-size: 12px; }
+}
+
+/* =========================================================
+   RENDIMIENTO EN CELULAR: menos efectos costosos (desenfoques en vivo,
+   sombras animadas, granos y animaciones infinitas). En computador no cambia nada.
+   ========================================================= */
+button, a, .method, .wbtn, .dock__item, .chip, .size, label { touch-action: manipulation; }
+.hero-brand__motto { animation: fadeUp .9s var(--ease-out) 2.95s forwards; } /* sin "respirar" (recalculaba el texto en cada cuadro) */
+.site-footer, .club { content-visibility: auto; contain-intrinsic-size: auto 420px; }
+.pcard { content-visibility: auto; contain-intrinsic-size: auto 340px; }
+@media (max-width: 900px), (hover: none) {
+  .site-header { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgb(var(--bg-rgb) / .97); }
+  .dock, html.glass-refract .dock { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgb(var(--surface-rgb) / .97); }
+  .dock::before { display: none; }
+  .dock-handle { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgb(var(--surface-rgb) / .97); }
+  .hero-bag__svg { filter: none; }
+  .hero-brand__name span { filter: none; }
+  .lmodal__scrim { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(10,8,8,.86); }
+  .welcome__grain { display: none; }
+  .wb { animation: none; filter: blur(40px); }
+  .welcome__card, .wbtn { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .welcome__card { background: rgb(var(--surface-rgb) / .92); }
+  .welcome-gate.is-in .wbtn--main { animation: wRise .8s cubic-bezier(.22,1,.36,1) .95s forwards; }
+  .wbtn::before, .wbtn::after { display: none; }
+  .pcard:hover .pcard__media img { transform: none; }
+  .chat-panel__scrim { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .modal-backdrop, [data-scrim] { -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+
+/* =========================================================
+   PROPORCIONES EN CELULAR
+   ========================================================= */
+@media (max-width: 560px) {
+  :root { --gutter: 16px; --header-h: 62px; }
+  .site-header .logo .brand { font-size: 14px; }
+  .site-header .brand__desc { display: none; }
+  .gear-btn, .back-btn, .chat-btn { width: 36px; height: 36px; }
+  .header-left { gap: 6px; }
+  .story { gap: 8px; padding-top: 0; min-height: 0; }
+  .story__title { font-size: clamp(40px, 12vw, 54px); margin: 10px 0 16px; }
+  .story__lead { font-size: 16px; line-height: 1.7; }
+  .story__txt p { font-size: 14.5px; }
+  .story__cta { width: 100%; }
+  .sec__head { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .sec__title { font-size: 24px; letter-spacing: .1em; }
+  .grid2 { gap: 18px 10px; }
+  .pcard__name { font-size: 16.5px; }
+  .pcard__info { flex-direction: column; gap: 2px; }
+  .pcard__price { font-size: 11.5px; }
+  .btn { height: 46px; padding: 0 18px; font-size: 11px; letter-spacing: .18em; }
+  .club { flex-direction: column; align-items: flex-start; text-align: left; }
+  .club .btn { width: 100%; }
+  .page-head .display, .h-m { font-size: clamp(28px, 8vw, 36px); }
+  .panel { padding: 16px; }
+  .notice { font-size: 13px; }
+  .modal__card { max-height: calc(100dvh - 20px); }
+  .lmodal__body { gap: 16px; }
+  .lmodal__cta .btn { width: 100%; }
+  .toast { left: 12px; right: 12px; }
+}
+
+/* Tarjeta SF Club: el sello 10 (60 %) en marfil con letra negra para que se lea sobre el vino */
+.stamp.is-reward { background: #EFE9DF; border: 1px solid #EFE9DF; box-shadow: 0 0 0 3px rgb(239 233 223 / .18); }
+.stamp.is-reward em, .stamp.is-reward.is-on em { color: #141212; font-family: 'Josefin Sans', sans-serif; font-weight: 700; font-size: clamp(10px, 2.4vw, 13px); letter-spacing: .02em; }
+.stamp.is-reward.is-on { background: #CDBEAE; border-color: #CDBEAE; }
+
+/* =========================================================
+   MODO NOCHE (lo activa el panel): ajustes donde el color va fijo
+   ========================================================= */
+html[data-modo="noche"] { color-scheme: dark; }
+html[data-modo="noche"] .lcard { color: #EFE9DF; }
+html[data-modo="noche"] .lcard .brand__iso, html[data-modo="noche"] .lcard__name, html[data-modo="noche"] .lcard * { --on-vino: #EFE9DF; --on-vino-rgb: 239 233 223; }
+html[data-modo="noche"] .stamp { border-color: rgba(239,233,223,.35); }
+html[data-modo="noche"] .stamp .brand__iso { color: #EFE9DF; }
+html[data-modo="noche"] .stamp.is-on .brand__iso { color: #6B1420; }
+html[data-modo="noche"] .is-ghost { color: rgba(239,233,223,.45); }
+html[data-modo="noche"] .site-footer { background: #6B1420; color: #EFE9DF; --on-vino: #EFE9DF; --on-vino-rgb: 239 233 223; }
+html[data-modo="noche"] .site-footer a, html[data-modo="noche"] .site-footer .serif { color: #EFE9DF; }
+html[data-modo="noche"] .club { background: #6B1420; color: #EFE9DF; --on-vino: #EFE9DF; --on-vino-rgb: 239 233 223; }
+html[data-modo="noche"] .club .btn--accent { --b: #EFE9DF; --c: #6B1420; border-color: #EFE9DF; }
+html[data-modo="noche"] .pcard__media, html[data-modo="noche"] .pdp__gallery, html[data-modo="noche"] .cp__img { background: radial-gradient(70% 55% at 50% 42%, #EFE9DF, #D9D1C7 80%); }
+html[data-modo="noche"] .pcard--soon .pcard__media { background: #1B1717; }
+html[data-modo="noche"] .hero-bag__svg { filter: none; }
+html[data-modo="noche"] .welcome__grain { display: none; }
+html[data-modo="noche"] .wb--1 { background: radial-gradient(circle, rgba(107,20,32,.45), rgba(107,20,32,0) 62%); }
+html[data-modo="noche"] .wb--2 { background: radial-gradient(circle, rgba(205,190,174,.12), rgba(205,190,174,0) 60%); }
+html[data-modo="noche"] .wb--3 { background: none; }
+html[data-modo="noche"] .welcome__lines { background-image: linear-gradient(rgba(239,233,223,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(239,233,223,.035) 1px, transparent 1px); }
+html[data-modo="noche"] .wsoc, html[data-modo="noche"] .wbtn { background: rgba(239,233,223,.04); }
+html[data-modo="noche"] .chat-av { background: #6B1420; }
+html[data-modo="noche"] .chat-av .brand__iso { color: #EFE9DF; }
+html[data-modo="noche"] .msg--bot, html[data-modo="noche"] .msg.is-bot { color: #EFE9DF; }
+html[data-modo="noche"] .auth-side { background: #6B1420; color: #EFE9DF; --on-vino: #EFE9DF; --on-vino-rgb: 239 233 223; }
+html[data-modo="noche"] img[src$=".svg"] { filter: none; }
+
+/* Páginas legales (Términos, Privacidad, Cookies, Reembolsos): texto legible en cualquier tema */
+.legal__body { color: var(--ink); }
+.legal__body p, .legal__body li { color: var(--ink); }
+.legal__body h2 { font-family: var(--f-body); font-weight: 600; font-size: 13px; letter-spacing: .2em; color: var(--vino); margin: 38px 0 12px; }
+.legal__summary { border-radius: 0; background: var(--vino); color: var(--on-vino); border-left: 0; padding: 18px 20px; box-shadow: 0 18px 40px -26px rgb(var(--onix-rgb) / .45); }
+.legal__summary, .legal__summary strong, .legal__summary b, .legal__summary a { color: var(--on-vino) !important; }
+.legal__summary strong:first-child { display: block; font-family: var(--f-body); font-size: 11px; letter-spacing: .26em; text-transform: uppercase; margin-bottom: 6px; opacity: .85; }
+.legal__table { border-radius: 0; background: var(--surface); }
+.legal__table > div:first-child { background: var(--vino); color: var(--on-vino); font-weight: 600; font-size: 11.5px; letter-spacing: .12em; text-transform: uppercase; }
+.legal__table span { color: var(--ink); }
+.legal__body a { text-decoration-color: var(--vino); }
+
+/* Chat: marca de agua con las bolsitas del logo (suave, detrás de los mensajes) */
+.chat-panel__body { background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'150'%20height%3D'150'%20viewBox%3D'0%200%20150%20150'%3E%3Cg%20fill%3D'none'%20stroke%3D'%236B1420'%20stroke-width%3D'1.2'%20stroke-linejoin%3D'round'%20stroke-linecap%3D'round'%20opacity%3D'.11'%3E%3Cg%20transform%3D'translate(18%2014)%20scale(.9)'%3E%3Cpath%20d%3D'M5%2021h28v35H5z'%2F%3E%3Cpath%20d%3D'M33%2021l7%202.6v31.2L33%2056'%2F%3E%3Cpath%20d%3D'M14%2021.5v-6.5a5%205%200%200%201%2010%200v6.5'%2F%3E%3Ccircle%20cx%3D'14'%20cy%3D'22.6'%20r%3D'1.6'%2F%3E%3Ccircle%20cx%3D'24'%20cy%3D'22.6'%20r%3D'1.6'%2F%3E%3C%2Fg%3E%3Cg%20transform%3D'translate(92%2084)%20scale(.62)%20rotate(-12%2020%2038)'%3E%3Cpath%20d%3D'M5%2021h28v35H5z'%2F%3E%3Cpath%20d%3D'M33%2021l7%202.6v31.2L33%2056'%2F%3E%3Cpath%20d%3D'M14%2021.5v-6.5a5%205%200%200%201%2010%200v6.5'%2F%3E%3Ccircle%20cx%3D'14'%20cy%3D'22.6'%20r%3D'1.6'%2F%3E%3Ccircle%20cx%3D'24'%20cy%3D'22.6'%20r%3D'1.6'%2F%3E%3C%2Fg%3E%3C%2Fg%3E%3C%2Fsvg%3E"); background-size: 150px 150px; background-repeat: repeat; background-attachment: local; }
+html[data-modo="noche"] .chat-panel__body { background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'150'%20height%3D'150'%20viewBox%3D'0%200%20150%20150'%3E%3Cg%20fill%3D'none'%20stroke%3D'%23EFE9DF'%20stroke-width%3D'1.2'%20stroke-linejoin%3D'round'%20stroke-linecap%3D'round'%20opacity%3D'.07'%3E%3Cg%20transform%3D'translate(18%2014)%20scale(.9)'%3E%3Cpath%20d%3D'M5%2021h28v35H5z'%2F%3E%3Cpath%20d%3D'M33%2021l7%202.6v31.2L33%2056'%2F%3E%3Cpath%20d%3D'M14%2021.5v-6.5a5%205%200%200%201%2010%200v6.5'%2F%3E%3Ccircle%20cx%3D'14'%20cy%3D'22.6'%20r%3D'1.6'%2F%3E%3Ccircle%20cx%3D'24'%20cy%3D'22.6'%20r%3D'1.6'%2F%3E%3C%2Fg%3E%3Cg%20transform%3D'translate(92%2084)%20scale(.62)%20rotate(-12%2020%2038)'%3E%3Cpath%20d%3D'M5%2021h28v35H5z'%2F%3E%3Cpath%20d%3D'M33%2021l7%202.6v31.2L33%2056'%2F%3E%3Cpath%20d%3D'M14%2021.5v-6.5a5%205%200%200%201%2010%200v6.5'%2F%3E%3Ccircle%20cx%3D'14'%20cy%3D'22.6'%20r%3D'1.6'%2F%3E%3Ccircle%20cx%3D'24'%20cy%3D'22.6'%20r%3D'1.6'%2F%3E%3C%2Fg%3E%3C%2Fg%3E%3C%2Fsvg%3E"); }
+.chat-panel__head { background: var(--surface); }

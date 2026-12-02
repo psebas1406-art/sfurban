@@ -49,9 +49,9 @@
           <div class="panel">
             <h2><i>3</i>¿Cómo quieres pagar?</h2>
             <div class="pay-opts pay-opts--choose" role="radiogroup" aria-label="Método de pago">
-              ${SF.PAY_METHODS.map(m => `<label class="pay-opt ${m.soon ? 'is-soon' : ''}"><input type="radio" name="payment" value="${m.id}" ${m.soon ? 'disabled' : ''}><span class="pay-opt__t">${m.icon} ${m.label}</span><small>${m.soon ? 'Próximamente' : m.hint}</small></label>`).join('')}
+              ${SF.PAY_METHODS.filter(m => !m.hidden).map(m => `<label class="pay-opt ${m.soon ? 'is-soon' : ''}"><input type="radio" name="payment" value="${m.id}" ${m.soon ? 'disabled' : ''} ${!m.soon && m.online ? 'checked' : ''}><span class="pay-opt__t">${m.label}</span><small>${m.hint}${m.soon ? ' · <b>No disponible por ahora</b>' : ''}</small></label>`).join('')}
             </div>
-            <p class="notice" style="margin-top:14px">${SF.config.pagosEnLinea ? '💳 <strong>Pago en línea:</strong> pagas en la ventana segura de Wompi (Bancolombia); SF Urban nunca ve ni guarda los datos de tu tarjeta. Con los otros medios, tu pedido queda <strong>reservado</strong> y te escribimos por WhatsApp para coordinar el pago.' : 'Tu pedido queda <strong>reservado</strong> y te escribimos por WhatsApp para coordinar el pago y la entrega.'} Si pagas con medios electrónicos, tienes derecho a la <a href="${SF.config.legal.docs.reembolsos}#reversion" target="_blank" rel="noopener">reversión del pago</a>.</p>
+            <p class="notice" style="margin-top:14px">${SF.config.pagosEnLinea ? '<strong>Pago en línea:</strong> pagas con tarjeta, PSE, Nequi, Daviplata o Bancolombia en la ventana segura de Wompi (Bancolombia); SF Urban nunca ve ni guarda los datos de tu tarjeta.' + (SF.ajustes.pagos.contraentrega || SF.ajustes.pagos.efectivo ? ' Con contra entrega o efectivo, tu pedido queda <strong>reservado</strong> y te escribimos por WhatsApp para coordinar.' : '') : 'Tu pedido queda <strong>reservado</strong> y te escribimos por WhatsApp para coordinar el pago y la entrega.'} Si pagas con medios electrónicos, tienes derecho a la <a href="${SF.config.legal.docs.reembolsos}#reversion" target="_blank" rel="noopener">reversión del pago</a>.</p>
           </div>
           <div class="panel">
             <h2><i>4</i>Confirmación</h2>
@@ -152,4 +152,6 @@
 
   render();
   SF.auth.onChange(() => { if ($('[data-form]')) render(); });
+  // Si los admins cambiaron los medios de pago, se actualizan (solo si aún no ha escrito nada)
+  addEventListener('sf:ajustes', () => { const f = $('[data-form]'); if (f && ![...f.querySelectorAll('input:not([type=radio]):not([type=checkbox])')].some(i => i.value && i.value !== i.defaultValue)) render(); });
 })();

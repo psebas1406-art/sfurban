@@ -30,7 +30,7 @@
     const el = document.createElement('div');
     el.className = 'intro'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Bienvenida SF Urban');
     el.innerHTML = `
-      <video playsinline preload="auto" src="${cfg.video}"></video>
+      <video playsinline preload="auto" src="${(cfg.videoMovil && matchMedia('(max-width: 900px), (hover: none)').matches) ? cfg.videoMovil : cfg.video}"></video>
       <div class="intro__gate" hidden>
         ${SF.isoSVG}
         <button class="intro__enter" data-enter><i></i>Entrar</button>

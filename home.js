@@ -154,27 +154,26 @@
 
     pagos() {
       const pend = SF.orders.mine().filter(o => o.status === 'pending_payment');
-      const methods = [
-        { ic: 'card', t: 'Tarjeta de crédito o débito', d: 'Visa, Mastercard y American Express.' },
-        { ic: 'bank', t: 'Transferencia / PSE', d: 'Débito directo desde tu cuenta bancaria.' },
-        { ic: 'phone', t: 'Billeteras digitales', d: 'Paga desde la app de tu billetera.' },
-        { ic: 'cash', t: 'Pago contra entrega', d: 'Pagas al recibir (según ciudad).' },
-      ];
+      const online = !!SF.config.pagosEnLinea;
+      // Los mismos medios que se eligen al comprar (SF.PAY_METHODS); cada uno lleva a comprar
+      const ICS = { wompi: 'card', contraentrega: 'cash', efectivo: 'bank' };
+      const methods = SF.PAY_METHODS.filter(m => !m.hidden).map(m => ({ ic: ICS[m.id] || 'card', t: m.label, d: m.hint + '.', on: !m.soon }));
+      const hayCarrito = SF.cart.count() > 0;
       return `${head('Medios de pago', 'Cómo puedes pagar tus pedidos')}
         <div class="pay-layout">
           ${SF.loyaltyCard.html()}
           <div class="methods">
-            ${methods.map(m => `<div class="method"><span class="method__ic">${icon[m.ic]}</span><div><b>${m.t}</b><small>${m.d}</small></div><span class="status">Próximamente</span></div>`).join('')}
+            ${methods.map(m => `<button class="method ${m.on ? '' : 'is-soon'}" ${m.on ? (hayCarrito ? 'data-go-checkout' : 'data-go="explorar"') : `data-soon="${esc(m.t)}"`}><span class="method__ic">${icon[m.ic]}</span><div><b>${m.t}</b><small>${m.d}</small></div><span class="method__go">${m.on ? (hayCarrito ? 'Pagar' : 'Comprar') : 'No disponible'}${m.on ? icon.arrow : ''}</span></button>`).join('')}
           </div>
         </div>
-        <div class="notice mt-2">Los pagos en línea se activarán muy pronto. Por ahora tu pedido queda <strong>reservado</strong> y te contactamos para completar el pago.</div>
+        <div class="notice mt-2">${online ? 'Eliges el medio de pago al <strong>finalizar tu compra</strong>. Con pago en línea pagas al instante en la ventana segura de Wompi; con los demás, tu pedido queda <strong>reservado</strong> y te escribimos para coordinar.' : 'Por ahora tu pedido queda <strong>reservado</strong> y te contactamos para completar el pago.'}</div>
         ${pend.length ? `<section class="sec sec--tight"><div class="sec__head"><h2 class="sec__title">Pendientes de pago</h2></div>
-          <div class="panel">${pend.map(o => `<div class="order"><div><strong>${esc(o.number)}</strong> <span class="muted">· ${new Date(o.createdAt).toLocaleDateString('es')}</span><br><span class="muted">${o.items.map(i => `${esc(i.name)} (${esc(i.size)}) x${i.qty}`).join(', ')}</span></div><div style="text-align:right"><strong>${SF.money(o.total)}</strong><br><span class="status">Pendiente</span></div></div>`).join('')}</div></section>` : ''}
+          <div class="panel">${pend.map(o => `<div class="order"><div><strong>${esc(o.number)}</strong> <span class="muted">· ${new Date(o.createdAt).toLocaleDateString('es')}</span><br><span class="muted">${o.items.map(i => `${esc(i.name)} (${esc(i.size)}) x${i.qty}`).join(', ')}</span></div><div style="text-align:right"><strong>${SF.money(o.total)}</strong><br><span class="status">Pendiente</span>${online ? `<br><button class="btn btn--accent btn--sm order-pay" data-paynow="${esc(o.number)}">Pagar ahora</button>` : ''}</div></div>`).join('')}</div></section>` : ''}
         <section class="sec sec--tight">
           <div class="sec__head"><h2 class="sec__title">Compra <span class="serif">segura</span></h2></div>
           <div class="trust">
-            <div>${icon.shield}<b>Pasarela certificada</b><small>Los pagos los procesará un proveedor especializado.</small></div>
-            <div>${icon.card}<b>Sin guardar tarjetas</b><small>SF Urban no almacena los datos de tu tarjeta.</small></div>
+            <div>${icon.shield}<b>Pasarela certificada</b><small>${online ? 'Los pagos en línea los procesa Wompi (Bancolombia).' : 'Los pagos los procesará un proveedor especializado.'}</small></div>
+            <div>${icon.card}<b>Sin guardar tarjetas</b><small>SF Urban no ve ni almacena los datos de tu tarjeta.</small></div>
             <div>${icon.truck}<b>Envío con seguimiento</b><small>Te avisamos en cada paso de tu pedido.</small></div>
           </div>
         </section>`;
@@ -317,6 +316,7 @@
   /* ---------------- Interacciones ---------------- */
   // Pagar en línea un pedido que quedó pendiente
   view.addEventListener('click', async (e) => {
+    if (e.target.closest('[data-go-checkout]')) { location.href = 'checkout.html'; return; }
     const b = e.target.closest('[data-paynow]'); if (!b) return;
     const u = SF.auth.user(); if (!u) return;
     b.disabled = true; const txt = b.textContent; b.textContent = 'Abriendo el pago…';
@@ -397,6 +397,8 @@
     SF.auth.removeAvatar().then(() => SF.toast('Foto quitada')).catch(ex => SF.toast(ex.message, 'err'));
   });
   // El inventario cambió en la base de datos (desde el panel privado) → se vuelve a pintar
+  // Los admins cambiaron medios de pago o modo noche: se actualiza la vista de Pagos
+  addEventListener('sf:ajustes', () => { if (shown === 'pagos') render(true); });
   addEventListener('sf:catalog', () => {
     const q = $('[data-ex-q]'), had = q && document.activeElement === q;
     if (shown === 'explorar' && $('[data-ex-results]')) renderResults(); else render(true);

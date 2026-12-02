@@ -238,7 +238,7 @@
           ${TABS.map(([k, l], i) => `<button class="drawer__item ${st.tab === k ? 'is-on' : ''}" data-tab="${k}" style="--i:${i}">${IC[k] || ''}<span>${l}</span></button>`).join('')}
         </div>
         <div class="drawer__foot">
-          <button class="drawer__item drawer__item--tool" data-open-colors>${IC.colores}<span>Colores de la tienda</span></button>
+          <button class="drawer__item drawer__item--tool" data-open-colors>${IC.colores}<span>Ajustes de la tienda</span></button>
           <p class="drawer__who">${esc(session?.email || '')}</p>
           <button class="drawer__danger drawer__reset" data-open-wipe>${IC.restablecer}<span>Restablecer</span></button>
         </div>
@@ -254,7 +254,7 @@
           ['compras', 'Compras', 'data-open-buys', '<b class="buy-badge" data-buy-badge hidden></b>'],
           ['reload', 'Actualizar datos', 'data-reload'],
           ['tienda', 'Ver la tienda', 'data-go-store'],
-          ['colores', 'Colores de la tienda', 'data-open-colors'],
+          ['colores', 'Ajustes de la tienda', 'data-open-colors'],
           ['base', 'Base de datos', 'data-go-db'],
           ['restablecer', 'Restablecer', 'data-open-wipe', '', 'is-reset'],
           ['salir', 'Salir', 'data-logout'],
@@ -958,16 +958,21 @@
     document.body.appendChild(el); document.body.style.overflow = 'hidden';
     const close = () => { el.remove(); document.body.style.overflow = ''; };
     el.innerHTML = `
-    <div class="sheet__panel sheet__panel--wide" role="dialog" aria-modal="true" aria-label="Colores de la tienda">
-      <div class="sheet__head"><h2>Colores de la tienda</h2><button class="btn btn--sm btn--ghost" data-close>Cerrar</button></div>
+    <div class="sheet__panel sheet__panel--wide" role="dialog" aria-modal="true" aria-label="Ajustes de la tienda">
+      <div class="sheet__head"><h2>Ajustes de la tienda</h2><button class="btn btn--sm btn--ghost" data-close>Cerrar</button></div>
       <div class="sheet__body">
-        <p class="muted" style="margin:0">Elige la combinación que verán los clientes. Todas salen de la paleta del manual de marca. El cambio se ve en la tienda apenas la abran o recarguen.</p>
+        <section class="ajuste" data-ajustes><p class="muted"><span class="spin"></span> Cargando…</p></section>
+        <h3 class="ajuste__h">Colores de la tienda</h3>
+        <p class="muted" style="margin:0">Elige la combinación que verán los clientes (de día). Todas salen de la paleta del manual de marca. Los cambios se ven en la tienda apenas la abran o recarguen.</p>
         <div class="temas" data-temas><p class="muted"><span class="spin"></span> Cargando…</p></div>
       </div>
     </div>`;
     el.addEventListener('click', (e) => { if (e.target === el || e.target.closest('[data-close]')) close(); });
-    let actual = 'vintage';
-    try { actual = (await api('tienda_ajustes?clave=eq.tema&select=valor'))?.[0]?.valor?.id || 'vintage'; }
+    let actual = 'vintage', noche = false, pagos = { contraentrega: false, efectivo: false };
+    try {
+      const rows = Object.fromEntries(((await api('tienda_ajustes?select=clave,valor')) || []).map(r => [r.clave, r.valor || {}]));
+      actual = rows.tema?.id || 'vintage'; noche = !!rows.tema?.noche; pagos = { ...pagos, ...(rows.pagos || {}) };
+    }
     catch (ex) { $('[data-temas]', el).innerHTML = `<div class="empty">${esc(ex.message)}<br><span class="small">¿Ya se ejecutó <b>db/supabase-tema.sql</b> en Supabase?</span></div>`; return; }
     const card = (t) => `
       <article class="tema ${t.id === actual ? 'is-on' : ''}" data-tema="${t.id}">
@@ -986,6 +991,34 @@
           </div>
         </div>
       </article>`;
+    const guardar = async (clave, valor) => {
+      const body = { valor, por: session?.email || null, updated_at: new Date().toISOString() };
+      const upd = await api(`tienda_ajustes?clave=eq.${clave}`, { method: 'PATCH', body, prefer: 'return=representation' });
+      if (!upd || !upd.length) await api('tienda_ajustes', { method: 'POST', body: { clave, ...body }, prefer: 'return=representation' });
+    };
+    const sw = (key, on, title, desc, extra = '') => `
+      <label class="ajuste__row"><span><b>${title}</b><small>${desc}</small>${extra}</span>
+        <input type="checkbox" class="ajuste__sw" data-sw="${key}" ${on ? 'checked' : ''}></label>`;
+    const drawAjustes = () => {
+      $('[data-ajustes]', el).innerHTML = `
+        <h3 class="ajuste__h">Modo noche</h3>
+        ${sw('noche', noche, 'Modo noche en la tienda', 'Fondo ónix, letras marfil y acentos arena. La tarjeta SF Club sigue en vino.', '<a class="linkbtn" href="index.html?noche=1" target="_blank" rel="noopener">Vista previa</a>')}
+        <h3 class="ajuste__h">Medios de pago</h3>
+        <div class="ajuste__row ajuste__row--fixed"><span><b>Pago en línea · Wompi</b><small>Tarjeta débito o crédito, PSE, Nequi, Daviplata y Bancolombia. Siempre activo.</small></span><span class="tema__on">Activo</span></div>
+        ${sw('contraentrega', pagos.contraentrega, 'Contra entrega', 'El cliente paga en efectivo cuando recibe el pedido.')}
+        ${sw('efectivo', pagos.efectivo, 'Efectivo al entregarlo', `Pagan en efectivo cuando ustedes lo entregan en persona (solo en ${esc(SF.config.legal.direccion)}).`)}
+        <p class="muted small" style="margin:0">Si está apagado, el cliente lo ve como "No disponible por ahora" y la base de datos no deja crear pedidos con ese medio.</p>`;
+    };
+    drawAjustes();
+    el.addEventListener('change', async (e) => {
+      const s = e.target.closest('[data-sw]'); if (!s) return;
+      const k = s.dataset.sw, on = s.checked; s.disabled = true;
+      try {
+        if (k === 'noche') { await guardar('tema', { id: actual, noche: on }); noche = on; toast(on ? 'Modo noche activado en la tienda' : 'Modo noche desactivado'); }
+        else { const nuevo = { ...pagos, [k]: on }; await guardar('pagos', nuevo); pagos = nuevo; toast(`${k === 'contraentrega' ? 'Contra entrega' : 'Efectivo al entregarlo'}: ${on ? 'habilitado' : 'deshabilitado'}`); }
+      } catch (ex) { s.checked = !on; toast(/check|constraint/i.test(ex.message) ? 'Falta ejecutar db/supabase-ajustes-pagos.sql en Supabase.' : ex.message, true); }
+      s.disabled = false;
+    });
     const draw = () => { $('[data-temas]', el).innerHTML = temas.map(card).join(''); };
     draw();
     el.addEventListener('click', async (e) => {
@@ -994,9 +1027,7 @@
       if (!(await ask(`¿Cambiar los colores de la tienda a "${t.nombre}"?\n\nLos clientes lo verán al abrir o recargar la página.`, 'Cambiar colores'))) return;
       b.disabled = true; b.innerHTML = '<span class="spin"></span>';
       try {
-        const body = { valor: { id: t.id }, por: session?.email || null, updated_at: new Date().toISOString() };
-        const upd = await api('tienda_ajustes?clave=eq.tema', { method: 'PATCH', body, prefer: 'return=representation' });
-        if (!upd || !upd.length) await api('tienda_ajustes', { method: 'POST', body: { clave: 'tema', ...body }, prefer: 'return=representation' });
+        await guardar('tema', { id: t.id, noche });
         actual = t.id; draw();
         toast(`Listo: la tienda ahora usa "${t.nombre}"`);
       } catch (ex) { toast(ex.message, true); b.disabled = false; b.textContent = 'Usar en la tienda'; }
