@@ -160,6 +160,103 @@
     return `${cfg.url}/storage/v1/object/public/productos/${path}`;
   }
 
+  /* ---------------- Videos (mismo bucket; máx. 50 MB, con barra de progreso) ---------------- */
+  const VIDEO_TYPES = { 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov' };
+  const VIDEO_MAX_MB = 50;
+  async function uploadVideo(file, productKey, onProgress) {
+    const ext = VIDEO_TYPES[file.type];
+    if (!ext) throw new Error(`"${file.name}" no es un video MP4, WebM o MOV.`);
+    if (file.size > VIDEO_MAX_MB * 1024 * 1024) throw new Error(`"${file.name}" pesa ${(file.size / 1048576).toFixed(0)} MB. El máximo es ${VIDEO_MAX_MB} MB: recórtalo o compártelo en menor calidad.`);
+    const path = `${productKey}/video-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
+    const tk = await token();
+    await new Promise((resolve, reject) => {
+      const x = new XMLHttpRequest();
+      x.open('POST', `${cfg.url}/storage/v1/object/productos/${path}`);
+      x.setRequestHeader('apikey', cfg.anonKey); x.setRequestHeader('Authorization', `Bearer ${tk}`); x.setRequestHeader('Content-Type', file.type);
+      x.upload.onprogress = (e) => { if (e.lengthComputable) onProgress?.(e.loaded / e.total); };
+      x.onload = () => { if (x.status < 300) resolve(); else { let m = x.status; try { m = JSON.parse(x.responseText).message || m; } catch {} reject(new Error('No se pudo subir el video: ' + m)); } };
+      x.onerror = () => reject(new Error('Se cortó la conexión subiendo el video.'));
+      x.send(file);
+    });
+    return `${cfg.url}/storage/v1/object/public/productos/${path}`;
+  }
+
+  /* ---------------- Recortar / ajustar la foto al recuadro de la tienda (4:5) ----------------
+     Devuelve: Blob (foto ya ajustada) · 'original' (subirla tal cual) · null (cancelar) */
+  const CROP_W = 1280, CROP_H = 1600;
+  function cropImage(src, { title = 'Ajustar foto', allowOriginal = true } = {}) {
+    return new Promise((resolve) => {
+      const el = document.createElement('div'); el.className = 'crop';
+      el.innerHTML = `
+      <div class="crop__panel" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+        <div class="crop__head"><h2>${esc(title)}</h2><button class="btn btn--sm btn--ghost" data-crop-cancel>Cancelar</button></div>
+        <div class="crop__modes" role="group" aria-label="Cómo acomodar la foto">
+          <button type="button" class="is-on" data-crop-mode="cover">Llenar recuadro</button>
+          <button type="button" data-crop-mode="contain">Prenda completa</button>
+        </div>
+        <div class="crop__stage"><div class="crop__frame" data-frame><img alt="" draggable="false" data-img><i class="crop__grid" aria-hidden="true"></i></div></div>
+        <p class="crop__hint">Arrastra la foto para moverla. Así se verá en la tienda.</p>
+        <label class="crop__zoom"><span>Zoom</span><input type="range" min="0" max="1000" value="0" data-zoom aria-label="Zoom"></label>
+        <div class="crop__btns">
+          <button type="button" class="btn btn--sm btn--ghost" data-crop-center>Centrar</button>
+          ${allowOriginal ? '<button type="button" class="btn btn--sm btn--ghost" data-crop-orig>Usar sin recortar</button>' : ''}
+          <button type="button" class="btn btn--sm btn--accent" data-crop-ok disabled>Aplicar</button>
+        </div>
+      </div>`;
+      document.body.appendChild(el);
+      const frame = $('[data-frame]', el), img = $('[data-img]', el), zoom = $('[data-zoom]', el);
+      let nw = 0, nh = 0, s = 1, x = 0, y = 0, mode = 'cover', W = 0, H = 0;
+      const lim = () => { const cover = Math.max(W / nw, H / nh), contain = Math.min(W / nw, H / nh); return { cover, contain, min: (mode === 'cover' ? cover : contain * 0.6), max: cover * 4 }; };
+      const clamp = () => {
+        const w = nw * s, h = nh * s;
+        // Más grande que el recuadro: sin dejar huecos · más pequeña: siempre completa dentro del recuadro
+        x = w >= W ? Math.min(0, Math.max(W - w, x)) : Math.min(W - w, Math.max(0, x));
+        y = h >= H ? Math.min(0, Math.max(H - h, y)) : Math.min(H - h, Math.max(0, y));
+      };
+      const paint = () => { img.style.width = nw * s + 'px'; img.style.height = nh * s + 'px'; img.style.transform = `translate(${x}px, ${y}px)`; };
+      const zoomTo = (ns, cx = W / 2, cy = H / 2) => { const L = lim(); ns = Math.min(L.max, Math.max(L.min, ns)); x = cx - (cx - x) * (ns / s); y = cy - (cy - y) * (ns / s); s = ns; clamp(); paint(); zoom.value = Math.round(((s - L.min) / (L.max - L.min)) * 1000); };
+      const reset = () => { const L = lim(); s = mode === 'cover' ? L.cover : L.contain; x = (W - nw * s) / 2; y = (H - nh * s) / 2; clamp(); paint(); zoom.value = Math.round(((s - L.min) / (L.max - L.min)) * 1000); };
+      const measure = () => { const r = frame.getBoundingClientRect(); const ow = W; W = r.width; H = r.height; if (ow && W !== ow) { const k = W / ow; s *= k; x *= k; y *= k; clamp(); paint(); } };
+      img.onload = () => { nw = img.naturalWidth; nh = img.naturalHeight; measure(); reset(); $('[data-crop-ok]', el).disabled = false; };
+      img.onerror = () => { toast('No se pudo abrir esa foto para recortarla', true); done(allowOriginal ? 'original' : null); };
+      if (/^https?:/.test(src)) img.crossOrigin = 'anonymous';
+      img.src = src;
+      const onResize = () => measure(); addEventListener('resize', onResize);
+      const done = (v) => { removeEventListener('resize', onResize); el.remove(); resolve(v); };
+
+      // Arrastrar (mouse y dedo) + pellizcar en el celular
+      const pts = new Map(); let last = null, pinch = null;
+      frame.addEventListener('pointerdown', (e) => { frame.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); last = { x: e.clientX, y: e.clientY }; if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), s }; } });
+      frame.addEventListener('pointermove', (e) => {
+        if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (pts.size === 2 && pinch) { const [a, b] = [...pts.values()], r = frame.getBoundingClientRect(); zoomTo(pinch.s * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d, (a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top); return; }
+        if (!last) return; x += e.clientX - last.x; y += e.clientY - last.y; last = { x: e.clientX, y: e.clientY }; clamp(); paint();
+      });
+      const up = (e) => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; last = pts.size ? { ...[...pts.values()][0] } : null; };
+      frame.addEventListener('pointerup', up); frame.addEventListener('pointercancel', up);
+      frame.addEventListener('wheel', (e) => { e.preventDefault(); const r = frame.getBoundingClientRect(); zoomTo(s * (e.deltaY < 0 ? 1.08 : 1 / 1.08), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+      zoom.addEventListener('input', () => { const L = lim(); zoomTo(L.min + (L.max - L.min) * (+zoom.value / 1000)); });
+
+      el.addEventListener('click', async (e) => {
+        const m = e.target.closest('[data-crop-mode]');
+        if (m) { mode = m.dataset.cropMode; $$('[data-crop-mode]', el).forEach(b => b.classList.toggle('is-on', b === m)); frame.classList.toggle('is-contain', mode === 'contain'); reset(); return; }
+        if (e.target.closest('[data-crop-center]')) return reset();
+        if (e.target === el || e.target.closest('[data-crop-cancel]')) return done(null);
+        if (e.target.closest('[data-crop-orig]')) return done('original');
+        if (e.target.closest('[data-crop-ok]')) {
+          const c = document.createElement('canvas'); c.width = CROP_W; c.height = CROP_H;
+          const k = CROP_W / W, ctx = c.getContext('2d'); ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(img, x * k, y * k, nw * s * k, nh * s * k);
+          try {
+            const blob = await new Promise((res, rej) => { try { c.toBlob(res, 'image/webp', 0.88); } catch (ex) { rej(ex); } });
+            if (!blob) throw new Error('vacío');
+            done(blob);
+          } catch { toast('No se pudo recortar esta foto (el navegador la bloqueó). Prueba subiéndola de nuevo.', true); }
+        }
+      });
+    });
+  }
+
   /* ---------------- Pantalla de ingreso ---------------- */
   function showLogin(msg = '') {
     app.innerHTML = `
@@ -1635,6 +1732,7 @@
       sizes: ['S', 'M', 'L', 'XL'], stock: { S: 0, M: 0, L: 0, XL: 0 }, images: [], features: [],
     }));
     if (!d.colors?.length) d.colors = [{ name: '', hex: '#0D0D0F' }];
+    if (!Array.isArray(d.videos)) d.videos = [];
     const uploadKey = d.id || 'nuevo-' + Date.now().toString(36);
     let slugTouched = !isNew, selFeat = -1, busy = false;
 
@@ -1661,10 +1759,18 @@
         ${i === 0 ? '<span class="img__first">Principal</span>' : ''}
         <div class="img__tools">
           <button type="button" data-img-first="${i}" title="Usar como principal" aria-label="Usar como principal" ${i === 0 ? 'disabled' : ''}><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg></button>
+          <button type="button" data-img-crop="${i}" title="Recortar o ajustar" aria-label="Recortar o ajustar"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg></button>
           <button type="button" data-img-rm="${i}" title="Quitar foto">×</button>
         </div>
       </div>`).join('')}
       <label class="upload"><input type="file" accept="image/*" multiple data-upload><span data-up-lbl>+ Subir fotos</span></label>`;
+    const vids = () => `${d.videos.map((u, i) => `
+      <div class="img img--video">
+        <video src="${esc(u)}#t=0.5" muted playsinline preload="metadata"></video>
+        <span class="img__play" aria-hidden="true"></span>
+        <div class="img__tools"><button type="button" data-vid-rm="${i}" title="Quitar video">×</button></div>
+      </div>`).join('')}
+      <label class="upload"><input type="file" accept="video/mp4,video/webm,video/quicktime" multiple data-upload-video><span data-upv-lbl>+ Subir video</span></label>`;
     const feats = () => `${d.features.map((f, i) => `
       <div class="row row--feat ${i === selFeat ? 'is-sel' : ''}" data-feat-row="${i}">
         <div class="feat-fields">
@@ -1699,8 +1805,14 @@
 
         <section class="group">
           <h3>Fotos</h3>
-          <p class="muted small" style="margin:0">La primera es la principal. Se reducen solas para que la tienda cargue rápido.</p>
+          <p class="muted small" style="margin:0">La primera es la principal. Al subir cada foto puedes recortarla o ajustarla al recuadro de la tienda; con el botón de recorte la vuelves a acomodar cuando quieras.</p>
           <div class="imgs" data-imgs>${imgs()}</div>
+        </section>
+
+        <section class="group">
+          <h3>Videos <span class="muted small">(opcional)</span></h3>
+          <p class="muted small" style="margin:0">MP4, WebM o MOV de hasta ${VIDEO_MAX_MB} MB. Se ven en la página de la prenda, después de las fotos. Ideal: cortos (10 a 30 s) y verticales.</p>
+          <div class="imgs" data-vids>${vids()}</div>
         </section>
 
         <section class="group">
@@ -1765,6 +1877,17 @@
       if (t.closest('[data-add-color]')) { collect(); d.colors.push({ name: '', hex: '#ffffff' }); redraw('[data-colors]', colorRows()); }
       if (t.closest('[data-rm-color]')) { collect(); d.colors.splice(+t.closest('[data-rm-color]').dataset.rmColor, 1); redraw('[data-colors]', colorRows()); }
       if (t.closest('[data-img-rm]')) { if (!(await ask('¿Quitar esta foto de la prenda?', 'Quitar foto', true))) return; d.images.splice(+t.closest('[data-img-rm]').dataset.imgRm, 1); redraw('[data-imgs]', imgs()); redraw('[data-pick-wrap]', pick()); }
+      if (t.closest('[data-vid-rm]')) { if (!(await ask('¿Quitar este video de la prenda?', 'Quitar video', true))) return; d.videos.splice(+t.closest('[data-vid-rm]').dataset.vidRm, 1); redraw('[data-vids]', vids()); }
+      if (t.closest('[data-img-crop]')) {
+        if (busy) return toast('Espera a que termine la subida', true);
+        const i = +t.closest('[data-img-crop]').dataset.imgCrop;
+        const res = await cropImage(d.images[i], { title: 'Recortar o ajustar', allowOriginal: false });
+        if (!(res instanceof Blob)) return;
+        busy = true; const lbl = $('[data-up-lbl]', el); lbl.innerHTML = '<span class="spin"></span> Guardando recorte…';
+        try { d.images[i] = await uploadImage(res, uploadKey); toast('Foto ajustada. Guarda los cambios para verla en la tienda'); }
+        catch (ex) { toast(ex.message, true); }
+        busy = false; redraw('[data-imgs]', imgs()); redraw('[data-pick-wrap]', pick());
+      }
       if (t.closest('[data-img-first]')) { const i = +t.closest('[data-img-first]').dataset.imgFirst; d.images.unshift(...d.images.splice(i, 1)); redraw('[data-imgs]', imgs()); redraw('[data-pick-wrap]', pick()); }
       if (t.closest('[data-add-feat]')) { collect(); d.features.push({ title: '', text: '', x: 50, y: 50 }); selFeat = d.features.length - 1; redraw('[data-feats]', feats()); redraw('[data-pick-wrap]', pick()); }
       if (t.closest('[data-rm-feat]')) { collect(); d.features.splice(+t.closest('[data-rm-feat]').dataset.rmFeat, 1); selFeat = -1; redraw('[data-feats]', feats()); redraw('[data-pick-wrap]', pick()); }
@@ -1782,23 +1905,45 @@
     });
 
     el.addEventListener('change', async (e) => {
+      if (e.target.matches('[data-upload-video]')) {
+        const files = [...e.target.files]; if (!files.length) return;
+        if (busy) return toast('Espera a que termine la otra subida', true);
+        collect();
+        const lbl = $('[data-upv-lbl]', el); busy = true; let ok = 0;
+        for (let i = 0; i < files.length; i++) {
+          try {
+            d.videos.push(await uploadVideo(files[i], uploadKey, (p) => { lbl.innerHTML = `<span class="spin"></span> Video ${i + 1} de ${files.length}: ${Math.round(p * 100)} %`; }));
+            ok++;
+          } catch (ex) { toast(ex.message, true); }
+        }
+        if (ok) toast(ok === 1 ? 'Video subido. Guarda los cambios para verlo en la tienda' : `${ok} videos subidos. Guarda los cambios`);
+        busy = false; redraw('[data-vids]', vids());
+        return;
+      }
       if (!e.target.matches('[data-upload]')) return;
       const files = [...e.target.files]; if (!files.length) return;
+      if (busy) return toast('Espera a que termine la otra subida', true);
       collect();
-      const lbl = $('[data-up-lbl]', el); busy = true;
+      const lbl = $('[data-up-lbl]', el); busy = true; let ok = 0;
       try {
         for (let i = 0; i < files.length; i++) {
+          // Cada foto pasa por el recorte: llenar el recuadro, prenda completa o tal cual
+          const url = URL.createObjectURL(files[i]);
+          lbl.innerHTML = `<span class="spin"></span> Ajustando ${i + 1} de ${files.length}…`;
+          const res = await cropImage(url, { title: files.length > 1 ? `Ajustar foto ${i + 1} de ${files.length}` : 'Ajustar foto' });
+          URL.revokeObjectURL(url);
+          if (res === null) continue;
           lbl.innerHTML = `<span class="spin"></span> Subiendo ${i + 1} de ${files.length}…`;
-          d.images.push(await uploadImage(files[i], uploadKey));
+          d.images.push(await uploadImage(res === 'original' ? files[i] : res, uploadKey)); ok++;
         }
-        toast(files.length === 1 ? 'Foto subida' : `${files.length} fotos subidas`);
+        if (ok) toast(ok === 1 ? 'Foto subida' : `${ok} fotos subidas`);
       } catch (ex) { toast(ex.message, true); }
       busy = false;
       redraw('[data-imgs]', imgs()); redraw('[data-pick-wrap]', pick());
     });
 
     async function save() {
-      if (busy) return toast('Espera a que terminen de subir las fotos', true);
+      if (busy) return toast('Espera a que terminen de subir las fotos o videos', true);
       collect();
       if (!d.name) { form.name.focus(); return toast('Ponle un nombre a la prenda', true); }
       if (d.status === 'active') {
@@ -1810,7 +1955,7 @@
       const row = {
         name: d.name, slug: d.slug, status: d.status, featured: d.featured, category: d.category, drop_name: d.drop_name, gender: d.gender,
         price: d.price, compare_at: d.compare_at, description: d.description, badges: d.badges, colors: d.colors.filter(c => c.name),
-        sizes: d.sizes, stock: d.stock, images: d.images, features: d.features.filter(f => f.title),
+        sizes: d.sizes, stock: d.stock, images: d.images, videos: d.videos, features: d.features.filter(f => f.title),
       };
       const b = $('[data-save]', el); b.disabled = true; b.innerHTML = '<span class="spin"></span> Guardando…';
       try {

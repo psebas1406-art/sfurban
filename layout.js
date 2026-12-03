@@ -208,6 +208,17 @@
   const toggle = (key, def, label, hint) => `
     <label class="set-row"><span><b>${label}</b>${hint ? `<small>${hint}</small>` : ''}</span>
       <input type="checkbox" class="switch" data-pref="${key}" ${pref.get(key, def) ? 'checked' : ''}></label>`;
+  // "Escribir un correo": abre el correo ya dirigido a SF Urban (Gmail, Outlook o la app del teléfono)
+  function mailLinks() {
+    const to = SF.config.brand.email, su = 'Consulta para SF Urban';
+    const u = SF.auth?.user?.(), body = `Hola, equipo SF Urban:\n\n\n\n${u?.name ? `— ${u.name}` : ''}`;
+    const q = (o) => Object.entries(o).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
+    return [
+      { label: 'Gmail', web: true, href: `https://mail.google.com/mail/?view=cm&fs=1&${q({ to, su, body })}` },
+      { label: 'Outlook', web: true, href: `https://outlook.live.com/mail/0/deeplink/compose?${q({ to, subject: su, body })}` },
+      { label: 'App de correo', web: false, href: `mailto:${to}?${q({ subject: su, body })}` },
+    ];
+  }
   function settingsHTML() {
     const u = SF.auth.user();
     return `
@@ -229,7 +240,12 @@
         </section>
         <section><h3>Ayuda</h3>
           <button class="set-row set-row--link" data-chat><b>Chatear con nosotros</b>${icon.chat}</button>
-          <a class="set-row set-row--link" href="mailto:${esc(SF.config.brand.email)}"><b>Escribir un correo</b>${icon.arrow}</a>
+          <button class="set-row set-row--link" data-mail-toggle aria-expanded="false"><b>Escribir un correo</b>${icon.arrow}</button>
+          <div class="mailpick" data-mailpick hidden>
+            <p class="mailpick__to">Para: <b>${esc(SF.config.brand.email)}</b></p>
+            <div class="mailpick__opts">${mailLinks().map(m => `<a class="mailpick__opt" href="${esc(m.href)}" ${m.web ? 'target="_blank" rel="noopener"' : ''}>${m.label}</a>`).join('')}
+              <button class="mailpick__opt" data-mail-copy>Copiar correo</button></div>
+          </div>
           <button class="set-row set-row--link" data-soon="Guía de tallas"><b>Guía de tallas</b>${icon.arrow}</button>
           <a class="set-row set-row--link" href="${SF.config.legal.docs.reembolsos}"><b>Envíos y garantía</b>${icon.arrow}</a>
         </section>
@@ -589,6 +605,15 @@
         }
       }
       else if (t.matches('[data-wish]')) { e.preventDefault(); const on = SF.wish.toggle(t.dataset.wish); t.classList.toggle('is-on', on); t.setAttribute('aria-pressed', on); SF.toast(on ? 'Guardado en favoritos' : 'Quitado de favoritos', 'info', on ? { label: 'Ver', href: 'index.html#favoritos' } : null); }
+    });
+    // Ajustes → Escribir un correo
+    document.addEventListener('click', async (e) => {
+      const tg = e.target.closest('[data-mail-toggle]');
+      if (tg) { const box = $('[data-mailpick]'); box.hidden = !box.hidden; tg.setAttribute('aria-expanded', String(!box.hidden)); tg.classList.toggle('is-open', !box.hidden); return; }
+      if (e.target.closest('[data-mail-copy]')) {
+        const to = SF.config.brand.email;
+        try { await navigator.clipboard.writeText(to); SF.toast('Correo copiado: ' + to); } catch { SF.toast('Nuestro correo: ' + to, 'info'); }
+      }
     });
     // Flecha ←: vuelve al menú de bienvenida (en otras páginas, va al inicio y lo abre)
     document.addEventListener('click', (e) => {

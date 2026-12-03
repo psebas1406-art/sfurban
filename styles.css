@@ -1774,3 +1774,24 @@ html[data-modo="noche"] .chat-panel__body { background-image: url("data:image/sv
 .order__guia { letter-spacing: .05em; color: var(--vino); word-break: break-all; }
 .order__track-btns { display: flex; gap: 8px; margin-left: auto; }
 @media (max-width: 520px) { .order__track-btns { margin-left: 0; width: 100%; } .order__track-btns > * { flex: 1; text-align: center; } }
+
+/* ---------- Ajustes: escribir un correo ---------- */
+.set-row.is-open svg { transform: rotate(90deg); }
+.set-row svg { transition: transform .25s var(--ease-out); }
+.mailpick { margin: 2px 10px 10px; padding: 12px; border: 1px solid rgb(var(--onix-rgb) / .1); background: rgb(var(--surface-rgb) / .6); }
+.mailpick__to { margin: 0 0 10px; font-size: 13px; color: var(--ink-soft); word-break: break-all; }
+.mailpick__to b { color: var(--ink); font-weight: 600; }
+.mailpick__opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.mailpick__opt { display: grid; place-items: center; min-height: 42px; padding: 8px 10px; border: 1px solid rgb(var(--vino-rgb) / .35); color: var(--vino); background: transparent; font: inherit; font-size: 12px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; text-decoration: none; cursor: pointer; transition: background .2s, color .2s; }
+.mailpick__opt:hover, .mailpick__opt:focus-visible { background: var(--vino); color: var(--on-vino, #F6F4F0); }
+html[data-modo="noche"] .mailpick__opt { color: var(--ink); border-color: rgb(var(--onix-rgb) / .3); }
+
+/* ---------- Ficha de prenda: videos ---------- */
+.pdp__gallery .pdp__video { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; object-fit: contain; background: #141212; }
+.pdp__gallery.is-video { cursor: default; }
+.pdp__gallery.is-video .ring { display: none; }
+.pdp__gallery [hidden] { display: none !important; }
+.pdp__thumbs { flex-wrap: wrap; max-width: calc(100% - 24px); }
+.pdp__thumbs .pdp__thumb--video video { width: 100%; height: 100%; object-fit: cover; background: #141212; pointer-events: none; }
+.pdp__play { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; transform: translate(-50%, -50%); border-radius: 50%; background: rgb(var(--onix-rgb) / .65); pointer-events: none; }
+.pdp__play::after { content: ''; position: absolute; left: 8px; top: 6px; border-style: solid; border-width: 5px 0 5px 8px; border-color: transparent transparent transparent #fff; }

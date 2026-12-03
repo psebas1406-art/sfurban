@@ -27,12 +27,18 @@
 
   let size = null;
   const wish = SF.wish.has(p.id);
+  // Galería: primero las fotos y luego los videos de la prenda
+  const vids = (p.videos || []).filter(Boolean);
+  const media = [...p.images.map(src => ({ src })), ...vids.map(src => ({ src, video: true }))];
   root.innerHTML = `
   <div class="pdp">
     <div class="pdp__gallery" data-zoom aria-label="Imagen del producto. Haz clic para ampliar.">
       <div class="ring" aria-hidden="true"></div>
       ${p.images[0] ? `<img src="${p.images[0]}" alt="${esc(p.name)}">` : ''}
-      ${p.images.length > 1 ? `<div class="pdp__thumbs">${p.images.map((u, k) => `<button class="${k ? '' : 'is-on'}" data-thumb="${k}" aria-label="Foto ${k + 1}"><img src="${u}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
+      ${vids.length ? `<video class="pdp__video" playsinline muted loop controls preload="none" hidden></video>` : ''}
+      ${media.length > 1 ? `<div class="pdp__thumbs">${media.map((m, k) => m.video
+        ? `<button class="pdp__thumb--video" data-thumb="${k}" aria-label="Video ${k - p.images.length + 1}"><video src="${esc(m.src)}#t=0.5" muted playsinline preload="metadata"></video><span class="pdp__play" aria-hidden="true"></span></button>`
+        : `<button class="${k ? '' : 'is-on'}" data-thumb="${k}" aria-label="Foto ${k + 1}"><img src="${m.src}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
     </div>
     <div class="pdp__info">
       <nav class="crumbs" aria-label="Migas de pan"><a href="index.html#inicio">Inicio</a> / <a href="index.html#explorar">Explorar</a> / <span>${esc(p.name)}</span></nav>
@@ -87,14 +93,24 @@
   }));
 
   // Zoom que sigue al cursor
-  const g = $('[data-zoom]'), img = $('img', g);
+  const g = $('[data-zoom]'), img = $(':scope > img', g), video = $('.pdp__video', g);
   $$('[data-thumb]').forEach(b => b.addEventListener('click', (e) => {
     e.stopPropagation(); g.classList.remove('is-zoom');
-    img.src = p.images[+b.dataset.thumb];
+    const m = media[+b.dataset.thumb];
+    if (m.video) {
+      if (img) img.hidden = true;
+      video.hidden = false; g.classList.add('is-video');
+      if (video.dataset.src !== m.src) { video.src = m.src; video.dataset.src = m.src; }
+      video.play().catch(() => {});
+    } else {
+      if (video) { video.pause(); video.hidden = true; }
+      g.classList.remove('is-video');
+      if (img) { img.hidden = false; img.src = m.src; }
+    }
     $$('[data-thumb]').forEach(x => x.classList.toggle('is-on', x === b));
   }));
   if (!img) return;
-  g.addEventListener('click', () => g.classList.toggle('is-zoom'));
+  g.addEventListener('click', (e) => { if (g.classList.contains('is-video') || e.target.closest('video')) return; g.classList.toggle('is-zoom'); });
   g.addEventListener('mousemove', (e) => { const r = g.getBoundingClientRect(); img.style.setProperty('--zx', ((e.clientX - r.left) / r.width) * 100 + '%'); img.style.setProperty('--zy', ((e.clientY - r.top) / r.height) * 100 + '%'); });
   g.addEventListener('mouseleave', () => g.classList.remove('is-zoom'));
   }

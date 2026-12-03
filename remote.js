@@ -22,7 +22,7 @@
     id: r.id, slug: r.slug, name: r.name, drop: r.drop_name || '', category: r.category, gender: r.gender,
     price: r.price, compareAt: r.compare_at,
     colors: r.colors?.length ? r.colors : [{ name: '', hex: '#2B2D31' }],
-    sizes: r.sizes || [], stock: r.stock || {}, images: r.images || [], badges: r.badges || [],
+    sizes: r.sizes || [], stock: r.stock || {}, images: r.images || [], videos: r.videos || [], badges: r.badges || [],
     status: r.status, description: r.description || '', features: r.features || [],
     featured: !!r.featured, createdAt: r.created_at,
   });
