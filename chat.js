@@ -113,7 +113,7 @@
       const pv = $('[data-chat-preview]');
       pv.innerHTML = `<img src="${pending.thumb}" alt="Foto lista para enviar"><span>Foto lista · escribe algo o envíala así</span><button type="button" data-chat-photo-x aria-label="Quitar foto">×</button>`;
       pv.hidden = false; $('[data-chat-input]').focus();
-    } catch { SF.toast?.('No pude abrir esa foto 😅 Prueba con otra', 'err'); }
+    } catch { SF.toast?.('No pude abrir esa foto. Prueba con otra', 'err'); }
   }
   const clearPhoto = () => { pending = null; const pv = $('[data-chat-preview]'); if (pv) { pv.hidden = true; pv.innerHTML = ''; } const f = $('[data-chat-file]'); if (f) f.value = ''; };
 
@@ -197,14 +197,14 @@
   }
 
   const QUICK = [
-    ['photo', '📷', 'Buscar por foto'],
-    ['q:¿Qué tienen disponible?', '🛍️', 'Lo disponible'],
-    ['q:¿Qué viene próximamente?', '⏳', 'Próximamente'],
-    ['q:¿Cómo sé cuál es mi talla?', '📏', 'Mi talla'],
-    ['q:¿Cuánto cuesta el envío y cuánto se demora?', '🚚', 'Envíos'],
-    ['q:¿Cómo funcionan los cambios y devoluciones?', '↩️', 'Cambios'],
-    ['card', '🎟️', 'Mi tarjeta SF Club'],
-    ['cart', '🛒', 'Mi carrito'],
+    ['photo', '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="1.5"/><circle cx="12" cy="12.5" r="3.5"/><path d="M8 6l1.5-2.5h5L16 6"/></svg>', 'Buscar por foto'],
+    ['q:¿Qué tienen disponible?', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8L5 8z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg>', 'Lo disponible'],
+    ['q:¿Qué viene próximamente?', '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>', 'Próximamente'],
+    ['q:¿Cómo sé cuál es mi talla?', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 15.5l12-12 5 5-12 12z"/><path d="M7.5 11.5l2 2M10.5 8.5l2 2M13.5 5.5l2 2"/></svg>', 'Mi talla'],
+    ['q:¿Cuánto cuesta el envío y cuánto se demora?', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 6.5h11v9h-11z"/><path d="M13.5 9.5h4l3 3v3h-7"/><circle cx="6.5" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg>', 'Envíos'],
+    ['q:¿Cómo funciona la garantía?', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>', 'Garantía'],
+    ['card', '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="1.5"/><path d="M3 10h18"/></svg>', 'Mi tarjeta SF Club'],
+    ['cart', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.2 10.5a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L20.5 8H6"/><circle cx="9" cy="19.5" r="1.3"/><circle cx="17" cy="19.5" r="1.3"/></svg>', 'Mi carrito'],
   ];
 
   SF.chat = {
@@ -233,7 +233,7 @@
             <div class="chat-empty__ideas">
               <button type="button" data-chat-quick="q:Busco algo para entrenar que sea cómodo y oversized">“Busco algo para entrenar, cómodo y oversized”</button>
               <button type="button" data-chat-quick="q:¿Qué me recomiendas para un look negro y rojo?">“¿Qué me recomiendas en negro y rojo?”</button>
-              <button type="button" data-chat-quick="photo">“Mira esta foto, ¿tienen algo así?” 📷</button>
+              <button type="button" data-chat-quick="photo">“Mira esta foto, ¿tienen algo así?”</button>
             </div>
           </div>
           <div class="chat-preview" data-chat-preview hidden></div>
@@ -244,7 +244,7 @@
             <button class="chat-send" data-chat-send aria-label="Enviar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4 10 14M21 4l-6.5 16-3.5-6.5L4.5 10z"/></svg></button>
           </form>
           <p class="chat-legal">Asistente con IA (Claude, de Anthropic). No compartas datos sensibles ni de pago. <a href="${SF.config.legal.docs.privacidad}#chat" target="_blank" rel="noopener">Privacidad</a></p>
-          <div class="chat-drop" data-chat-drop hidden><span>📷 Suelta la foto aquí</span></div>
+          <div class="chat-drop" data-chat-drop hidden><span>Suelta la foto aquí</span></div>
         </section>
       </div>`;
     },
@@ -288,17 +288,17 @@
         if (t.closest('[data-cp-fav]')) {
           const on = SF.wish.toggle(id); const b = t.closest('[data-cp-fav]');
           b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on);
-          SF.toast?.(on ? 'Guardada en favoritos ♥' : 'Quitada de favoritos', 'info'); return;
+          SF.toast?.(on ? 'Guardada en favoritos' : 'Quitada de favoritos', 'info'); return;
         }
         if (t.closest('[data-cp-add]')) {
           const p = SF.getProduct(id);
           const size = card.dataset.size || ((p.sizes || []).filter(s => (p.stock?.[s] || 0) > 0).length === 1 ? p.sizes.find(s => (p.stock?.[s] || 0) > 0) : '');
-          if (!size) { SF.toast?.('Elige una talla primero 👆', 'err'); card.querySelector('.cp__sizes')?.animate?.([{ transform: 'translateX(0)' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(0)' }], { duration: 300 }); return; }
+          if (!size) { SF.toast?.('Elige una talla primero', 'err'); card.querySelector('.cp__sizes')?.animate?.([{ transform: 'translateX(0)' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(0)' }], { duration: 300 }); return; }
           try {
             SF.cart.add(id, size); SF.bump?.(); updateCartCount();
             const n = SF.auth?.nick?.();
-            SF.toast?.(`${n ? n + ', ' : ''}${p.name} (${size}) ya está en tu carrito 🛒`, 'ok');
-            const btn = t.closest('[data-cp-add]'); btn.classList.add('is-done'); btn.innerHTML = '✓ En tu carrito';
+            SF.toast?.(`${n ? n + ', ' : ''}${p.name} (${size}) ya está en tu carrito`, 'ok');
+            const btn = t.closest('[data-cp-add]'); btn.classList.add('is-done'); btn.innerHTML = 'En tu carrito';
             setTimeout(() => { btn.classList.remove('is-done'); btn.innerHTML = `${icon.cart} Agregar otra`; }, 1800);
           } catch (ex) { SF.toast?.(ex.message, 'err'); }
         }

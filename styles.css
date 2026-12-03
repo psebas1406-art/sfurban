@@ -1723,3 +1723,47 @@ html[data-modo="noche"] .chat-panel__body { background-image: url("data:image/sv
   .dock__lbl { font-size: 7.5px; letter-spacing: .02em; max-width: 100%; overflow: hidden; text-overflow: clip; white-space: nowrap; }
   .dock__ico svg { width: 19px; height: 19px; }
 }
+
+/* =========================================================
+   PULIDO FINAL (lanzamiento): ritmo, tarjetas, botones, accesibilidad
+   ========================================================= */
+/* Ritmo entre secciones y títulos con filete fino */
+.sec { margin-top: clamp(48px, 7vw, 96px); }
+.sec__head { padding-bottom: 14px; margin-bottom: 22px; border-bottom: 1px solid rgb(var(--onix-rgb) / .1); }
+.page-head { padding-bottom: 6px; }
+.page-head .display { letter-spacing: .005em; }
+
+/* Tarjetas de prenda: elevación suave al pasar el mouse (solo computador) */
+.pcard__media { transition: box-shadow .5s var(--ease-out), transform .5s var(--ease-out); }
+@media (hover: hover) and (min-width: 900px) {
+  .pcard:hover .pcard__media { transform: translateY(-4px); box-shadow: 0 26px 46px -28px rgb(var(--onix-rgb) / .45); }
+  .pcard:hover .pcard__name { color: var(--vino); }
+}
+.pcard__name { transition: color .3s; }
+/* Aparición escalonada del catálogo */
+@keyframes cardIn { from { opacity: 0; transform: translateY(14px); } }
+.grid2 > .pcard { animation: cardIn .7s var(--ease-out) both; }
+.grid2 > .pcard:nth-child(2) { animation-delay: .06s; } .grid2 > .pcard:nth-child(3) { animation-delay: .12s; }
+.grid2 > .pcard:nth-child(4) { animation-delay: .18s; } .grid2 > .pcard:nth-child(5) { animation-delay: .24s; }
+.grid2 > .pcard:nth-child(6) { animation-delay: .3s; } .grid2 > .pcard:nth-child(n+7) { animation-delay: .36s; }
+
+/* Botones: flecha que avanza, foco visible y presión suave */
+.btn { position: relative; }
+.btn:focus-visible, .chip:focus-visible, .method:focus-visible, .size:focus-visible, .icon-btn:focus-visible { outline: 2px solid var(--vino); outline-offset: 3px; }
+.btn--accent:hover svg:last-child { transform: translateX(4px); }
+.btn:active { transform: translateY(1px) scale(.99); }
+.link-btn { text-underline-offset: 4px; }
+
+/* Chat: íconos de línea en los accesos rápidos */
+.chat-quick button span svg { width: 16px; height: 16px; stroke-width: 1.5; color: var(--vino); vertical-align: -3px; }
+.chat-quick button span { display: inline-flex; margin-right: 2px; }
+
+/* Resultado de pago: signo elegante en vez de emoji */
+.paygo__mark { font-family: 'Cormorant Garamond', serif; font-size: 40px; line-height: 1; color: var(--vino); }
+
+/* Textos largos: mejor lectura */
+.story__lead, .legal__body p, .notice { text-wrap: pretty; }
+.display, .sec__title, .pcard__name { text-wrap: balance; }
+
+/* Movimiento reducido: sin animaciones de entrada */
+@media (prefers-reduced-motion: reduce) { .grid2 > .pcard { animation: none; } .pcard__media { transition: none; } }

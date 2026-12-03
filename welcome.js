@@ -55,7 +55,7 @@
             <span class="wbtn__ico">${ICONS.bag}</span><span class="wbtn__txt"><b>Nuestro catálogo</b><small>Entra a la tienda</small></span><span class="wbtn__go">${ICONS.arrow}</span>
           </button>
           <button class="wbtn" data-w="wa" style="--d:1">
-            <span class="wbtn__ico wbtn__ico--wa">${ICONS.wa}</span><span class="wbtn__txt"><b>Contactar por WhatsApp</b><small>Te responde el equipo</small></span><span class="wbtn__go">${ICONS.arrow}</span>
+            <span class="wbtn__ico wbtn__ico--wa">${ICONS.wa}</span><span class="wbtn__txt"><b>Contactar por WhatsApp</b><small>Un asesor del equipo está a la espera de tu mensaje</small></span><span class="wbtn__go">${ICONS.arrow}</span>
           </button>
           <div class="wfollow" style="--d:2">
             <button class="wbtn" data-w="follow" aria-expanded="false" aria-controls="wsocial">

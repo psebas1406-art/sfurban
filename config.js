@@ -55,10 +55,10 @@ SF.config = {
     telefono: '+57 312 550 9318 / +57 300 370 4630',
     // Cada documento tiene versión: si cambia el texto, se sube la versión y se pide aceptarlo de nuevo.
     versions: {
-      terminos: 'T&C v1.2 · 2026-11-28',
+      terminos: 'T&C v1.3 · 2026-12-02',
       privacidad: 'Privacidad v2.5 · 2026-12-01',
       cookies: 'Cookies v1.0 · 2026-11-27',
-      reembolsos: 'Reembolsos v1.0 · 2026-11-27',
+      reembolsos: 'Garantía v2.0 · 2026-12-02',
     },
     docs: {
       terminos: 'terminos.html',

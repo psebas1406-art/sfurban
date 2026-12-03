@@ -143,7 +143,7 @@
         <a href="${L.docs.terminos}">Términos y condiciones</a>
         <a href="${L.docs.privacidad}">Política de privacidad</a>
         <a href="${L.docs.cookies}">Política de cookies</a>
-        <a href="${L.docs.reembolsos}">Cambios, devoluciones y reembolsos</a>
+        <a href="${L.docs.reembolsos}">Garantía y derechos de ley</a>
         <button type="button" data-cookie-settings>Preferencias de cookies</button>
         ${SF.whatsappUrl() ? `<a href="${SF.whatsappUrl()}" target="_blank" rel="noopener" data-wa>WhatsApp</a>` : ''}
       </nav>
@@ -162,7 +162,7 @@
     return `
     <div class="cookie-banner" data-cookie-banner hidden role="dialog" aria-live="polite" aria-label="Cookies y almacenamiento">
       <div class="cookie-banner__txt">
-        <strong>Tu privacidad 🍪</strong>
+        <strong>Tu privacidad</strong>
         <p>Usamos almacenamiento <b>necesario</b> para que la tienda funcione (carrito, sesión, preferencias). Con tu permiso, también <b>analítica propia</b> para saber qué prendas interesan más. No usamos publicidad ni rastreo de terceros. <a href="${SF.config.legal.docs.cookies}">Política de cookies</a></p>
       </div>
       <div class="cookie-banner__actions">
@@ -231,14 +231,14 @@
           <button class="set-row set-row--link" data-chat><b>Chatear con nosotros</b>${icon.chat}</button>
           <a class="set-row set-row--link" href="mailto:${esc(SF.config.brand.email)}"><b>Escribir un correo</b>${icon.arrow}</a>
           <button class="set-row set-row--link" data-soon="Guía de tallas"><b>Guía de tallas</b>${icon.arrow}</button>
-          <a class="set-row set-row--link" href="${SF.config.legal.docs.reembolsos}"><b>Envíos, cambios y devoluciones</b>${icon.arrow}</a>
+          <a class="set-row set-row--link" href="${SF.config.legal.docs.reembolsos}"><b>Envíos y garantía</b>${icon.arrow}</a>
         </section>
         <section><h3>Privacidad</h3>
           <button class="set-row set-row--link set-row--danger" data-wipe><b>Borrar mis datos de este dispositivo</b>${icon.close}</button>
           <button class="set-row set-row--link" data-cookie-settings><b>Preferencias de cookies</b>${icon.arrow}</button>
           <a class="set-row set-row--link" href="${SF.config.legal.docs.privacidad}"><b>Política de privacidad</b>${icon.arrow}</a>
           <a class="set-row set-row--link" href="${SF.config.legal.docs.terminos}"><b>Términos y condiciones</b>${icon.arrow}</a>
-          <a class="set-row set-row--link" href="${SF.config.legal.docs.reembolsos}"><b>Cambios, devoluciones y reembolsos</b>${icon.arrow}</a>
+          <a class="set-row set-row--link" href="${SF.config.legal.docs.reembolsos}"><b>Garantía y derechos de ley</b>${icon.arrow}</a>
         </section>
         <p class="settings__foot">${SF.isoSVG}<span>SF Urban · v0.3</span></p>
       </div>`;
@@ -545,9 +545,9 @@
           SF.toast(`¡Bienvenid@ al club, ${SF.auth.nick()}!`); SF.goView('perfil');
         }
       } else if (type === 'login') {
-        await SF.auth.login(data); SF.closeAll(); SF.toast(`Hola de nuevo, ${SF.auth.nick()} 👋`);
+        await SF.auth.login(data); SF.closeAll(); SF.toast(`Hola de nuevo, ${SF.auth.nick()}`);
       } else if (type === 'newpass') {
-        await SF.auth.setNewPassword(data.password); SF.closeAll(); SF.toast('Contraseña actualizada ✓');
+        await SF.auth.setNewPassword(data.password); SF.closeAll(); SF.toast('Contraseña actualizada');
       } else { await SF.auth.requestReset(data.email); SF.toast('Si el correo existe, te llegará un enlace.'); authTab('login'); }
       f.reset();
     } catch (ex) { err.textContent = ex.message; }
@@ -578,7 +578,7 @@
       else if (t.matches('[data-auth-tab]')) { authTab(t.dataset.authTab); }
       else if (t.matches('.qty [data-q]')) { const [id, size] = t.closest('[data-line]').dataset.line.split('|'); const l = SF.cart.items().find(i => i.productId === id && i.size === size); SF.cart.setQty(id, size, l.qty + +t.dataset.q); }
       else if (t.matches('[data-rm]')) { const [id, size] = t.dataset.rm.split('|'); SF.cart.remove(id, size); }
-      else if (t.matches('[data-soon]')) { e.preventDefault(); SF.toast(`${t.dataset.soon}: disponible muy pronto ✦`, 'info'); }
+      else if (t.matches('[data-soon]')) { e.preventDefault(); SF.toast(`${t.dataset.soon}: disponible muy pronto`, 'info'); }
       else if (t.matches('[data-chat]')) { closeSettings(); SF.chat && SF.chat.toggle(); }
       else if (t.matches('[data-chat-close]')) { SF.chat && SF.chat.close(); }
       else if (t.matches('[data-logout]')) { SF.auth.logout(); closeSettings(); SF.toast('Sesión cerrada'); }
@@ -588,7 +588,7 @@
           try { sessionStorage.clear(); } catch {} location.href = 'index.html#inicio'; location.reload();
         }
       }
-      else if (t.matches('[data-wish]')) { e.preventDefault(); const on = SF.wish.toggle(t.dataset.wish); t.classList.toggle('is-on', on); t.setAttribute('aria-pressed', on); SF.toast(on ? 'Guardado en favoritos ♥' : 'Quitado de favoritos', 'info', on ? { label: 'Ver', href: 'index.html#favoritos' } : null); }
+      else if (t.matches('[data-wish]')) { e.preventDefault(); const on = SF.wish.toggle(t.dataset.wish); t.classList.toggle('is-on', on); t.setAttribute('aria-pressed', on); SF.toast(on ? 'Guardado en favoritos' : 'Quitado de favoritos', 'info', on ? { label: 'Ver', href: 'index.html#favoritos' } : null); }
     });
     // Flecha ←: vuelve al menú de bienvenida (en otras páginas, va al inicio y lo abre)
     document.addEventListener('click', (e) => {

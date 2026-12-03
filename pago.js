@@ -46,7 +46,7 @@
         `${ordersBtn}${homeBtn}`);
     }
     if (s.orderStatus === 'cancelled') {
-      return box('⚠️', `Pedido ${esc(number)}`, 'Este pedido fue <span class="serif">cancelado</span>', 'Si crees que es un error o ya te descontaron el dinero, escríbenos y lo revisamos contigo.', `${help}${homeBtn}`);
+      return box('<span class="paygo__mark">!</span>', `Pedido ${esc(number)}`, 'Este pedido fue <span class="serif">cancelado</span>', 'Si crees que es un error o ya te descontaron el dinero, escríbenos y lo revisamos contigo.', `${help}${homeBtn}`);
     }
     if (s.payment === 'APPROVED') { // Wompi aprobó pero el pedido está en revisión (p. ej. se agotó una talla)
       return box(check, `Pedido ${esc(number)} · ${money}`, 'Recibimos tu <span class="serif">pago</span>',
@@ -54,7 +54,7 @@
     }
     if (['DECLINED', 'ERROR', 'VOIDED'].includes(s.payment)) {
       const why = s.payment === 'DECLINED' ? 'Tu banco o la entidad no aprobó el pago.' : s.payment === 'VOIDED' ? 'El pago fue anulado.' : 'Hubo un error procesando el pago.';
-      return box('✕', `Pedido ${esc(number)} · ${money}`, 'El pago <span class="serif">no se completó</span>',
+      return box('<span class="paygo__mark">×</span>', `Pedido ${esc(number)} · ${money}`, 'El pago <span class="serif">no se completó</span>',
         `${why} No te cobramos nada. Tu pedido sigue reservado: puedes intentarlo otra vez, con otro medio, o escribirnos.`,
         `${retryBtn}${ordersBtn}${help}`);
     }
@@ -78,7 +78,7 @@
       const r = await fetch(u, { cache: 'no-store' });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || 'No pudimos consultar el pago.');
-      if (!j.enabled) return box('ℹ️', 'Pagos en línea', 'Pagos en línea <span class="serif">no disponibles</span>', 'Por ahora coordina el pago con nosotros por WhatsApp.', `${help}${homeBtn}`);
+      if (!j.enabled) return box('<span class="paygo__mark">i</span>', 'Pagos en línea', 'Pagos en línea <span class="serif">no disponibles</span>', 'Por ahora coordina el pago con nosotros por WhatsApp.', `${help}${homeBtn}`);
       show(j);
     } catch (e) {
       if (tries < 20) { tries++; clearTimeout(timer); timer = setTimeout(load, 6000); }
@@ -95,6 +95,6 @@
     catch (e) { if (b) { b.disabled = false; b.textContent = 'Intentar pagar de nuevo'; } SF.toast ? SF.toast(e.message) : alert(e.message); }
   }
 
-  if (!validNumber || !validTx) box('⚠️', 'Pago', 'No encontramos <span class="serif">ese pedido</span>', 'El enlace no es válido. Revisa tus pedidos en tu perfil o escríbenos.', `${ordersBtn}${homeBtn}`);
+  if (!validNumber || !validTx) box('<span class="paygo__mark">!</span>', 'Pago', 'No encontramos <span class="serif">ese pedido</span>', 'El enlace no es válido. Revisa tus pedidos en tu perfil o escríbenos.', `${ordersBtn}${homeBtn}`);
   else { box(spin, `Pedido ${esc(number)}`, 'Confirmando tu <span class="serif">pago</span>…', 'Un momento…'); load(); }
 })();

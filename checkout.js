@@ -18,7 +18,7 @@
     const u = SF.auth.user() || {}; const a = u.address || {}; const t = SF.cart.totals();
     root.innerHTML = `
       <div class="page-head"><span class="eyebrow">Paso final</span><h1 class="display h-m mt-1">${SF.auth.nick() ? `Ya casi es tuyo, <span class="serif">${esc(SF.auth.nick())}</span>` : 'Finalizar <span class="serif">compra</span>'}</h1></div>
-      ${SF.config.pagosModoPruebas ? '<p class="notice" style="margin-bottom:16px">🧪 <strong>Modo pruebas de pago activo en este navegador.</strong> Con Wompi en pruebas no se cobra dinero real. Para salir, abre la tienda con <code>?pagopruebas=0</code>.</p>' : ''}
+      ${SF.config.pagosModoPruebas ? '<p class="notice" style="margin-bottom:16px"><strong>Modo pruebas de pago activo en este navegador.</strong> Con Wompi en pruebas no se cobra dinero real. Para salir, abre la tienda con <code>?pagopruebas=0</code>.</p>' : ''}
       <div class="checkout">
         <form class="form" data-form novalidate>
           ${u.id ? '' : `<div class="notice">¿Ya tienes cuenta? <button type="button" class="link-btn" data-login>Inicia sesión</button> para guardar tu pedido y tus datos.</div>`}
@@ -55,7 +55,7 @@
           </div>
           <div class="panel">
             <h2><i>4</i>Confirmación</h2>
-            <p class="notice notice--soft">Tienes <strong>5 días hábiles</strong> desde que recibes tu pedido para retractarte de la compra (Ley 1480 de 2011, art. 47), además de la garantía legal. Detalles en <a href="${SF.config.legal.docs.reembolsos}" target="_blank" rel="noopener">Cambios, devoluciones y reembolsos</a>.</p>
+            <p class="notice notice--soft">Tienes <strong>5 días hábiles</strong> desde que recibes tu pedido para retractarte de la compra (Ley 1480 de 2011, art. 47), además de la garantía legal. No hacemos cambios ni devoluciones voluntarias. Detalles en <a href="${SF.config.legal.docs.reembolsos}" target="_blank" rel="noopener">Garantía y derechos de ley</a>.</p>
             <div class="form" style="gap:10px;margin-top:12px">${SF.legalChecks()}</div>
           </div>
           <p class="form-error" data-error></p>
@@ -142,7 +142,7 @@
       </div>`;
     scrollTo({ top: 0, behavior: 'smooth' });
     const fail = (msg) => {
-      $('.paygo').innerHTML = '⚠️';
+      $('.paygo').innerHTML = '<span class="paygo__mark">!</span>';
       $('[data-paymsg]').innerHTML = `${esc(msg)} Tu pedido <b>${esc(order.number)}</b> quedó reservado: puedes pagarlo ahora o más tarde desde <b>Perfil → Pedidos</b>.`;
       $('[data-payactions]').hidden = false;
     };

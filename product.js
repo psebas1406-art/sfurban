@@ -55,13 +55,13 @@
 
       <div class="perks">
         <div><b>Envío</b>Gratis desde ${SF.money(SF.config.shipping.freeFrom)}</div>
-        <div><b>Cambios</b>30 días para cambiar</div>
+        <div><b>Garantía</b>Garantía legal por defectos de fábrica</div>
         <div><b>Pago seguro</b>${SF.config.pagosEnLinea ? 'En línea con Wompi o contra entrega' : 'Muy pronto en línea'}</div>
       </div>
 
       <details class="acc" open><summary>Detalles</summary><ul>${(p.features || []).map(f => `<li><strong>${esc(f.title)}:</strong> ${esc(f.text)}</li>`).join('')}</ul></details>
       <details class="acc"><summary>Material y cuidado</summary><p class="muted">Tela tipo nylon/poliéster con forro. Lavar a mano o en ciclo delicado, agua fría, no usar secadora. <em>(Texto de ejemplo — actualizar con la ficha real.)</em></p></details>
-      <details class="acc"><summary>Envíos y devoluciones</summary><p class="muted">Despacho en 1–3 días hábiles. Envío nacional. Cambios dentro de 30 días con etiquetas. <em>(Ajustar a la política real.)</em></p></details>
+      <details class="acc"><summary>Envíos y garantía</summary><p class="muted">Despacho en 1 a 3 días hábiles a todo Colombia. No hacemos cambios por talla ni devoluciones voluntarias: revisa bien las medidas antes de comprar. Tienes garantía legal por defectos de fabricación y el derecho de retracto de ley (<a href="reembolsos.html">ver detalles</a>).</p></details>
     </div>
   </div>
   `;

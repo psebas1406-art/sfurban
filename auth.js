@@ -143,7 +143,7 @@
         // Ya había completado su cuenta antes (tiene celular): entra directo
         if (SF.auth.user()?.phone) {
           SF.db.kv.del('oauthPending');
-          SF.db.kv.set('authNotice', `Hola de nuevo, ${SF.auth.nick() || 'crack'} 👋`);
+          SF.db.kv.set('authNotice', `Hola de nuevo, ${SF.auth.nick() || 'bienvenid@'}`);
           if (social.back) location.replace(social.back);
         } else {
           const pend = SF.db.kv.get('oauthPending'); if (pend) SF.db.kv.set('oauthPending', { ...pend, ready: true }); // ya se sabe que falta completar

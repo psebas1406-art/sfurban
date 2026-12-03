@@ -117,7 +117,7 @@
       const list = SF.wish.list().map(SF.getProduct).filter(Boolean);
       return `${head(hi(n => `Tus favoritos, ${n}`, 'Favoritos'), list.length ? `${list.length} ${list.length === 1 ? 'prenda guardada' : 'prendas guardadas'}` : '')}
         ${list.length ? `<div class="grid2">${list.map(card).join('')}</div>`
-          : empty('heart', 'Aún no guardas nada', 'Toca el ♡ en cualquier prenda y aparecerá aquí.', `<button class="btn btn--ghost" data-go="explorar">Explorar prendas</button>`)}`;
+          : empty('heart', 'Aún no guardas nada', 'Toca el corazón en cualquier prenda y aparecerá aquí.', `<button class="btn btn--ghost" data-go="explorar">Explorar prendas</button>`)}`;
     },
 
     carrito() {
@@ -350,7 +350,7 @@
       const u = SF.auth.user();
       if (!u) { SF.openAuth('register'); SF.toast('Crea tu cuenta y te avisamos cuando llegue', 'info'); return; }
       if (!SF.db.where('notify', x => x.userId === u.id && x.productId === t.dataset.notify).length) SF.db.insert('notify', { userId: u.id, productId: t.dataset.notify });
-      t.textContent = '✓ Te avisaremos'; t.disabled = true; SF.track('notify_me', { productId: t.dataset.notify });
+      t.textContent = 'Te avisaremos'; t.disabled = true; SF.track('notify_me', { productId: t.dataset.notify });
     }
   });
   let qTimer;
@@ -374,7 +374,7 @@
     }
     if (e.target.matches('[data-avatar]') && e.target.files[0]) {
       SF.toast('Subiendo tu foto…', 'info');
-      SF.auth.uploadAvatar(e.target.files[0]).then(() => SF.toast('Foto de perfil actualizada ✓')).catch(ex => SF.toast(ex.message, 'err'));
+      SF.auth.uploadAvatar(e.target.files[0]).then(() => SF.toast('Foto de perfil actualizada')).catch(ex => SF.toast(ex.message, 'err'));
     }
     if (e.target.matches('[data-analytics]')) SF.consent.cookies.set(e.target.checked, 'interruptor en el perfil').then(() => { SF.toast('Preferencia de cookies actualizada', 'info'); render(true); });
   });
@@ -384,9 +384,9 @@
       const nombres = f.nombres.value.trim(), apellidos = f.apellidos.value.trim();
       if (nombres.length < 2 || apellidos.length < 2) { SF.toast('Escribe tus nombres y tus apellidos.', 'err'); (nombres.length < 2 ? f.nombres : f.apellidos).focus(); return; }
       SF.auth.updateProfile({ nombres, apellidos, phone: f.phone.value });
-      SF.auth.setNickname(f.nickname.value).then(() => SF.toast(`Datos guardados ✓ ${SF.auth.nick() ? '¡Listo, ' + SF.auth.nick() + '!' : ''}`)).catch(ex => SF.toast(ex.message, 'err'));
+      SF.auth.setNickname(f.nickname.value).then(() => SF.toast(`Datos guardados. ${SF.auth.nick() ? '¡Listo, ' + SF.auth.nick() + '!' : ''}`)).catch(ex => SF.toast(ex.message, 'err'));
     }
-    if (f.matches('[data-address]')) { SF.auth.updateProfile({ address: { line1: f.line1.value, line2: f.line2.value, city: f.city.value, region: f.region.value } }); SF.toast('Dirección guardada ✓'); }
+    if (f.matches('[data-address]')) { SF.auth.updateProfile({ address: { line1: f.line1.value, line2: f.line2.value, city: f.city.value, region: f.region.value } }); SF.toast('Dirección guardada'); }
   });
 
   // Mantener las vistas al día cuando cambian carrito, favoritos o sesión
