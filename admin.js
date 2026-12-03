@@ -648,12 +648,142 @@
   }
   // Mensaje al cliente sobre ESTE pedido (tenga o no cuenta)
   function orderClientMessage(o) {
+    if (o.status === 'shipped' && trackingOf(o)) return shipClientMessage(o);
     const cu = st.customers.find(x => x.id === o.user_id);
     const n = (cu && nickOf(cu)) || String(o.customer?.name || '').trim().split(/\s+/)[0] || '';
     const pm = payMethod(o.payment_method);
     return `¡Hola${n ? ' ' + n : ''}! 👋 Te escribimos de SF Urban sobre tu pedido *${o.number}* (${(o.items || []).map(i => `${i.qty} × ${i.name}, talla ${i.size}`).join('; ')}) por *${money(o.total)}*. ${STATUS_LINE[o.status] || ''}${pm && o.status === 'pending_payment' ? ` Elegiste pagar con *${pm.label}*.` : ''} Cualquier duda, responde este mensaje. ¡Gracias por tu compra! 🖤`;
   }
   const adminWaButtons = (o) => ADMIN_WA.map((n, i) => `<a class="btn btn--sm btn--wa" href="https://api.whatsapp.com/send?phone=${n}&text=${encodeURIComponent(adminOrderMessage(o))}" target="_blank" rel="noopener">Avisar a admin ${i + 1} · ${esc(fmtPhone(n))}</a>`).join('');
+
+  /* =========================================================
+     ENVÍO CON GUÍA DE RASTREO + CORREOS AUTOMÁTICOS
+     - La guía se guarda en orders.shipping_info (db/supabase-envios.sql)
+     - Los correos los envía el servidor (whatsapp-agente/correos.js), una sola vez cada uno
+     ========================================================= */
+  const CARRIERS = SF.config.transportadoras || [];
+  function trackingOf(o) {
+    const s = o.shipping_info || {}; if (!s.guia) return null;
+    const c = CARRIERS.find(x => x.id === s.transportadora_id);
+    return { carrier: s.transportadora || c?.name || 'Transportadora', guia: s.guia, url: s.url || c?.url || '', at: s.at };
+  }
+  function shipClientMessage(o) {
+    const t = trackingOf(o); if (!t) return orderClientMessage(o);
+    const cu = st.customers.find(x => x.id === o.user_id);
+    const n = (cu && nickOf(cu)) || String(o.customer?.name || '').trim().split(/\s+/)[0] || '';
+    return `¡Hola${n ? ' ' + n : ''}! 👋 Te escribimos de SF Urban: tu pedido *${o.number}* ya va en camino 🚚\n\nTransportadora: *${t.carrier}*\nNúmero de guía: *${t.guia}*${t.url ? `\nRastréalo aquí 👉 ${t.url}` : ''}\n\nCualquier duda, responde este mensaje. ¡Gracias por tu compra! 🖤`;
+  }
+  // Pide al servidor que envíe el correo; nunca bloquea el panel si el servidor está dormido
+  async function emailCustomer(o, tipo) {
+    if (!SF.config.agentUrl || !o?.customer?.email) return null;
+    try {
+      const r = await fetch(`${SF.config.agentUrl}/correo/pedido`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: o.id, tipo }) });
+      const j = await r.json().catch(() => ({}));
+      if (j.sent) { o.emails = { ...(o.emails || {}), [tipo]: tipo === 'enviado' ? { guia: trackingOf(o)?.guia, at: new Date().toISOString() } : new Date().toISOString() }; }
+      return j;
+    } catch { return { sent: false, reason: 'El servidor no respondió (puede estar despertando). Intenta de nuevo en un minuto.' }; }
+  }
+  const emailNote = (j, what) => !j ? '' : j.sent ? ` · correo de ${what} enviado a ${j.to}` : j.already ? '' : ` · correo no enviado: ${j.reason}`;
+  function shipBlock(o) {
+    const t = trackingOf(o), wa = waNumber(o.customer?.phone);
+    if (!t) return ['paid', 'shipped'].includes(o.status) ? `<div class="ship ship--empty"><span class="small">Sin guía de envío todavía.</span><button class="btn btn--sm" data-ship="${esc(o.id)}">Registrar guía de envío</button></div>` : '';
+    const mailed = o.emails?.enviado?.guia === t.guia;
+    return `<div class="ship">
+      <div class="ship__info"><span class="ship__lbl">Envío</span><b>${esc(t.carrier)}</b> · guía <b class="ship__guia">${esc(t.guia)}</b>${t.at ? ` <span class="muted small">· ${date(t.at)}</span>` : ''}<br>
+        <span class="muted small">${mailed ? 'El cliente ya recibió el correo con la guía.' : o.customer?.email ? 'Correo con la guía: pendiente.' : 'El pedido no tiene correo.'}</span></div>
+      <div class="ship__btns">
+        ${wa ? `<a class="btn btn--sm btn--wa" href="https://api.whatsapp.com/send?phone=${wa}&text=${encodeURIComponent(shipClientMessage(o))}" target="_blank" rel="noopener">Enviar guía por WhatsApp</a>` : ''}
+        ${!mailed && o.customer?.email && o.status === 'shipped' ? `<button class="btn btn--sm btn--ghost" data-ship-mail="${esc(o.id)}">Enviar correo</button>` : ''}
+        ${t.url ? `<a class="btn btn--sm btn--ghost" href="${esc(t.url)}" target="_blank" rel="noopener">Rastrear</a>` : ''}
+        <button class="btn btn--sm btn--ghost" data-ship="${esc(o.id)}">Editar guía</button>
+      </div>
+    </div>`;
+  }
+  /** Registrar / editar la guía. Al guardar, el pedido pasa a Enviado y el cliente recibe el correo. */
+  function openShip(o, after) {
+    const s = o.shipping_info || {};
+    const el = document.createElement('div'); el.className = 'sheet';
+    document.body.appendChild(el); document.body.style.overflow = 'hidden';
+    const close = () => { el.remove(); document.body.style.overflow = ''; after?.(); };
+    const cur = s.transportadora_id || CARRIERS[0]?.id || 'otra';
+    el.innerHTML = `
+    <div class="sheet__panel" role="dialog" aria-modal="true" aria-label="Guía de envío">
+      <div class="sheet__head"><h2>Guía de envío · ${esc(o.number)}</h2><button class="btn btn--sm btn--ghost" data-close>Cerrar</button></div>
+      <div class="sheet__body">
+        <p class="muted small" style="margin-top:0">${esc(o.customer?.name || '')} · ${esc(addrText(o.address) || 'sin dirección')}</p>
+        <form class="form ship-form" data-ship-form>
+          <label class="field"><span>Transportadora</span><select class="select" name="carrier">${CARRIERS.map(c => `<option value="${esc(c.id)}" ${c.id === cur ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
+          <label class="field" data-other ${cur === 'otra' ? '' : 'hidden'}><span>Nombre de la transportadora</span><input class="input" name="other" maxlength="40" value="${esc(cur === 'otra' ? s.transportadora || '' : '')}" placeholder="Ej. mensajero propio"></label>
+          <label class="field"><span>Número de guía</span><input class="input" name="guia" required maxlength="40" autocomplete="off" inputmode="text" value="${esc(s.guia || '')}" placeholder="Ej. 2400123456"></label>
+          <label class="field"><span>Enlace de rastreo <span class="muted">(opcional; si lo dejas vacío se usa la página de la transportadora)</span></span><input class="input" name="url" type="url" maxlength="300" value="${esc(s.url || '')}" placeholder="https://…"></label>
+          ${o.customer?.email ? `<label class="ship-mail"><input type="checkbox" name="mail" checked><span><b>Enviar correo al cliente</b><small>"Tu pedido va en camino", con la guía, a ${esc(o.customer.email)}</small></span></label>` : '<p class="muted small">Este pedido no tiene correo: avísale por WhatsApp después de guardar.</p>'}
+          <p class="muted small" style="margin:0">Al guardar, el pedido queda como <b>Enviado</b>.</p>
+          <button class="btn" data-ship-save>Guardar guía</button>
+        </form>
+        <div data-ship-done></div>
+      </div>
+    </div>`;
+    const f = $('[data-ship-form]', el);
+    f.carrier.addEventListener('change', () => { $('[data-other]', el).hidden = f.carrier.value !== 'otra'; });
+    el.addEventListener('click', (e) => { if (e.target === el || e.target.closest('[data-close]')) close(); });
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const guia = f.guia.value.trim().replace(/\s+/g, ' ');
+      if (!guia) return toast('Escribe el número de guía', true);
+      const url = f.url.value.trim();
+      if (url && !/^https:\/\//i.test(url)) return toast('El enlace debe empezar por https://', true);
+      const c = CARRIERS.find(x => x.id === f.carrier.value) || { id: 'otra', name: 'Otra' };
+      const name = c.id === 'otra' ? (f.other.value.trim() || 'Mensajero') : c.name;
+      const info = { transportadora_id: c.id, transportadora: name, guia, url: url || null, at: s.guia === guia && s.at ? s.at : new Date().toISOString() };
+      const btn = $('[data-ship-save]', el); btn.disabled = true; btn.textContent = 'Guardando…';
+      try {
+        const body = { shipping_info: info };
+        if (['paid', 'pending_payment'].includes(o.status)) body.status = 'shipped';
+        const [saved] = await api(`orders?id=eq.${o.id}`, { method: 'PATCH', body, prefer: 'return=representation' });
+        Object.assign(o, saved);
+        let j = null;
+        if (f.mail?.checked && o.status === 'shipped') { btn.textContent = 'Enviando correo…'; j = await emailCustomer(o, 'enviado'); }
+        toast('Guía guardada' + emailNote(j, 'envío'), !!(j && !j.sent && !j.already));
+        const wa = waNumber(o.customer?.phone);
+        f.hidden = true;
+        $('[data-ship-done]', el).innerHTML = `<div class="ship-ok">
+          <p><b>Listo.</b> ${esc(name)} · guía <b>${esc(guia)}</b>. El pedido quedó como <b>Enviado</b>.</p>
+          ${j ? `<p class="small ${j.sent ? '' : 'muted'}">${j.sent ? `El cliente recibió el correo con la guía (${esc(j.to)}).` : esc(j.reason || '')}</p>` : ''}
+          <div class="ship__btns">${wa ? `<a class="btn btn--wa" href="https://api.whatsapp.com/send?phone=${wa}&text=${encodeURIComponent(shipClientMessage(o))}" target="_blank" rel="noopener">Enviar guía por WhatsApp</a>` : '<span class="muted small">El cliente no dejó celular.</span>'}<button class="btn btn--ghost" data-close>Terminar</button></div>
+        </div>`;
+      } catch (ex) { toast(ex.message, true); btn.disabled = false; btn.textContent = 'Guardar guía'; }
+    });
+    setTimeout(() => f.guia.focus(), 50);
+  }
+  // Cambio de estado desde cualquier lista de pedidos
+  async function changeOrderStatus(id, value, redraw) {
+    const o = st.orders.find(x => x.id === id); if (!o) return;
+    // Para "Enviado" primero se pide la guía (si aún no tiene)
+    if (value === 'shipped' && !trackingOf(o)) { redraw(); return openShip(o, redraw); }
+    try {
+      const [saved] = await api(`orders?id=eq.${id}`, { method: 'PATCH', body: { status: value }, prefer: 'return=representation' });
+      Object.assign(o, saved);
+      // El inventario pudo cambiar (se descuenta al pagar): se recarga para verlo al día
+      st.products = await api('products?select=*&order=sort.asc,created_at.asc');
+      let j = null;
+      if (value === 'paid' && !o.emails?.confirmado) j = await emailCustomer(o, 'confirmado');
+      if (value === 'shipped' && trackingOf(o) && o.emails?.enviado?.guia !== trackingOf(o).guia) j = await emailCustomer(o, 'enviado');
+      toast('Estado actualizado' + emailNote(j, value === 'paid' ? 'confirmación' : 'envío'), !!(j && !j.sent && !j.already));
+    } catch (ex) { toast(ex.message, true); }
+    redraw();
+  }
+  async function shipClick(e, redraw) {
+    const b = e.target.closest('[data-ship]');
+    if (b) { const o = st.orders.find(x => x.id === b.dataset.ship); if (o) openShip(o, redraw); return true; }
+    const m = e.target.closest('[data-ship-mail]');
+    if (m) {
+      const o = st.orders.find(x => x.id === m.dataset.shipMail); if (!o) return true;
+      m.disabled = true; m.textContent = 'Enviando…';
+      const j = await emailCustomer(o, 'enviado');
+      toast(j?.sent ? `Correo enviado a ${j.to}` : (j?.reason || 'No se pudo enviar'), !j?.sent); redraw(); return true;
+    }
+    return false;
+  }
 
   function buyCard(o) {
     const c = o.customer || {}, [ic, state, tone] = PAY_STATE[o.status] || ['', o.status, ''];
@@ -683,6 +813,7 @@
           </div>
         </section>
       </div>
+      ${shipBlock(o)}
       <footer class="buy__actions">
         <label class="buy__status">Estado <select class="select" data-ostatus="${esc(o.id)}">${Object.entries(ORDER_STATUS).map(([k, l]) => `<option value="${k}" ${o.status === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         <div class="buy__btns">
@@ -748,17 +879,11 @@
     el.addEventListener('input', (e) => { const k = e.target.dataset.bf; if (k) { f[k] = e.target.value; draw(); } });
     el.addEventListener('change', async (e) => {
       const k = e.target.dataset.bf; if (k) { f[k] = e.target.value; draw(); return; }
-      if (e.target.matches('[data-ostatus]')) {
-        try {
-          const [saved] = await api(`orders?id=eq.${e.target.dataset.ostatus}`, { method: 'PATCH', body: { status: e.target.value }, prefer: 'return=representation' });
-          const o = st.orders.find(x => x.id === saved.id); if (o) Object.assign(o, saved);
-          st.products = await api('products?select=*&order=sort.asc,created_at.asc');
-          toast('Estado actualizado · el aviso a los admins ya lleva el estado nuevo'); draw(); render();
-        } catch (ex) { toast(ex.message, true); draw(); }
-      }
+      if (e.target.matches('[data-ostatus]')) await changeOrderStatus(e.target.dataset.ostatus, e.target.value, () => { draw(); render(); });
     });
     el.addEventListener('click', async (e) => {
       if (e.target === el || e.target.closest('[data-close]')) close();
+      if (await shipClick(e, () => { draw(); render(); })) return;
       const co = e.target.closest('[data-customer-open]'); if (co) openCustomer(co.dataset.customerOpen);
       const cp = e.target.closest('[data-copy-buy]');
       if (cp) { const o = st.orders.find(x => x.id === cp.dataset.copyBuy); try { await navigator.clipboard.writeText(adminOrderMessage(o).replace(/\*/g, '')); toast('Datos de la compra copiados'); } catch { toast('No se pudo copiar', true); } }
@@ -1737,19 +1862,15 @@
           <span>Total <strong>${money(o.total)}</strong> <span class="muted small">(envío ${money(o.shipping)})</span> · <span class="paymethod">${esc(payLabel(o.payment_method))}</span>${wompiText(o) ? ` <span class="muted small">· ${esc(wompiText(o))}</span>` : ''}</span>
           <select class="select" data-ostatus="${esc(o.id)}" aria-label="Estado del pedido">${Object.entries(ORDER_STATUS).map(([k, l]) => `<option value="${k}" ${o.status === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
         </div>
+        ${shipBlock(o)}
       </article>`;
     }).join('')}</div>`;
   }
   app.addEventListener('change', async (e) => {
-    if (!e.target.matches('[data-ostatus]')) return;
-    try {
-      const [saved] = await api(`orders?id=eq.${e.target.dataset.ostatus}`, { method: 'PATCH', body: { status: e.target.value }, prefer: 'return=representation' });
-      const o = st.orders.find(x => x.id === saved.id); if (o) Object.assign(o, saved);
-      // El inventario pudo cambiar (se descuenta al pagar): se recarga para verlo al día
-      st.products = await api('products?select=*&order=sort.asc,created_at.asc');
-      toast('Estado actualizado'); render();
-    } catch (ex) { toast(ex.message, true); render(); }
+    if (!e.target.matches('[data-ostatus]') || e.target.closest('.sheet')) return;
+    await changeOrderStatus(e.target.dataset.ostatus, e.target.value, render);
   });
+  app.addEventListener('click', (e) => { if (!e.target.closest('.sheet')) shipClick(e, render); });
 
   /* ---------------- Consentimientos (prueba para la SIC) ---------------- */
   const PURPOSE = { terminos: 'Términos', privacidad: 'Privacidad', mayoria_edad: 'Mayor de 18', marketing: 'Publicidad por correo', whatsapp: 'Avisos por WhatsApp', cookies_analitica: 'Cookies analítica' };

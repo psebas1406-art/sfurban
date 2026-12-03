@@ -1767,3 +1767,10 @@ html[data-modo="noche"] .chat-panel__body { background-image: url("data:image/sv
 
 /* Movimiento reducido: sin animaciones de entrada */
 @media (prefers-reduced-motion: reduce) { .grid2 > .pcard { animation: none; } .pcard__media { transition: none; } }
+
+/* ---------- Mis pedidos: guía de rastreo ---------- */
+.order__track { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 6px; padding: 12px 14px; background: rgb(var(--vino-rgb) / .06); border-left: 2px solid var(--vino); }
+.order__track-lbl { width: 100%; font-size: 10px; letter-spacing: .22em; text-transform: uppercase; color: var(--ink-soft, #6F6259); }
+.order__guia { letter-spacing: .05em; color: var(--vino); word-break: break-all; }
+.order__track-btns { display: flex; gap: 8px; margin-left: auto; }
+@media (max-width: 520px) { .order__track-btns { margin-left: 0; width: 100%; } .order__track-btns > * { flex: 1; text-align: center; } }
