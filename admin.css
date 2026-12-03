@@ -594,3 +594,19 @@ body, h1, h2, h3, .kpi__value { font-variant-numeric: lining-nums; font-feature-
 .ajuste__sw:checked { background: #6B1420; }
 .ajuste__sw:checked::after { transform: translateX(20px); }
 .ajuste__sw:disabled { opacity: .6; }
+
+/* ---------- Envío con guía de rastreo ---------- */
+.ship { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin: 12px 0 0; padding: 12px 14px; border: 1px solid var(--line); border-left: 3px solid var(--accent); background: rgba(205, 190, 174, .16); }
+.ship--empty { border-left-color: var(--line); background: transparent; }
+.ship__info { font-size: 14px; line-height: 1.6; min-width: 0; }
+.ship__lbl { display: inline-block; margin-right: 8px; font-size: 10px; letter-spacing: .2em; text-transform: uppercase; color: var(--muted, #6F6259); }
+.ship__guia { letter-spacing: .04em; word-break: break-all; }
+.ship__btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.ship-form { display: grid; gap: 12px; }
+.ship-ok { display: grid; gap: 10px; }
+.ship-ok p { margin: 0; }
+@media (max-width: 600px) { .ship { align-items: stretch; } .ship__btns > * { flex: 1 1 auto; text-align: center; } }
+.ship-mail { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--line); background: var(--bg-2); cursor: pointer; }
+.ship-mail input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--accent); flex: none; }
+.ship-mail span { display: grid; gap: 2px; font-size: 14px; }
+.ship-mail small { color: var(--ink-soft); font-size: 12.5px; line-height: 1.5; }

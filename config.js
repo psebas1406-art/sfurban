@@ -10,7 +10,7 @@ SF.config = {
     name: 'SF Urban',
     handle: 'sfurban',
     tagline: 'Women & Men · Activewear',
-    motto: 'Elegancia en movimiento',
+    motto: 'Versatilidad y compromiso, una sola misión',
     lema: 'Clásico de corazón, urbano por naturaleza.',     // campañas y web (manual de marca)
     lemaCorto: 'Hecho para moverse con estilo.',             // etiquetas y redes
     email: 'sfurban.1814@gmail.com',     // correo de contacto (aparece en la web y en la política de privacidad)
@@ -23,6 +23,17 @@ SF.config = {
 
   // Asistente de IA (servidor en Render). El chat de la web le habla a {agentUrl}/chat
   agentUrl: 'https://sfurban-agente.onrender.com',
+  // Transportadoras para la guía de envío (página donde el cliente pega su número de guía)
+  transportadoras: [
+    { id: 'servientrega', name: 'Servientrega', url: 'https://www.servientrega.com/wps/portal/rastreo-envio' },
+    { id: 'interrapidisimo', name: 'Interrapidísimo', url: 'https://www.interrapidisimo.com/sigue-tu-envio/' },
+    { id: 'coordinadora', name: 'Coordinadora', url: 'https://coordinadora.com/rastreo/rastreo-de-guia/' },
+    { id: 'envia', name: 'Envía', url: 'https://envia.co/' },
+    { id: 'tcc', name: 'TCC', url: 'https://tcc.com.co/' },
+    { id: 'deprisa', name: 'Deprisa', url: 'https://www.deprisa.com/' },
+    { id: '472', name: '4-72', url: 'https://www.4-72.com.co/' },
+    { id: 'otra', name: 'Otra / mensajero propio', url: '' },
+  ],
 
   // Pagos en línea (Wompi).
   //   false     = la opción sale como "Próximamente" para todos.

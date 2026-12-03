@@ -194,9 +194,18 @@
       const tab = ex.ptab || 'pedidos';
       const orders = SF.orders.mine(), a = u.address || {};
       const initials = ((u.name || u.email || '?').trim().split(/\s+/).map(s => s[0]).slice(0, 2).join('') || '?').toUpperCase();
-      const statusTxt = { pending_payment: 'Pendiente de pago', paid: 'Pagado', shipped: 'Enviado', delivered: 'Entregado', cancelled: 'Cancelado' };
+      const statusTxt = { pending_payment: 'Pendiente de pago', paid: 'Pagado · preparando', shipped: 'En camino', delivered: 'Entregado', cancelled: 'Cancelado', refunded: 'Reembolsado' };
+      // Guía de rastreo (la registra la tienda al despachar)
+      const trackHtml = (o) => {
+        const s = o.shippingInfo; if (!s?.guia || !['shipped', 'delivered'].includes(o.status)) return '';
+        const c = (SF.config.transportadoras || []).find(x => x.id === s.transportadora_id);
+        const url = s.url || c?.url || '';
+        return `<div class="order__track"><span class="order__track-lbl">${o.status === 'delivered' ? 'Entregado por' : 'Va en camino con'}</span>
+          <span><b>${esc(s.transportadora || c?.name || 'Transportadora')}</b> · guía <b class="order__guia">${esc(s.guia)}</b></span>
+          <span class="order__track-btns"><button class="btn btn--ghost btn--sm" data-copy-guia="${esc(s.guia)}">Copiar guía</button>${url ? `<a class="btn btn--accent btn--sm" href="${esc(url)}" target="_blank" rel="noopener">Rastrear</a>` : ''}</span></div>`;
+      };
       const panes = {
-        pedidos: orders.length ? `<div class="panel">${orders.map(o => `<div class="order"><div><strong>${esc(o.number)}</strong> <span class="muted">· ${new Date(o.createdAt).toLocaleDateString('es')}</span><br><span class="muted">${o.items.map(i => `${esc(i.name)} (${esc(i.size)}) x${i.qty}`).join(', ')}</span></div><div style="text-align:right"><strong>${SF.money(o.total)}</strong><br><span class="status">${statusTxt[o.status] || o.status}</span>${o.status === 'pending_payment' && SF.config.pagosEnLinea ? `<br><button class="btn btn--accent btn--sm order-pay" data-paynow="${esc(o.number)}">💳 Pagar ahora</button>` : ''}</div></div>`).join('')}</div>`
+        pedidos: orders.length ? `<div class="panel">${orders.map(o => `<div class="order"><div><strong>${esc(o.number)}</strong> <span class="muted">· ${new Date(o.createdAt).toLocaleDateString('es')}</span><br><span class="muted">${o.items.map(i => `${esc(i.name)} (${esc(i.size)}) x${i.qty}`).join(', ')}</span></div><div style="text-align:right"><strong>${SF.money(o.total)}</strong><br><span class="status">${statusTxt[o.status] || o.status}</span>${o.status === 'pending_payment' && SF.config.pagosEnLinea ? `<br><button class="btn btn--accent btn--sm order-pay" data-paynow="${esc(o.number)}">Pagar ahora</button>` : ''}</div>${trackHtml(o)}</div>`).join('')}</div>`
           : empty('box', 'Sin pedidos todavía', 'Cuando compres, verás aquí el estado de cada pedido.', `<button class="btn btn--ghost" data-go="explorar">Explorar</button>`),
         datos: `<div class="panel"><form class="form" data-profile>
             <div class="form-row"><label>Nombres<input name="nombres" autocomplete="given-name" value="${esc(u.nombres || '')}" required></label><label>Apellidos<input name="apellidos" autocomplete="family-name" value="${esc(u.apellidos || '')}" required></label></div>
@@ -317,6 +326,8 @@
   // Pagar en línea un pedido que quedó pendiente
   view.addEventListener('click', async (e) => {
     if (e.target.closest('[data-go-checkout]')) { location.href = 'checkout.html'; return; }
+    const cg = e.target.closest('[data-copy-guia]');
+    if (cg) { try { await navigator.clipboard.writeText(cg.dataset.copyGuia); cg.textContent = 'Copiada'; setTimeout(() => { cg.textContent = 'Copiar guía'; }, 1800); } catch { SF.toast?.('Guía: ' + cg.dataset.copyGuia); } return; }
     const b = e.target.closest('[data-paynow]'); if (!b) return;
     const u = SF.auth.user(); if (!u) return;
     b.disabled = true; const txt = b.textContent; b.textContent = 'Abriendo el pago…';
