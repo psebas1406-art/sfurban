@@ -10,7 +10,7 @@ SF.config = {
     name: 'SF Urban',
     handle: 'sfurban',
     tagline: 'Women & Men · Activewear',
-    motto: 'Versatilidad y compromiso, una sola misión',
+    motto: 'Versatilidad y compromiso, dos palabras una sola misión',
     lema: 'Clásico de corazón, urbano por naturaleza.',     // campañas y web (manual de marca)
     lemaCorto: 'Hecho para moverse con estilo.',             // etiquetas y redes
     email: 'sfurban.1814@gmail.com',     // correo de contacto (aparece en la web y en la política de privacidad)
