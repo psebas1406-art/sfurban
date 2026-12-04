@@ -130,7 +130,72 @@
     setTimeout(() => m.querySelector('.lmodal__close')?.focus(), 60);
   }
 
+  /* ---------- Después de pagar: las prendas se tachan y pasan a la tarjeta ----------
+     order = pedido pagado del cliente (de la base de datos). Cada prenda comprada tacha su
+     línea en la lista y marca un sello en la tarjeta, una tras otra. */
+  const TACHA = '<svg class="stamp__tacha" viewBox="0 0 40 40" aria-hidden="true"><path pathLength="1" d="M10.5 29.5C15.5 23.5 21.5 16.5 29.5 10.5"/></svg>';
+  function celebrar(order) {
+    const G = SF.loyalty.GOAL, u = SF.auth.user();
+    const units = order.items.reduce((a, i) => a + i.qty, 0);
+    const total = SF.loyalty.stamps();
+    const before = Math.max(0, total - units);
+    const start = before % G, nuevos = Math.min(units, G - start), sobra = units - nuevos;
+    const stamps = Array.from({ length: G }, (_, i) => {
+      const on = i < start, nuevo = i >= start && i < start + nuevos, last = i === G - 1;
+      return `<span class="stamp ${on ? 'is-on' : ''} ${nuevo ? 'is-nuevo' : ''} ${last ? 'is-reward' : ''}" data-sello="${i}">${last ? '<em>60%</em>' : iso()}${on || nuevo ? TACHA : ''}</span>`;
+    }).join('');
+    // Una línea por prenda (si compró 2 iguales, se tachan por separado)
+    const prendas = order.items.flatMap(i => Array.from({ length: i.qty }, () => i));
+    const lista = prendas.map((i, k) => `<li data-prenda="${k}"><span>${esc(i.name)}</span><small>Talla ${esc(i.size)}</small></li>`).join('');
+    const finalCount = start + nuevos;
+    const msg = finalCount >= G
+      ? `<b>¡Completaste tu tarjeta!</b>${sobra ? `Y ya empezaste una nueva con ${sobra} ${sobra === 1 ? 'sello' : 'sellos'}.` : 'Gracias por ser parte de SF Club.'}`
+      : finalCount === G - 1
+        ? '<b>¡Tu próxima prenda tiene 60 % de descuento!</b>Se aplica sola en tu carrito.'
+        : `<b>Te ${G - 1 - finalCount === 1 ? 'falta 1 prenda' : `faltan ${G - 1 - finalCount} prendas`} para tu 60 %</b>Cada prenda que compras marca un sello.`;
+    const html = `
+      <div class="lcel" data-lcel>
+        <div class="lcard lcel__card" aria-label="Tarjeta SF Club con ${finalCount} de ${G} sellos">
+          <span class="lcard__stripe"></span>
+          <span class="lcel__shine" aria-hidden="true"></span>
+          <span class="lback__head">${iso()}<span class="lcard__tag">SF CLUB</span></span>
+          <b class="lback__name">${esc(u?.name || '')}</b>
+          <span class="lback__stamps">${stamps}</span>
+        </div>
+        <div class="lcel__side">
+          <span class="lcel__kicker">${units === 1 ? 'Tu prenda suma a tu tarjeta' : `Tus ${units} prendas suman a tu tarjeta`}</span>
+          <ol class="lcel__list">${lista}</ol>
+          <p class="lcel__count"><b data-lcel-n>${start}</b><span>/${G} sellos</span></p>
+          <p class="lcel__msg">${msg}</p>
+        </div>
+      </div>`;
+    // Arranca la secuencia (se llama cuando el HTML ya está en la página)
+    function start_(root) {
+      const el = root.querySelector('[data-lcel]'); if (!el) return;
+      const n = el.querySelector('[data-lcel-n]');
+      const sellos = [...el.querySelectorAll('.stamp.is-nuevo')], lineas = [...el.querySelectorAll('[data-prenda]')];
+      const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('reduce-motion');
+      const fin = () => { el.classList.add('is-fin'); n.textContent = finalCount; };
+      if (quieto) { sellos.forEach(s => s.classList.add('is-on', 'is-tachado')); lineas.forEach(l => l.classList.add('is-tachada')); return fin(); }
+      requestAnimationFrame(() => el.classList.add('is-in'));
+      const T0 = 900, PASO = 720;
+      lineas.forEach((l, k) => {
+        setTimeout(() => {
+          l.classList.add('is-tachada');
+          const s = sellos[k];
+          if (s) {
+            s.classList.add('is-tachado');                                   // el trazo cruza el sello…
+            setTimeout(() => { s.classList.add('is-on'); n.textContent = start + k + 1; }, 300); // …y queda marcado
+          }
+        }, T0 + k * PASO);
+      });
+      setTimeout(fin, T0 + lineas.length * PASO + 350);
+    }
+    return { html, start: start_ };
+  }
+
   SF.loyaltyCard = {
+    celebrar,
     html() { return `<button class="lcard lcard--page" data-loyal-open aria-label="Abrir mi tarjeta de fidelidad">${front(state())}<span class="lcard__hint">Toca para abrir</span></button>`; },
     open,
   };

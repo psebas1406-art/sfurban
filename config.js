@@ -217,6 +217,28 @@ SF.PAY_METHODS = [
   { id: 'transferencia', icon: '📱', label: 'Nequi, Daviplata o transferencia', hint: 'Te enviamos los datos por WhatsApp para pagar', hidden: true, soon: true },
 ];
 
+/* Encuadre de cada foto dentro del recuadro 4:5 (lo ajustan los admins en el panel).
+   Se guarda en la misma URL, después de "#sf=x,y,zoom" (el navegador ignora esa parte al
+   descargar la foto), así no hace falta cambiar la base de datos.
+   x/y = punto de la foto que queda al centro de atención (0-100 %) · zoom 1 a 2,5 */
+SF.foto = (function () {
+  const BASE = { x: 50, y: 40, z: 1 };
+  const num = (v, min, max, d) => { const n = +v; return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : d; };
+  const parse = (u) => {
+    const m = /#sf=([\d.]+),([\d.]+),([\d.]+)$/.exec(String(u || ''));
+    return m ? { x: num(m[1], 0, 100, 50), y: num(m[2], 0, 100, 40), z: num(m[3], 1, 2.5, 1) } : { ...BASE };
+  };
+  const limpia = (u) => String(u || '').replace(/#sf=.*$/, '');
+  const con = (u, e) => {
+    const c = limpia(u), r = (n) => Math.round(n * 10) / 10;
+    return Math.abs(e.x - BASE.x) < .1 && Math.abs(e.y - BASE.y) < .1 && e.z <= 1.001 ? c : `${c}#sf=${r(e.x)},${r(e.y)},${e.z.toFixed(2)}`;
+  };
+  // Variables CSS que usan la ficha, el catálogo y la vista previa del panel
+  const estilo = (u) => { const e = parse(u); return `--fx:${e.x}%;--fy:${e.y}%;--fz:${e.z}`; };
+  const aplicar = (img, u) => { const e = parse(u); img.style.setProperty('--fx', e.x + '%'); img.style.setProperty('--fy', e.y + '%'); img.style.setProperty('--fz', e.z); };
+  return { BASE, parse, limpia, con, estilo, aplicar };
+})();
+
 SF.money = (n) => new Intl.NumberFormat(SF.config.currency.locale, {
   style: 'currency', currency: SF.config.currency.code,
   minimumFractionDigits: SF.config.currency.decimals, maximumFractionDigits: SF.config.currency.decimals,

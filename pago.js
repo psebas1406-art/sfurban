@@ -39,8 +39,8 @@
     const money = s.total ? SF.money(s.total) : '';
     if (['paid', 'shipped', 'delivered'].includes(s.orderStatus)) {
       SF.track?.('payment_approved', { orderNumber: number });
-      if (SF.auth.user()) SF.auth.refreshOrders?.(); // la tarjeta SF Club suma los sellos
       try { sessionStorage.removeItem('sf-pay'); } catch {}
+      if (SF.auth.user() && SF.loyaltyCard?.celebrar) return tarjeta(s, money); // con cuenta: las prendas pasan a la tarjeta SF Club
       return box(check, `Pedido ${esc(number)} · ${money}`, `¡Pago aprobado${name() ? `, <span class="serif">${name()}</span>` : ''}!`,
         'Recibimos tu pago. Ya estamos alistando tu pedido y te escribimos para coordinar el envío. Wompi te envía el comprobante a tu correo.',
         `${ordersBtn}${homeBtn}`);
@@ -68,6 +68,30 @@
         ? 'Tu banco aún no confirma el pago. Si ya pagaste, no hagas otro pago: apenas Wompi nos confirme, tu pedido se marca como pagado y te avisamos. Puedes cerrar esta página.'
         : 'Estamos esperando la confirmación de Wompi. Con PSE o Nequi puede tardar unos minutos. No cierres ni vuelvas a pagar.',
       tries >= 20 ? `${ordersBtn}${help}` : '');
+  }
+
+  // Pago aprobado con cuenta: se abre la tarjeta de fidelidad y cada prenda comprada se tacha y marca su sello
+  let celebrado = false;
+  async function tarjeta(s, money) {
+    if (celebrado) return; celebrado = true;
+    clearTimeout(timer);
+    box(spin, `Pedido ${esc(number)} · ${money}`, `¡Pago aprobado${name() ? `, <span class="serif">${name()}</span>` : ''}!`, 'Abriendo tu tarjeta SF Club…');
+    let order = null;
+    try { await SF.auth.refreshOrders(); order = SF.orders.mine().find(o => (o.number || o.id) === number); } catch {}
+    const okBtns = `<a class="btn btn--accent" href="index.html#pagos">Ver mi tarjeta</a>${ordersBtn}${homeBtn}`;
+    if (!order || !order.items?.length) return box(check, `Pedido ${esc(number)} · ${money}`, `¡Pago aprobado${name() ? `, <span class="serif">${name()}</span>` : ''}!`,
+      'Recibimos tu pago. Ya estamos alistando tu pedido y te escribimos para coordinar el envío. Wompi te envía el comprobante a tu correo.', okBtns);
+    const c = SF.loyaltyCard.celebrar(order);
+    root.innerHTML = `
+      <div class="success lcel-page" style="padding-top:calc(var(--header-h) + 44px)">
+        <span class="eyebrow">Pago aprobado · Pedido ${esc(number)} · ${money}</span>
+        <h1 class="display h-m">¡Gracias${name() ? `, <span class="serif">${name()}</span>` : ''}!</h1>
+        <p class="muted" style="max-width:520px">Ya estamos alistando tu pedido y te escribimos para coordinar el envío. Wompi te envía el comprobante a tu correo.</p>
+        ${c.html}
+        <div class="lcel__btns">${okBtns}</div>
+      </div>`;
+    SF.irA ? SF.irA(0) : scrollTo({ top: 0 });
+    c.start(root);
   }
 
   async function load() {

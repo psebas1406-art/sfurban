@@ -116,7 +116,7 @@
     const w = SF.wish.has(p.id);
     return `<article class="pcard">
       <a class="pcard__media" href="producto.html?id=${p.id}" aria-label="${esc(p.name)}">
-        ${p.images[0] ? `<img src="${p.images[0]}" alt="" loading="lazy">` : ''}
+        ${p.images[0] ? `<img src="${p.images[0]}" alt="" loading="lazy" style="${SF.foto.estilo(p.images[0])}">` : ''}
         ${p.badges[0] ? `<span class="tag tag--accent pcard__tag">${esc(p.badges[0])}</span>` : ''}
       </a>
       <button class="icon-btn pcard__wish ${w ? 'is-on' : ''}" data-wish="${p.id}" aria-pressed="${w}" aria-label="Guardar en favoritos">${icon.heart}</button>
@@ -259,7 +259,7 @@
             ${t.discount ? `<div class="sum-row sum-row--loyal"><span>${SF.isoSVG} Tarjeta SF Club · 60%</span><span>−${SF.money(t.discount)}</span></div>` : ''}
             <div class="sum-row muted"><span>Envío</span><span>${t.shipping ? SF.money(t.shipping) : 'Gratis'}</span></div>
             <div class="sum-row sum-row--total"><span>Total</span><span>${SF.money(t.total)}</span></div>
-            <a class="btn btn--accent btn--block" href="checkout.html">Continuar al pago ${icon.arrow}</a>
+            <a class="btn btn--accent btn--block" href="checkout.html">Ir a pagar ${icon.arrow}</a>
             <button class="btn btn--ghost btn--block" data-go="explorar">Seguir explorando</button>
             <button class="pay-strip" data-go="pagos">${icon.card}${icon.bank}${icon.phone}${icon.cash}<span>Ver medios de pago</span></button>
           </aside>

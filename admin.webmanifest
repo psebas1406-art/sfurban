@@ -1,0 +1,14 @@
+{
+  "name": "Panel SF Urban",
+  "short_name": "SF Panel",
+  "start_url": "admin.html#compras",
+  "scope": "admin.html",
+  "display": "standalone",
+  "background_color": "#141212",
+  "theme_color": "#141212",
+  "lang": "es-CO",
+  "icons": [
+    { "src": "icono-panel-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icono-panel-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

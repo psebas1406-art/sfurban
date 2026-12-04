@@ -16,6 +16,19 @@
       return;
     }
     const u = SF.auth.user() || {}; const a = u.address || {}; const t = SF.cart.totals();
+    // Si el único medio activo es Wompi, no se pregunta: el botón lleva directo al pago
+    const metodos = SF.PAY_METHODS.filter(m => !m.hidden && !m.soon);
+    const soloWompi = metodos.length === 1 && metodos[0].id === 'wompi';
+    const pagoUI = soloWompi ? `
+            <input type="hidden" name="payment" value="wompi">
+            <div class="pay-wompi">
+              <span class="pay-wompi__ic">${icon.card || ''}</span>
+              <div><b>Pago seguro con Wompi (Bancolombia)</b><small>Tarjeta débito o crédito, PSE, Nequi, Daviplata o Bancolombia. Al tocar <b>Ir a pagar</b> se abre la ventana segura de Wompi; SF Urban nunca ve ni guarda los datos de tu tarjeta.</small></div>
+            </div>` : `
+            <div class="pay-opts pay-opts--choose" role="radiogroup" aria-label="Método de pago">
+              ${SF.PAY_METHODS.filter(m => !m.hidden).map(m => `<label class="pay-opt ${m.soon ? 'is-soon' : ''}"><input type="radio" name="payment" value="${m.id}" ${m.soon ? 'disabled' : ''} ${!m.soon && m.online ? 'checked' : ''}><span class="pay-opt__t">${m.label}</span><small>${m.hint}${m.soon ? ' · <b>No disponible por ahora</b>' : ''}</small></label>`).join('')}
+            </div>
+            <p class="notice" style="margin-top:14px">${SF.config.pagosEnLinea ? '<strong>Pago en línea:</strong> pagas con tarjeta, PSE, Nequi, Daviplata o Bancolombia en la ventana segura de Wompi (Bancolombia); SF Urban nunca ve ni guarda los datos de tu tarjeta.' + (SF.ajustes.pagos.contraentrega || SF.ajustes.pagos.efectivo ? ' Con contra entrega o efectivo, confirmas tu pedido y te escribimos por WhatsApp para coordinar.' : '') : 'Confirmas tu pedido y te escribimos por WhatsApp para coordinar el pago y la entrega.'}</p>`;
     root.innerHTML = `
       <div class="page-head"><span class="eyebrow">Paso final</span><h1 class="display h-m mt-1">${SF.auth.nick() ? `Ya casi es tuyo, <span class="serif">${esc(SF.auth.nick())}</span>` : 'Finalizar <span class="serif">compra</span>'}</h1></div>
       ${SF.config.pagosModoPruebas ? '<p class="notice" style="margin-bottom:16px"><strong>Modo pruebas de pago activo en este navegador.</strong> Con Wompi en pruebas no se cobra dinero real. Para salir, abre la tienda con <code>?pagopruebas=0</code>.</p>' : ''}
@@ -44,11 +57,9 @@
             </div>
           </div>
           <div class="panel">
-            <h2><i>3</i>¿Cómo quieres pagar?</h2>
-            <div class="pay-opts pay-opts--choose" role="radiogroup" aria-label="Método de pago">
-              ${SF.PAY_METHODS.filter(m => !m.hidden).map(m => `<label class="pay-opt ${m.soon ? 'is-soon' : ''}"><input type="radio" name="payment" value="${m.id}" ${m.soon ? 'disabled' : ''} ${!m.soon && m.online ? 'checked' : ''}><span class="pay-opt__t">${m.label}</span><small>${m.hint}${m.soon ? ' · <b>No disponible por ahora</b>' : ''}</small></label>`).join('')}
-            </div>
-            <p class="notice" style="margin-top:14px">${SF.config.pagosEnLinea ? '<strong>Pago en línea:</strong> pagas con tarjeta, PSE, Nequi, Daviplata o Bancolombia en la ventana segura de Wompi (Bancolombia); SF Urban nunca ve ni guarda los datos de tu tarjeta.' + (SF.ajustes.pagos.contraentrega || SF.ajustes.pagos.efectivo ? ' Con contra entrega o efectivo, tu pedido queda <strong>reservado</strong> y te escribimos por WhatsApp para coordinar.' : '') : 'Tu pedido queda <strong>reservado</strong> y te escribimos por WhatsApp para coordinar el pago y la entrega.'} Si pagas con medios electrónicos, tienes derecho a la <a href="${SF.config.legal.docs.reembolsos}#reversion" target="_blank" rel="noopener">reversión del pago</a>.</p>
+            <h2><i>3</i>${soloWompi ? 'Pago' : '¿Cómo quieres pagar?'}</h2>
+            ${pagoUI}
+            <p class="legal-note" style="margin-top:10px">Si pagas con medios electrónicos, tienes derecho a la <a href="${SF.config.legal.docs.reembolsos}#reversion" target="_blank" rel="noopener">reversión del pago</a>.</p>
           </div>
           <div class="panel">
             <h2><i>4</i>Confirmación</h2>
@@ -56,7 +67,7 @@
             <div class="form" style="gap:10px;margin-top:12px">${SF.legalChecks()}</div>
           </div>
           <p class="form-error" data-error></p>
-          <button class="btn btn--accent btn--block" type="submit">Reservar pedido · ${SF.money(t.total)}</button>
+          <button class="btn btn--accent btn--block" type="submit" data-pay-btn>${soloWompi || SF.config.pagosEnLinea ? 'Ir a pagar' : 'Confirmar pedido'} · ${SF.money(t.total)}</button>
         </form>
 
         <aside class="panel summary">
@@ -78,6 +89,11 @@
       </div>`;
     $('[data-login]')?.addEventListener('click', () => SF.openAuth('login'));
     $('[data-form]').addEventListener('submit', onSubmit);
+    // El botón dice "Ir a pagar" con Wompi y "Confirmar pedido" con contra entrega o efectivo
+    $('[data-form]').addEventListener('change', (e) => {
+      if (e.target.name !== 'payment') return;
+      $('[data-pay-btn]').textContent = `${e.target.value === 'wompi' ? 'Ir a pagar' : 'Confirmar pedido'} · ${SF.money(t.total)}`;
+    });
   }
 
   async function onSubmit(e) {
@@ -89,10 +105,11 @@
     const d = Object.fromEntries(new FormData(f));
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(d.email)) { err.textContent = 'Revisa el correo.'; f.email.focus(); return; }
     if (!d.payment) { err.textContent = 'Elige cómo quieres pagar.'; f.querySelector('[name="payment"]:not(:disabled)')?.focus(); return; }
-    if (!f.c_terminos.checked) { err.textContent = 'Para reservar debes aceptar los Términos y condiciones.'; f.c_terminos.focus(); return; }
-    if (!f.c_privacidad.checked) { err.textContent = 'Para reservar debes autorizar el tratamiento de tus datos (Política de privacidad).'; f.c_privacidad.focus(); return; }
+    if (!f.c_terminos.checked) { err.textContent = 'Para continuar debes aceptar los Términos y condiciones.'; f.c_terminos.focus(); return; }
+    if (!f.c_privacidad.checked) { err.textContent = 'Para continuar debes autorizar el tratamiento de tus datos (Política de privacidad).'; f.c_privacidad.focus(); return; }
     if (!f.c_mayoria_edad.checked) { err.textContent = 'Debes ser mayor de 18 años para comprar.'; f.c_mayoria_edad.focus(); return; }
     const btn = f.querySelector('[type=submit]'); btn.disabled = true;
+    if (d.payment === 'wompi') btn.innerHTML = '<span class="btn-spin" aria-hidden="true"></span> Abriendo el pago seguro…';
     const u0 = SF.auth.user();
     // Prueba de la autorización, ligada al correo del pedido
     await SF.consent.record({
@@ -107,16 +124,16 @@
     //   4) webhook del proveedor actualiza el estado del pedido a "paid".
     let order;
     try { order = await SF.orders.create({ customer: { name: d.name, email: d.email, phone: d.phone }, address, notes: d.notes, paymentMethod: d.payment }); }
-    catch (ex) { err.textContent = ex.message; btn.disabled = false; return; }
+    catch (ex) { err.textContent = ex.message; btn.disabled = false; btn.textContent = `${d.payment === 'wompi' ? 'Ir a pagar' : 'Confirmar pedido'} · ${SF.money(SF.cart.totals().total)}`; return; }
 
-    // Pago en línea: el pedido ya quedó reservado; ahora se va a la ventana segura de Wompi
+    // Pago en línea: el pedido queda guardado y se va directo a la ventana segura de Wompi
     if (d.payment === 'wompi') return goPay(order, d.email);
     root.innerHTML = `
       <div class="success" style="padding-top:calc(var(--header-h) + 60px)">
         <div class="success__check"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
         <span class="eyebrow">Pedido ${esc(order.number)}</span>
         <h1 class="display h-m">¡Gracias, <span class="serif">${esc(SF.auth.nick() || d.name.split(' ')[0])}</span>!</h1>
-        <p class="muted" style="max-width:480px">Tu pedido quedó reservado por ${SF.money(order.total)}. Te escribiremos a ${esc(d.email)} para coordinar el pago y el envío.</p>
+        <p class="muted" style="max-width:480px">Tu pedido quedó confirmado por ${SF.money(order.total)}. Te escribiremos a ${esc(d.email)} para coordinar el pago y el envío.</p>
         <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
           ${SF.auth.user() ? `<a class="btn btn--accent" href="index.html#perfil">Ver mis pedidos</a>` : `<button class="btn btn--accent" data-reg>Crear cuenta para seguir tu pedido</button>`}
           <a class="btn btn--ghost" href="index.html#inicio">Volver al inicio</a>
@@ -142,7 +159,7 @@
     SF.irA ? SF.irA(0) : scrollTo({ top: 0, behavior: 'smooth' });
     const fail = (msg) => {
       $('.paygo').innerHTML = '<span class="paygo__mark">!</span>';
-      $('[data-paymsg]').innerHTML = `${esc(msg)} Tu pedido <b>${esc(order.number)}</b> quedó reservado: puedes pagarlo ahora o más tarde desde <b>Perfil → Pedidos</b>.`;
+      $('[data-paymsg]').innerHTML = `${esc(msg)} Tu pedido <b>${esc(order.number)}</b> quedó guardado: puedes pagarlo ahora o más tarde desde <b>Perfil → Pedidos</b>.`;
       $('[data-payactions]').hidden = false;
     };
     $('[data-payretry]')?.addEventListener('click', () => goPay(order, email));
