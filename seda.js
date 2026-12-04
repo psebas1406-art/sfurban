@@ -19,17 +19,18 @@
 
   /* Paletas de la tela. base = tela · hi = brillo · sh = sombra de los valles
      w* = olas (tela de las esquinas) · wl/wr = alto y ancho de cada ola (fracción de pantalla) */
+  /* spec = fuerza del brillo satinado (vetas de luz a lo largo de los pliegues) */
   const P = {
-    // Portada: seda ónix con olas vino
-    portada: { base: '#1c1918', hi: '#8f8580', sh: '#060505', w: '#6B1420', whi: '#A0303C', wsh: '#2A0509', wl: [.6, .27], wr: [.66, .28], glow: .5, flat: .6, grad: .55, amp: 1 },
+    // Portada: seda ónix con brillo champán y olas vino
+    portada: { base: '#211c1b', hi: '#d9c3ae', sh: '#050404', w: '#6B1420', whi: '#A8323F', wsh: '#1E0306', wl: [0, .01], wr: [0, .01], glow: .22, flat: .62, grad: .5, amp: 1, spec: 1 },
     // Panel de Ajustes (angosto y alto): ónix con olas vino abajo
-    ajustes: { base: '#1c1918', hi: '#8f8580', sh: '#060505', w: '#6B1420', whi: '#A0303C', wsh: '#2A0509', wl: [.24, .62], wr: [.17, .5], glow: .3, flat: .2, grad: .5, amp: .9 },
-    // Apartados claros: seda marfil con olas vino suaves (el contenido debe leerse bien)
-    claro: { base: '#E9E1D6', hi: '#FFFDF9', sh: '#B9A897', w: '#6B1420', whi: '#A0303C', wsh: '#2A0509', wl: [.34, .2], wr: [.27, .17], glow: .06, flat: .35, grad: .22, amp: .75 },
+    ajustes: { base: '#211c1b', hi: '#d9c3ae', sh: '#050404', w: '#6B1420', whi: '#A8323F', wsh: '#1E0306', wl: [0, .01], wr: [0, .01], glow: .28, flat: .2, grad: .45, amp: .9, spec: .9 },
+    // Apartados claros: seda marfil (sombras arena cálida, no grises) y olas vino discretas
+    claro: { base: '#F3ECE1', hi: '#FFFEFA', sh: '#D6C4AC', w: '#6B1420', whi: '#B8404E', wsh: '#2A0509', wl: [0, .01], wr: [0, .01], glow: .03, flat: .55, grad: .14, amp: .5, spec: .38 },
     // Modo noche: ónix con olas vino más pequeñas
-    noche: { base: '#1a1717', hi: '#7a706b', sh: '#060505', w: '#6B1420', whi: '#A0303C', wsh: '#2A0509', wl: [.42, .22], wr: [.33, .19], glow: .25, flat: .45, grad: .45, amp: .85 },
+    noche: { base: '#1d1918', hi: '#bfae9f', sh: '#050404', w: '#6B1420', whi: '#A8323F', wsh: '#1E0306', wl: [0, .01], wr: [0, .01], glow: .2, flat: .5, grad: .42, amp: .85, spec: .85 },
   };
-  const toU = (p) => ({ base: hex(p.base), hi: hex(p.hi), sh: hex(p.sh), w: hex(p.w), whi: hex(p.whi), wsh: hex(p.wsh), wl: p.wl, wr: p.wr, misc: [p.glow, p.flat, p.grad, p.amp] });
+  const toU = (p) => ({ base: hex(p.base), hi: hex(p.hi), sh: hex(p.sh), w: hex(p.w), whi: hex(p.whi), wsh: hex(p.wsh), wl: p.wl, wr: p.wr, misc: [p.glow, p.flat, p.grad, p.amp], spec: p.spec ?? 1 });
 
   const VS = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
   const FS = `
@@ -37,6 +38,7 @@ precision highp float;
 uniform vec2 R; uniform float T;
 uniform vec3 uBase, uHi, uSh, uW, uWHi, uWSh;
 uniform vec2 uWL, uWR; uniform vec4 uM; // glow, flat, grad, amp
+uniform float uS; // fuerza del brillo satinado
 
 float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 // Ruido simplex (suave en todas direcciones: no deja líneas de cuadrícula en el brillo)
@@ -55,17 +57,19 @@ float snoise(vec2 v){
 }
 float fbm(vec2 p){ float a = .5, s = 0.; mat2 r = mat2(.8, .6, -.6, .8); for (int i = 0; i < 3; i++) { s += a * snoise(p); p = r * p * 2.02 + 7.3; a *= .5; } return s; }
 
-// Seda principal: pliegues grandes e irregulares en diagonal
+// Seda principal: caída de tela real. Pliegues largos en diagonal que se juntan y se
+// abren (como tela recogida), crestas redondas y valles suaves; el hilo corre a lo largo.
 float silk(vec2 p){
-  float t = T * .03;
-  vec2 w = vec2(fbm(p * .9 + vec2(0., t)), fbm(p * .9 + vec2(5.2, 1.3) - t));
-  vec2 q = p + w * .16;
+  float t = T * .022;
+  vec2 w = vec2(fbm(p * .5 + vec2(0., t)), fbm(p * .5 + vec2(5.2, 1.3) - t));
+  vec2 q = p + w * .2;
   float a = dot(q, vec2(.7071, .7071));   // a lo ancho de los pliegues
   float b = dot(q, vec2(.7071, -.7071));  // a lo largo
-  float s1 = sin(a * 10.5 + .8 * sin(b * 2.2 + t * 3.) + 1.1 * w.x);
-  float h = (1. - pow(1. - abs(s1), 1.8)) * sign(s1) * .45;         // crestas redondas, valles marcados
-  h += sin(a * 18. + b * 2.4 + 2.2 * w.y) * .12 * (.5 + .5 * snoise(q * 1.4 + 4.));
-  h += sin(a * 31. - b * 4. + 2.6 * w.x) * .025;                    // arrugas suaves
+  float f1 = a * 6.2 + 1.3 * sin(b * 1.05 + t * 2.2) + 1.4 * w.x + .6 * sin(a * 2.1 - b * .7);
+  float h = (sin(f1) + .28 * sin(2. * f1 + .9)) * .36;                      // drapeado principal
+  float f2 = a * 11. - b * 1.3 + 2.2 * w.y;
+  h += sin(f2) * .07 * smoothstep(-.2, .7, snoise(q * .7 + 3.));           // pliegues finos, solo en zonas
+  h += fbm(q * .6 + 9.) * .05;                                              // ondulación amplia (volumen)
   return h;
 }
 
@@ -84,46 +88,73 @@ float H(vec2 s, float asp, out float m, out float dmin){
   float c = length((s - vec2(.6, .5)) * vec2(1.3, 1.));
   float amp = uM.w * mix(1. - uM.y, 1., smoothstep(.12, .5, c));     // el centro más tranquilo
   float hs = silk(p) * amp;
+  // Sin olas (alto 0): solo la seda, limpia
+  if (uWL.x < .002 && uWR.x < .002) { m = 0.; dmin = 1.; return hs; }
   float dl = waveD(s, uWL, 1., asp), dr = waveD(s, uWR, -1., asp);
   dmin = min(dl, dr);
   float px = 1.5 / R.y;
   m = smoothstep(px, -px, dmin);
-  float r = .035;                                                       // borde enrollado
-  float roll = dmin < 0. ? sqrt(max(0., 1. - pow((dmin + r) / r, 2.))) * 1.1 : 0.;
-  float hw = sin(dmin * 40. + 1.4 * snoise(p * 1.6 + 7.)) * .28 + sin(dmin * 17. + s.x * 3.) * .3;
-  return mix(hs, .6 + hw * .6 + roll, m);
+  float r = .03;                                                        // borde enrollado
+  float roll = dmin < 0. ? sqrt(max(0., 1. - pow((dmin + r) / r, 2.))) * .9 : 0.;
+  float fw = dmin * 15. + 1.3 * snoise(p * 1.1 + 7.) + s.x * 1.5;
+  float hw = (sin(fw) + .25 * sin(2. * fw)) * .2 + .2 + sin(dmin * 6. + s.x * 2.5 + .8 * snoise(p * .8 + 2.)) * .15 + .15;
+  return mix(hs, .55 + hw + roll, m);
+}
+
+// Brillo satinado (Kajiya-Kay): la luz se estira en vetas a lo largo del hilo de la tela
+float satin(vec3 N, vec3 Tg, vec3 Hh, float k){
+  vec3 t = normalize(Tg - N * dot(N, Tg));
+  float th = dot(t, Hh);
+  float sn = sqrt(max(0., 1. - th * th));
+  return pow(sn, k);
 }
 
 void main(){
   vec2 s = gl_FragCoord.xy / R; float asp = R.x / R.y;
-  float e = 1.2 / R.y, m, d, m2, d2;
+  float e = 1.5 / R.y, m, d, m2, d2;
   float h0 = H(s, asp, m, d);
   float hx = H(s + vec2(e / asp, 0.), asp, m2, d2);
   float hy = H(s + vec2(0., e), asp, m2, d2);
-  vec3 N = normalize(vec3(-(hx - h0) / e * .26, -(hy - h0) / e * .26, 1.));
-  vec3 L = normalize(vec3(-.55, .62, .62));                    // luz de estudio arriba a la izquierda
-  vec3 Hh = normalize(L + vec3(0., 0., 1.));
-  float lam = clamp(dot(N, L) * .5 + .5, 0., 1.);
-  float nh = max(dot(N, Hh), 0.);
-  float sp = pow(nh, 12.) * .25 + pow(nh, 90.) * .45;          // brillo satinado
+  vec3 N = normalize(vec3(-(hx - h0) / e * .52, -(hy - h0) / e * .52, 1.));
+  vec3 V = vec3(0., 0., 1.);
+  vec3 L = normalize(vec3(-.5, .6, .7));                       // luz principal: arriba a la izquierda
+  vec3 L2 = normalize(vec3(.7, -.35, .6));                     // luz de relleno, suave y opuesta
+  vec3 Hh = normalize(L + V), H2 = normalize(L2 + V);
+  float lam = clamp(dot(N, L) * .55 + .45, 0., 1.);            // difusa envolvente (tela, no plástico)
+  float lam2 = max(dot(N, L2), 0.);
+  float fres = pow(1. - max(N.z, 0.), 2.5);                    // brillo de borde al girar la tela
+  float ao = smoothstep(-.45, .25, h0);       // los pliegues hundidos reciben menos luz
 
-  // Seda principal
-  vec3 cs = mix(uSh, uBase, smoothstep(.12, .62, lam));
-  cs = mix(cs, uHi, pow(smoothstep(.62, 1., lam), 2.2) * .55) + uHi * sp * .35;
+  // Seda principal: el hilo corre a lo largo de los pliegues
+  vec3 Ts = normalize(vec3(.7071, -.7071, 0.));
+  float nh = max(dot(N, Hh), 0.);
+  float sp = pow(nh, 38.) * .7 + pow(nh, 7.) * .14 + satin(N, Ts, H2, 24.) * .1;
+  vec3 cs = mix(uSh, uBase, smoothstep(0., .78, lam));
+  cs = mix(cs, uHi, pow(smoothstep(.78, 1., lam), 2.) * .18);
+  cs *= mix(1. - .6 * uM.z, 1., ao);
+  float luz = 1. + (uM.z * .55) * fbm(vec2(s.x * asp, s.y) * .9 + T * .01);       // luz de estudio irregular, muy amplia
+  cs *= luz;
+  cs += uHi * sp * uS * .8 + uHi * fres * .08 * uS + uBase * lam2 * .06;
   // Sombra suave que la ola proyecta sobre la seda
-  float shadow = 1. - .6 * exp(-max(d, 0.) / .045);
+  float shadow = 1. - .55 * exp(-max(d, 0.) / .05);
   cs *= mix(1., shadow, 1. - m);
-  // Ola de tela
-  vec3 cw = mix(uWSh, uW, smoothstep(.18, .7, lam));
-  cw = mix(cw, uWHi, pow(smoothstep(.68, 1., lam), 1.8) * .7) + uWHi * sp * .4;
+  // Ola de tela vino: el hilo sigue el borde de la ola (casi horizontal)
+  vec3 Tw = normalize(vec3(1., .25, 0.));
+  float spw = satin(N, Tw, Hh, 55.) * .5 + satin(N, Tw, Hh, 7.) * .2;
+  vec3 cw = mix(uWSh, uW, smoothstep(.1, .72, lam));
+  cw = mix(cw, uWHi, pow(smoothstep(.72, 1., lam), 1.6) * .5);
+  cw += uWHi * spw * .7 + vec3(1., .85, .8) * spw * spw * .25 + uWHi * fres * .15;
+  // terciopelo: el borde enrollado de la ola se ilumina como un dobladillo
+  cw += uWHi * .22 * smoothstep(-.03, 0., d) * (1. - smoothstep(0., .002, d));
   vec3 col = mix(cs, cw, m);
 
   // Resplandor vino detrás del centro, degradado de luz y viñeta
-  float c = length((s - vec2(.62, .5)) * vec2(asp * .55, 1.));
-  col += uW * uM.x * .55 * exp(-c * c * 5.) * (1. - m);
-  col *= mix(1. + uM.z * .35, 1. - uM.z * .45, clamp((s.x + (1. - s.y)) * .5, 0., 1.));
-  col *= 1. - uM.z * .25 * smoothstep(.55, 1.2, length((s - .5) * vec2(asp * .6, 1.)));
-  col += (hash(gl_FragCoord.xy + fract(T)) - .5) / 255. * 2.;   // evita bandas
+  float c = length((s - vec2(.6, .5)) * vec2(asp * .55, 1.));
+  col += uW * uM.x * .5 * exp(-c * c * 5.) * (1. - m);
+  col *= mix(1. + uM.z * .3, 1. - uM.z * .4, clamp((s.x + (1. - s.y)) * .5, 0., 1.));
+  col *= 1. - uM.z * .3 * smoothstep(.5, 1.2, length((s - .5) * vec2(asp * .6, 1.)));
+  col = col / (1. + max(col - .92, 0.) * 1.4);                   // las luces altas se suavizan (sin quemarse)
+  col += (hash(gl_FragCoord.xy + fract(T)) - .5) / 255. * 2.5;   // evita bandas
   gl_FragColor = vec4(col, 1.);
 }`;
 
@@ -158,7 +189,7 @@ void main(){
     const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     const loc = gl.getAttribLocation(pr, 'a'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    const U = {}; ['R', 'T', 'uBase', 'uHi', 'uSh', 'uW', 'uWHi', 'uWSh', 'uWL', 'uWR', 'uM'].forEach(n => U[n] = gl.getUniformLocation(pr, n));
+    const U = {}; ['R', 'T', 'uBase', 'uHi', 'uSh', 'uW', 'uWHi', 'uWSh', 'uWL', 'uWR', 'uM', 'uS'].forEach(n => U[n] = gl.getUniformLocation(pr, n));
 
     const lerp = (a, b, k) => Array.isArray(a) ? a.map((v, i) => v + (b[i] - v) * k) : a + (b - a) * k;
     function mix(k) { const o = {}; for (const key in to) o[key] = lerp(from[key], to[key], k); return o; }
@@ -180,7 +211,7 @@ void main(){
       gl.uniform1f(U.T, reduce() ? seed : seed + now / 1000);
       gl.uniform3fv(U.uBase, cur.base); gl.uniform3fv(U.uHi, cur.hi); gl.uniform3fv(U.uSh, cur.sh);
       gl.uniform3fv(U.uW, cur.w); gl.uniform3fv(U.uWHi, cur.whi); gl.uniform3fv(U.uWSh, cur.wsh);
-      gl.uniform2fv(U.uWL, cur.wl); gl.uniform2fv(U.uWR, cur.wr); gl.uniform4fv(U.uM, cur.misc);
+      gl.uniform2fv(U.uWL, cur.wl); gl.uniform2fv(U.uWR, cur.wr); gl.uniform4fv(U.uM, cur.misc); gl.uniform1f(U.uS, cur.spec);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       if (k < 1) kick();
     };

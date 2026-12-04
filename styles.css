@@ -1207,8 +1207,8 @@ strong, b { font-weight: 600; }
 .brand__iso { width: .95em; height: auto; stroke: currentColor; stroke-width: 1.5; fill: none; }
 .brand__rule { width: 1px; align-self: stretch; min-height: 1.25em; background: currentColor; opacity: .35; }
 .brand__text { display: grid; gap: .28em; line-height: 1; }
-.brand__name { font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 500; letter-spacing: .32em; font-size: 1em; margin-right: -.32em; color: inherit; }
-.brand__desc { font-family: 'Josefin Sans', sans-serif; font-weight: 600; font-size: .34em; letter-spacing: .32em; text-transform: uppercase; color: inherit; opacity: .85; }
+.brand__name { font-family: var(--f-logo); font-weight: 500; letter-spacing: .32em; font-size: 1em; margin-right: -.32em; color: inherit; }
+.brand__desc { font-family: var(--f-logo-sub); font-weight: 600; font-size: .34em; letter-spacing: .32em; text-transform: uppercase; color: inherit; opacity: .85; }
 .site-header .logo .brand { font-size: 19px; }
 .brand__word, .brand__hood { display: none; }
 
@@ -1275,9 +1275,9 @@ html.glass-refract .dock { backdrop-filter: blur(16px) saturate(1.3); }
 .emblem__ring--in { inset: 12px; border-color: rgb(var(--vino-rgb) / .22); border-radius: 188px 188px 2px 2px; z-index: 3; }
 .emblem__body .brand__iso { width: 64px; color: var(--vino); stroke-width: 1.1; }
 .emblem__est { font-family: var(--f-body); font-size: 10px; font-weight: 600; letter-spacing: .34em; text-transform: uppercase; color: var(--ink-soft); }
-.emblem__name { font-family: 'Cormorant Garamond', serif; font-weight: 500; font-size: clamp(30px, 3.2vw, 42px); letter-spacing: .3em; margin-right: -.3em; color: var(--vino); line-height: 1; }
+.emblem__name { font-family: var(--f-logo); font-weight: 500; font-size: clamp(30px, 3.2vw, 42px); letter-spacing: .3em; margin-right: -.3em; color: var(--vino); line-height: 1; }
 .emblem__desc { font-family: var(--f-body); font-weight: 600; font-size: 9.5px; letter-spacing: .34em; text-transform: uppercase; color: var(--vino); }
-.emblem__motto { font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: 20px; color: var(--ink); margin-top: 6px; padding-top: 14px; border-top: 1px solid rgb(var(--vino-rgb) / .25); }
+.emblem__motto { font-family: var(--f-serif); font-style: italic; font-size: 20px; color: var(--ink); margin-top: 6px; padding-top: 14px; border-top: 1px solid rgb(var(--vino-rgb) / .25); }
 @keyframes emblemIn { from { opacity: 0; transform: translateY(24px) scale(.97); } }
 @keyframes emblemFloat { 50% { transform: translateY(-10px); } }
 .story__shadow { background: radial-gradient(closest-side, rgb(var(--onix-rgb) / .22), transparent); bottom: 4%; }
@@ -1290,7 +1290,7 @@ html.glass-refract .dock { backdrop-filter: blur(16px) saturate(1.3); }
 .pcard__wish { background: rgb(var(--surface-rgb) / .85); color: var(--onix); border: 1px solid rgb(var(--onix-rgb) / .08); }
 .pcard__wish.is-on { color: var(--vino); }
 .pcard--soon .pcard__media { background: var(--bg-2); box-shadow: inset 0 0 0 1px rgb(var(--onix-rgb) / .08); }
-.pcard--soon .num { font-family: 'Cormorant Garamond', serif; font-weight: 500; -webkit-text-stroke: 1px rgb(var(--vino-rgb) / .55); }
+.pcard--soon .num { font-family: var(--f-serif); font-weight: 500; -webkit-text-stroke: 1px rgb(var(--vino-rgb) / .55); }
 .pcard--soon .lbl { letter-spacing: .3em; }
 .cat-row__name { font-family: var(--f-display); font-weight: 500; text-transform: none; letter-spacing: .01em; }
 
@@ -1364,7 +1364,7 @@ input[type=checkbox] { accent-color: var(--vino); }
 .welcome__logo .brand { font-size: clamp(26px, 7vw, 40px); filter: none; color: var(--vino); }
 .welcome__halo { border-radius: 2px; background: none; border: 1px solid rgb(var(--vino-rgb) / .25); -webkit-mask: none; mask: none; animation: none; inset: -10px -18px; width: auto; aspect-ratio: auto; left: 0; top: 0; transform: none; }
 .welcome__tag { color: var(--ink-soft); letter-spacing: .34em; }
-.welcome__motto { font-family: 'Cormorant Garamond', serif; font-size: clamp(24px, 6vw, 30px); color: var(--vino); }
+.welcome__motto { font-family: var(--f-serif); font-size: clamp(24px, 6vw, 30px); color: var(--vino); }
 .welcome__card { background: rgb(var(--surface-rgb) / .7); border: 1px solid rgb(var(--onix-rgb) / .1); border-radius: 2px; box-shadow: inset 0 1px 0 #fff, 0 30px 70px -30px rgb(var(--onix-rgb) / .45); }
 .welcome__card::before { background: radial-gradient(120% 60% at 20% -10%, rgba(255,255,255,.7), transparent 55%); }
 .wbtn { border-radius: 0; color: var(--onix); background: rgba(255,255,255,.55); border: 1px solid rgb(var(--onix-rgb) / .12); box-shadow: none; }
@@ -1373,7 +1373,7 @@ input[type=checkbox] { accent-color: var(--vino); }
 .wbtn::after { background: linear-gradient(90deg, transparent, rgba(255,255,255,.8), transparent); }
 .wbtn__ico { border-radius: 0; background: transparent; border: 1px solid rgb(var(--onix-rgb) / .14); color: var(--vino); }
 .wbtn__txt b { font-family: var(--f-body); font-size: 13px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; }
-.wbtn__txt small { font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: 15px; letter-spacing: 0; color: var(--ink-soft); }
+.wbtn__txt small { font-family: var(--f-serif); font-style: italic; font-size: 15px; letter-spacing: 0; color: var(--ink-soft); }
 .wbtn--main { background: var(--vino); border-color: var(--vino); color: var(--on-vino); box-shadow: 0 16px 34px -16px rgb(var(--vino-rgb) / .7); }
 .wbtn--main .wbtn__ico { border-color: rgb(var(--on-vino-rgb) / .4); color: var(--on-vino); background: transparent; }
 .wbtn--main .wbtn__txt small, .wbtn--main .wbtn__go { color: rgb(var(--on-vino-rgb) / .8); }
@@ -1394,7 +1394,7 @@ input[type=checkbox] { accent-color: var(--vino); }
 /* --- Ajustes finos del tema vintage --- */
 .story__thanks { line-height: 1.3; }
 .pcard__info { align-items: baseline; padding-top: 6px; }
-.pcard__name { font-family: 'Cormorant Garamond', serif; font-weight: 500; font-size: 19px; line-height: 1.15; letter-spacing: .005em; }
+.pcard__name { font-family: var(--f-serif); font-weight: 500; font-size: 19px; line-height: 1.15; letter-spacing: .005em; }
 .pcard__price { font-family: var(--f-body); font-weight: 600; font-size: 12.5px; letter-spacing: .1em; color: var(--vino); }
 .pcard__sub { font-size: 11.5px; letter-spacing: .08em; }
 .sec__head .muted { font-size: 12px; letter-spacing: .16em; text-transform: uppercase; }
@@ -1495,7 +1495,7 @@ svg[width="0"][height="0"] { width: 0; height: 0; position: absolute; overflow: 
 @keyframes hbSwing { 0%, 100% { transform: rotate(-3.2deg); } 50% { transform: rotate(3.2deg); } }
 /* etiqueta colgante (como la del manual) */
 .hero-bag__tag { position: absolute; left: 51%; top: 36%; display: grid; place-items: center; width: 15%; aspect-ratio: 3 / 4.4; padding-top: 18%;
-  background: var(--vino); color: var(--on-vino); font-family: 'Cormorant Garamond', serif; font-weight: 500; font-size: clamp(9px, 1vw, 13px); letter-spacing: .14em;
+  background: var(--vino); color: var(--on-vino); font-family: var(--f-logo); font-weight: 500; font-size: clamp(9px, 1vw, 13px); letter-spacing: .14em;
   border-radius: 2px 2px 3px 3px; transform-origin: 50% -40%; opacity: 0; animation: tagIn .6s var(--ease-out) 1.9s forwards, tagSwing 3.1s ease-in-out 2.5s infinite;
   box-shadow: 0 6px 12px -6px rgb(var(--onix-rgb) / .45); }
 .hero-bag__tag::before { content: ''; position: absolute; top: 9%; left: 50%; width: 18%; aspect-ratio: 1; border-radius: 50%; background: var(--bg); transform: translateX(-50%); }
@@ -1506,14 +1506,14 @@ svg[width="0"][height="0"] { width: 0; height: 0; position: absolute; overflow: 
 @keyframes hbShadow { 0%, 100% { transform: translateX(-6%) scaleX(.94); } 50% { transform: translateX(6%) scaleX(1.02); } }
 
 .hero-brand { display: grid; justify-items: center; text-align: center; gap: 10px; }
-.hero-brand__name { font-family: 'Cormorant Garamond', serif; font-weight: 500; color: var(--onix); font-size: clamp(34px, 4.2vw, 58px); letter-spacing: .3em; margin-right: -.3em; line-height: 1; white-space: nowrap; }
+.hero-brand__name { font-family: var(--f-logo); font-weight: 500; color: var(--onix); font-size: clamp(34px, 4.2vw, 58px); letter-spacing: .3em; margin-right: -.3em; line-height: 1; white-space: nowrap; }
 .hero-brand__name span { display: inline-block; opacity: 0; transform: translateY(14px); filter: blur(4px); animation: hlIn .9s var(--ease-out) forwards; animation-delay: calc(1.7s + var(--i) * .07s); transition: transform .35s var(--ease-spring), color .3s; }
 .hero-brand__name span:hover { transform: translateY(-4px); color: var(--vino); }
 @keyframes hlIn { to { opacity: 1; transform: none; filter: none; } }
 .hero-brand__rule { width: 64px; height: 1px; background: var(--vino); transform: scaleX(0); animation: ruleIn 1s var(--ease-out) 2.5s forwards; }
 @keyframes ruleIn { to { transform: scaleX(1); } }
 .hero-brand__desc { font-family: var(--f-body); font-weight: 600; font-size: 10.5px; letter-spacing: .38em; margin-right: -.38em; text-transform: uppercase; color: var(--onix); opacity: 0; animation: fadeUp .8s var(--ease-out) 2.7s forwards; }
-.hero-brand__motto { font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: clamp(20px, 2vw, 26px); color: var(--vino); opacity: 0; animation: fadeUp .9s var(--ease-out) 2.95s forwards, mottoBreath 6s ease-in-out 4s infinite; }
+.hero-brand__motto { font-family: var(--f-serif); font-style: italic; font-size: clamp(20px, 2vw, 26px); color: var(--vino); opacity: 0; animation: fadeUp .9s var(--ease-out) 2.95s forwards, mottoBreath 6s ease-in-out 4s infinite; }
 @keyframes fadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes mottoBreath { 50% { letter-spacing: .03em; } }
 .story__fig { height: auto; min-height: min(70vh, 600px); }
@@ -1539,7 +1539,7 @@ body, .display, .sec__title, .pcard__name, .emblem__name, .hero-brand__name { fo
 .intro__gate .brand__iso { color: #EFE9DF; width: 70px; stroke-width: 1.1; }
 .intro__enter { border-radius: 0; background: #6B1420; color: #F6F4F0; font-family: var(--f-body); font-size: 12px; letter-spacing: .28em; }
 .intro__enter i { border-left-color: #F6F4F0; }
-.intro__hint { font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: 17px; letter-spacing: .02em; text-transform: none; color: rgba(239,233,223,.75); }
+.intro__hint { font-family: var(--f-serif); font-style: italic; font-size: 17px; letter-spacing: .02em; text-transform: none; color: rgba(239,233,223,.75); }
 .intro__controls button { border-radius: 0; font-family: var(--f-body); font-size: 11px; letter-spacing: .2em; text-transform: uppercase; background: rgba(239,233,223,.1); color: #EFE9DF; border: 1px solid rgba(239,233,223,.25); }
 .intro__controls button:hover { background: rgba(239,233,223,.2); }
 /* Pagos: cada medio es un botón real */
@@ -1628,7 +1628,7 @@ button, a, .method, .wbtn, .dock__item, .chip, .size, label { touch-action: mani
 
 /* Tarjeta SF Club: el sello 10 (60 %) en marfil con letra negra para que se lea sobre el vino */
 .stamp.is-reward { background: #EFE9DF; border: 1px solid #EFE9DF; box-shadow: 0 0 0 3px rgb(239 233 223 / .18); }
-.stamp.is-reward em, .stamp.is-reward.is-on em { color: #141212; font-family: 'Josefin Sans', sans-serif; font-weight: 700; font-size: clamp(10px, 2.4vw, 13px); letter-spacing: .02em; }
+.stamp.is-reward em, .stamp.is-reward.is-on em { color: #141212; font-family: var(--f-body); font-weight: 700; font-size: clamp(10px, 2.4vw, 13px); letter-spacing: .02em; }
 .stamp.is-reward.is-on { background: #CDBEAE; border-color: #CDBEAE; }
 
 /* =========================================================
@@ -1759,7 +1759,7 @@ html[data-modo="noche"] .chat-panel__body { background-image: url("data:image/sv
 .chat-quick button span { display: inline-flex; margin-right: 2px; }
 
 /* Resultado de pago: signo elegante en vez de emoji */
-.paygo__mark { font-family: 'Cormorant Garamond', serif; font-size: 40px; line-height: 1; color: var(--vino); }
+.paygo__mark { font-family: var(--f-serif); font-size: 40px; line-height: 1; color: var(--vino); }
 
 /* Textos largos: mejor lectura */
 .story__lead, .legal__body p, .notice { text-wrap: pretty; }

@@ -56,7 +56,7 @@
         root.classList.add('en-portada', 'portada-lock');
         seda = seda || SF.seda($('canvas', el), 'portada'); seda.start(); SF.fondoSeda?.stop();
         view.querySelector('.view--inicio')?.classList.remove('catalogo-in', 'catalogo-listo');
-        scrollTo({ top: 0, behavior: 'instant' });
+        SF.irA ? SF.irA(0, { suave: false }) : scrollTo({ top: 0, behavior: 'instant' });
       },
       // La sube y muestra el catálogo con animación
       subir(animar = true) {
@@ -353,7 +353,7 @@
         direccion: `<div class="panel"><form class="form" data-address>
             <label>Dirección<input name="line1" value="${esc(a.line1 || '')}" autocomplete="address-line1"></label>
             <label>Apartamento, barrio, referencias<input name="line2" value="${esc(a.line2 || '')}" autocomplete="address-line2"></label>
-            <div class="form-row"><label>Ciudad<input name="city" value="${esc(a.city || '')}" autocomplete="address-level2"></label><label>Departamento / Estado<input name="region" value="${esc(a.region || '')}" autocomplete="address-level1"></label></div>
+            ${SF.lugar ? SF.lugar.html({ region: a.region, city: a.city }) : `<div class="form-row"><label>Ciudad<input name="city" value="${esc(a.city || '')}" autocomplete="address-level2"></label><label>Departamento / Estado<input name="region" value="${esc(a.region || '')}" autocomplete="address-level1"></label></div>`}
             <button class="btn btn--accent" style="justify-self:start">Guardar dirección</button></form></div>`,
       };
       return `
@@ -396,7 +396,7 @@
   let shown = null;
   function render(force) {
     const id = current();
-    if (id !== shown) scrollTo({ top: 0, behavior: 'instant' });
+    if (id !== shown) SF.irA ? SF.irA(0, { suave: false }) : scrollTo({ top: 0, behavior: 'instant' });
     const prev = shown;
     view.innerHTML = `<div class="view view--${id}">${views[id]()}</div>`;
     shown = id; SF.setDock(id);
@@ -441,14 +441,14 @@
   view.addEventListener('click', (e) => {
     const b = e.target.closest('[data-cat-jump]'); if (!b) return;
     const sec = $('#cat-' + b.dataset.catJump, view); if (!sec) return;
-    scrollTo({ top: sec.getBoundingClientRect().top + scrollY - 24, behavior: reduced() ? 'auto' : 'smooth' });
+    SF.irA ? SF.irA(sec, { offset: -24 }) : scrollTo({ top: sec.getBoundingClientRect().top + scrollY - 24, behavior: reduced() ? 'auto' : 'smooth' });
     SF.track?.('catalogo_seccion', { seccion: b.dataset.catJump });
   });
   // "Ver catálogo": baja suave al catálogo (sin cambiar de vista)
   view.addEventListener('click', (e) => {
     if (!e.target.closest('[data-to-catalog]')) return;
     e.preventDefault();
-    $('#catalogo', view)?.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
+    const cat = $('#catalogo', view); if (cat) SF.irA ? SF.irA(cat) : cat.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
   });
 
   /* ---------------- Interacciones ---------------- */
@@ -526,7 +526,11 @@
       SF.auth.updateProfile({ nombres, apellidos, phone: f.phone.value });
       SF.auth.setNickname(f.nickname.value).then(() => SF.toast(`Datos guardados. ${SF.auth.nick() ? '¡Listo, ' + SF.auth.nick() + '!' : ''}`)).catch(ex => SF.toast(ex.message, 'err'));
     }
-    if (f.matches('[data-address]')) { SF.auth.updateProfile({ address: { line1: f.line1.value, line2: f.line2.value, city: f.city.value, region: f.region.value } }); SF.toast('Dirección guardada'); }
+    if (f.matches('[data-address]')) {
+      const mal = SF.lugar?.revisar(f);
+      if (mal && (f.region.value || f.city.value || mal.el.value.trim())) { SF.toast(mal.msg, 'err'); mal.el.focus(); return; }
+      SF.auth.updateProfile({ address: { line1: f.line1.value, line2: f.line2.value, city: f.city.value, region: f.region.value } }); SF.toast('Dirección guardada');
+    }
   });
 
   // Mantener las vistas al día cuando cambian carrito, favoritos o sesión

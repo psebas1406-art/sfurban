@@ -132,8 +132,9 @@ SF.config = {
   },
 
   fonts: {
-    // Manual 2026: Cormorant Garamond (títulos, nombre y eslogan) + Josefin Sans (texto y etiquetas)
-    vintage: { label: 'Vintage — Cormorant Garamond + Josefin Sans', display: "'Cormorant Garamond', 'Cormorant', Georgia, serif", body: "'Josefin Sans', 'Futura', system-ui, sans-serif", serif: "'Cormorant Garamond', Georgia, serif" },
+    // Edición 2026: Bodoni Moda (títulos y acentos, alto contraste editorial) + Hanken Grotesk (texto y etiquetas).
+    // El logotipo SF URBAN conserva su Cormorant + Josefin (fuentes.css). Todas alojadas en la propia web.
+    vintage: { label: 'Editorial — Bodoni Moda + Hanken Grotesk', display: "'Bodoni Moda', Didot, 'Bodoni 72', Georgia, serif", body: "'Hanken Grotesk', 'Helvetica Neue', system-ui, sans-serif", serif: "'Bodoni Moda', Didot, 'Bodoni 72', Georgia, serif" },
     oficial: { label: 'Oficial — Unbounded + Instrument Serif + Inter', display: "'Unbounded', 'Arial Black', sans-serif", body: "'Inter', system-ui, sans-serif", serif: "'Instrument Serif', Georgia, serif" },
   },
 

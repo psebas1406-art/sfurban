@@ -88,7 +88,7 @@
   $$('[data-add]').forEach(b => b.addEventListener('click', () => {
     if (!size) {
       SF.toast('Elige una talla primero', 'err');
-      const s = $('.sizes'); s.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const s = $('.sizes'); SF.irA ? SF.irA(s, { offset: -innerHeight / 3 }) : s.scrollIntoView({ behavior: 'smooth', block: 'center' });
       s.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-8px)' }, { transform: 'translateX(8px)' }, { transform: 'translateX(0)' }], { duration: 320 });
       return;
     }

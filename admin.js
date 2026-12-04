@@ -196,8 +196,8 @@
           <button type="button" class="is-on" data-crop-mode="cover">Llenar recuadro</button>
           <button type="button" data-crop-mode="contain">Prenda completa</button>
         </div>
-        <div class="crop__stage"><div class="crop__frame" data-frame><img alt="" draggable="false" data-img><i class="crop__grid" aria-hidden="true"></i></div></div>
-        <p class="crop__hint">Arrastra la foto para moverla. Así se verá en la tienda.</p>
+        <div class="crop__stage"><div class="crop__frame" data-frame><img alt="" draggable="false" class="crop__fondo" data-fondo aria-hidden="true"><img alt="" draggable="false" data-img><i class="crop__grid" aria-hidden="true"></i></div></div>
+        <p class="crop__hint">Arrastra la foto para moverla. Así se verá en la tienda: el marco siempre queda lleno (en "Prenda completa" los bordes se rellenan con la misma foto difuminada).</p>
         <label class="crop__zoom"><span>Zoom</span><input type="range" min="0" max="1000" value="0" data-zoom aria-label="Zoom"></label>
         <div class="crop__btns">
           <button type="button" class="btn btn--sm btn--ghost" data-crop-center>Centrar</button>
@@ -206,7 +206,7 @@
         </div>
       </div>`;
       document.body.appendChild(el);
-      const frame = $('[data-frame]', el), img = $('[data-img]', el), zoom = $('[data-zoom]', el);
+      const frame = $('[data-frame]', el), img = $('[data-img]', el), fondo = $('[data-fondo]', el), zoom = $('[data-zoom]', el);
       let nw = 0, nh = 0, s = 1, x = 0, y = 0, mode = 'cover', W = 0, H = 0;
       const lim = () => { const cover = Math.max(W / nw, H / nh), contain = Math.min(W / nw, H / nh); return { cover, contain, min: (mode === 'cover' ? cover : contain * 0.6), max: cover * 4 }; };
       const clamp = () => {
@@ -221,8 +221,8 @@
       const measure = () => { const r = frame.getBoundingClientRect(); const ow = W; W = r.width; H = r.height; if (ow && W !== ow) { const k = W / ow; s *= k; x *= k; y *= k; clamp(); paint(); } };
       img.onload = () => { nw = img.naturalWidth; nh = img.naturalHeight; measure(); reset(); $('[data-crop-ok]', el).disabled = false; };
       img.onerror = () => { toast('No se pudo abrir esa foto para recortarla', true); done(allowOriginal ? 'original' : null); };
-      if (/^https?:/.test(src)) img.crossOrigin = 'anonymous';
-      img.src = src;
+      if (/^https?:/.test(src)) { img.crossOrigin = 'anonymous'; fondo.crossOrigin = 'anonymous'; }
+      img.src = src; fondo.src = src;
       const onResize = () => measure(); addEventListener('resize', onResize);
       const done = (v) => { removeEventListener('resize', onResize); el.remove(); resolve(v); };
 
@@ -248,6 +248,13 @@
         if (e.target.closest('[data-crop-ok]')) {
           const c = document.createElement('canvas'); c.width = CROP_W; c.height = CROP_H;
           const k = CROP_W / W, ctx = c.getContext('2d'); ctx.imageSmoothingQuality = 'high';
+          // Si la foto no llena el marco, los bordes se rellenan con ella misma ampliada y difuminada (nunca quedan huecos)
+          if (nw * s < W - .5 || nh * s < H - .5) {
+            const cv = Math.max(CROP_W / nw, CROP_H / nh) * 1.12;
+            ctx.filter = 'blur(42px) saturate(1.05)';
+            ctx.drawImage(img, (CROP_W - nw * cv) / 2, (CROP_H - nh * cv) / 2, nw * cv, nh * cv);
+            ctx.filter = 'none';
+          }
           ctx.drawImage(img, x * k, y * k, nw * s * k, nh * s * k);
           try {
             const blob = await new Promise((res, rej) => { try { c.toBlob(res, 'image/webp', 0.88); } catch (ex) { rej(ex); } });

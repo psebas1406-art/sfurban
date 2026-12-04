@@ -37,10 +37,7 @@
             <div class="form" style="gap:12px">
               <label>Dirección<input name="line1" autocomplete="address-line1" value="${esc(a.line1 || '')}" required></label>
               <label>Apartamento, barrio, referencias <span class="muted">(opcional)</span><input name="line2" autocomplete="address-line2" value="${esc(a.line2 || '')}"></label>
-              <div class="form-row">
-                <label>Ciudad<input name="city" autocomplete="address-level2" value="${esc(a.city || '')}" required></label>
-                <label>Departamento / Estado<input name="region" autocomplete="address-level1" value="${esc(a.region || '')}" required></label>
-              </div>
+              ${SF.lugar.html({ region: a.region, city: a.city })}
               <label>Notas del pedido <span class="muted">(opcional)</span><textarea name="notes"></textarea></label>
               ${u.id ? '<label class="check"><input type="checkbox" name="save"> Guardar esta dirección en mi cuenta para próximas compras (opcional)</label>' : ''}
               <p class="legal-note">Usamos estos datos solo para entregarte el pedido y contactarte sobre él.</p>
@@ -87,6 +84,8 @@
     e.preventDefault(); const f = e.target; const err = $('[data-error]'); err.textContent = '';
     const bad = [...f.querySelectorAll('input[required]:not([type=checkbox]), textarea[required]')].find(i => !i.value.trim());
     if (bad) { err.textContent = 'Completa los campos obligatorios.'; bad.focus(); return; }
+    const lugarMal = SF.lugar.revisar(f);
+    if (lugarMal) { err.textContent = lugarMal.msg; lugarMal.el.focus(); return; }
     const d = Object.fromEntries(new FormData(f));
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(d.email)) { err.textContent = 'Revisa el correo.'; f.email.focus(); return; }
     if (!d.payment) { err.textContent = 'Elige cómo quieres pagar.'; f.querySelector('[name="payment"]:not(:disabled)')?.focus(); return; }
@@ -124,7 +123,7 @@
         </div>
       </div>`;
     $('[data-reg]')?.addEventListener('click', () => SF.openAuth('register'));
-    scrollTo({ top: 0, behavior: 'smooth' });
+    SF.irA ? SF.irA(0) : scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   // Lleva a Wompi. Si algo falla, el pedido sigue reservado y se puede reintentar.
@@ -140,7 +139,7 @@
           <a class="btn btn--ghost" href="index.html#perfil">Ver mis pedidos</a>
         </div>
       </div>`;
-    scrollTo({ top: 0, behavior: 'smooth' });
+    SF.irA ? SF.irA(0) : scrollTo({ top: 0, behavior: 'smooth' });
     const fail = (msg) => {
       $('.paygo').innerHTML = '<span class="paygo__mark">!</span>';
       $('[data-paymsg]').innerHTML = `${esc(msg)} Tu pedido <b>${esc(order.number)}</b> quedó reservado: puedes pagarlo ahora o más tarde desde <b>Perfil → Pedidos</b>.`;
