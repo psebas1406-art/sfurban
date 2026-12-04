@@ -1910,12 +1910,16 @@
       d.features = d.features.map((x, i) => ({ ...x, title: $(`[data-ftitle="${i}"]`, el)?.value.trim() ?? x.title, text: $(`[data-ftext="${i}"]`, el)?.value.trim() ?? x.text }));
     }
 
+    // Foto del formulario al abrir: si al cerrar no cambió nada, se cierra sin preguntar
+    collect(); const inicial = JSON.stringify(d);
+    const sinCambios = () => { collect(); return JSON.stringify(d) === inicial; };
+
     form.name.addEventListener('input', () => { if (!slugTouched) form.slug.value = slugify(form.name.value); });
     form.slug.addEventListener('input', () => { slugTouched = true; });
 
     el.addEventListener('click', async (e) => {
       const t = e.target;
-      if (t === el || t.closest('[data-close]')) { if (await ask('¿Cerrar sin guardar los cambios?', 'Cerrar sin guardar')) close(); return; }
+      if (t === el || t.closest('[data-close]')) { if (sinCambios() || await ask('¿Cerrar sin guardar los cambios?', 'Cerrar sin guardar')) close(); return; }
       if (t.closest('[data-add-size]')) { collect(); d.sizes.push(''); redraw('[data-stock]', stockRows()); $$('[data-size]', el).pop().focus(); }
       if (t.closest('[data-rm-size]')) { collect(); const i = +t.closest('[data-rm-size]').dataset.rmSize; const s = d.sizes[i]; d.sizes.splice(i, 1); delete d.stock[s]; redraw('[data-stock]', stockRows()); }
       if (t.closest('[data-add-color]')) { collect(); d.colors.push({ name: '', hex: '#ffffff' }); redraw('[data-colors]', colorRows()); }

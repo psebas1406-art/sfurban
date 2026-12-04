@@ -402,7 +402,10 @@ th { background: var(--bg-2); color: var(--ink-soft); font-weight: 600; position
 
 /* botón + con acciones que suben */
 .wrap { padding-bottom: 140px; }
-.fab { position: fixed; right: max(18px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); z-index: 55; display: grid; justify-items: end; }
+/* La caja del botón "+" mide lo mismo que su menú oculto: no debe robar los clics de lo que
+   hay debajo (Editar todo, precios, tallas…). Solo reciben clics el botón y el menú abierto. */
+.fab { position: fixed; right: max(18px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); z-index: 55; display: grid; justify-items: end; pointer-events: none; }
+.fab__btn { pointer-events: auto; }
 .fab__scrim { position: fixed; inset: 0; background: rgba(0,0,0,.45); opacity: 0; pointer-events: none; transition: opacity .3s; }
 .fab.is-open .fab__scrim { opacity: 1; pointer-events: auto; }
 .fab__btn { position: relative; width: 60px; height: 60px; border-radius: 22px; display: grid; place-items: center; color: var(--ink); cursor: pointer;
