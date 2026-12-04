@@ -93,6 +93,8 @@
   const saveSession = (s) => { session = s; try { s ? localStorage.setItem(SESSION, JSON.stringify(s)) : localStorage.removeItem(SESSION); } catch {} };
 
   async function authCall(grant, body) {
+    // Entrar con contraseña exige la verificación anti-bots (renovar la sesión no)
+    if (grant === 'password' && SF.captcha) body = await SF.captcha.body(body);
     const r = await fetch(`${cfg.url}/auth/v1/token?grant_type=${grant}`, {
       method: 'POST', headers: { apikey: cfg.anonKey, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
     });
@@ -259,6 +261,7 @@
 
   /* ---------------- Pantalla de ingreso ---------------- */
   function showLogin(msg = '') {
+    SF.captcha?.warm(); // precarga la verificación anti-bots para que "Entrar" sea rápido
     app.innerHTML = `
     <section class="login">
       <form class="login__box" data-login>

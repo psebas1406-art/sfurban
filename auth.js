@@ -15,6 +15,8 @@
   SF.db.kv.del('session'); // sesión del modo demo anterior (ya no se usa)
 
   const authHeaders = { apikey: cfg.anonKey, 'Content-Type': 'application/json' };
+  // Verificación anti-bots (hCaptcha) que Supabase exige al entrar, registrarse o recuperar clave
+  const captchaBody = (data) => SF.captcha ? SF.captcha.body(data) : data;
   const site = () => location.origin + location.pathname.replace(/[^/]*$/, '') + 'index.html';
 
   // Traduce los errores de Supabase a mensajes claros
@@ -200,7 +202,7 @@
       phone = SF.auth.cleanPhone(phone);
       const r = await fetch(`${cfg.url}/auth/v1/signup?redirect_to=${encodeURIComponent(site())}`, {
         method: 'POST', headers: authHeaders,
-        body: JSON.stringify({ email, password, data: { first_name: nombres, last_name: apellidos, name, marketing: !!marketing, whatsapp: !!whatsapp, phone } }),
+        body: JSON.stringify(await captchaBody({ email, password, data: { first_name: nombres, last_name: apellidos, name, marketing: !!marketing, whatsapp: !!whatsapp, phone } })),
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(niceError(j, 'No se pudo crear la cuenta.'));
@@ -229,7 +231,7 @@
     async login({ email, password }) {
       email = (email || '').trim().toLowerCase();
       if (!emailOk(email) || !password) throw new Error('Escribe tu correo y tu contraseña.');
-      const r = await fetch(`${cfg.url}/auth/v1/token?grant_type=password`, { method: 'POST', headers: authHeaders, body: JSON.stringify({ email, password }) });
+      const r = await fetch(`${cfg.url}/auth/v1/token?grant_type=password`, { method: 'POST', headers: authHeaders, body: JSON.stringify(await captchaBody({ email, password })) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(niceError(j, 'Correo o contraseña incorrectos.'));
       saveSession(j);
@@ -417,7 +419,7 @@
     async requestReset(email) {
       email = (email || '').trim().toLowerCase();
       if (!emailOk(email)) throw new Error('Escribe un correo válido.');
-      const r = await fetch(`${cfg.url}/auth/v1/recover?redirect_to=${encodeURIComponent(site())}`, { method: 'POST', headers: authHeaders, body: JSON.stringify({ email }) });
+      const r = await fetch(`${cfg.url}/auth/v1/recover?redirect_to=${encodeURIComponent(site())}`, { method: 'POST', headers: authHeaders, body: JSON.stringify(await captchaBody({ email })) });
       if (!r.ok && r.status === 429) throw new Error('Demasiados intentos. Espera unos minutos.');
       SF.track('password_reset_requested');
       return true;

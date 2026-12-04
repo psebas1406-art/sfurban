@@ -12,6 +12,9 @@ if (window.top !== window.self && !/^(localhost|127\.0\.0\.1)$/.test(location.ho
 }
 
 SF.config = {
+  // Verificación anti-bots (hCaptcha) que pide Supabase al entrar, registrarse o recuperar la clave.
+  // "siteKey" es PÚBLICA (dashboard.hcaptcha.com → Sites). La "secret" va SOLO en Supabase.
+  captcha: { siteKey: '8a4cc764-092e-411e-a1b2-ab968f0688f8' },
   brand: {
     name: 'SF Urban',
     handle: 'sfurban',
