@@ -327,6 +327,7 @@
     <div class="drawer" data-drawer hidden>
       <div class="drawer__scrim" data-menu-close></div>
       <nav class="drawer__panel glass" id="adminMenu" aria-label="Menú del panel">
+        ${SF.seda && SF.disenoPortada ? '<div class="drawer__seda" aria-hidden="true"><canvas></canvas><span class="seda-grano"></span></div>' : ''}
         <div class="drawer__head">
           <div class="top__brand">${BAG}<div><span class="top__kicker">Panel</span><h1>SF URBAN</h1></div></div>
           <button class="glass-btn glass-btn--sm" data-menu-close aria-label="Cerrar menú">${IC.close}</button>
@@ -362,8 +363,15 @@
 
     // Menú lateral (≡)
     const drawer = $('[data-drawer]'), openBtn = $('[data-menu-open]');
-    const openMenu = () => { drawer.hidden = false; requestAnimationFrame(() => drawer.classList.add('is-open')); openBtn.setAttribute('aria-expanded', 'true'); setTimeout(() => $('.drawer__item.is-on', drawer)?.focus(), 80); };
-    const closeMenu = () => { drawer.classList.remove('is-open'); openBtn.setAttribute('aria-expanded', 'false'); setTimeout(() => { if (!drawer.classList.contains('is-open')) drawer.hidden = true; }, 380); };
+    // Menú en seda ónix con olas vino (como Ajustes de la tienda); la tela solo se mueve con el menú abierto
+    let menuSeda = null;
+    const sedaMenu = (on) => {
+      const c = $('.drawer__seda canvas', drawer); if (!c) return;
+      if (on) { menuSeda = menuSeda || SF.seda(c, 'ajustes'); menuSeda.start(); }
+      else setTimeout(() => { if (!drawer.classList.contains('is-open')) menuSeda?.stop(); }, 600);
+    };
+    const openMenu = () => { drawer.hidden = false; sedaMenu(true); requestAnimationFrame(() => drawer.classList.add('is-open')); openBtn.setAttribute('aria-expanded', 'true'); setTimeout(() => $('.drawer__item.is-on', drawer)?.focus(), 80); };
+    const closeMenu = () => { drawer.classList.remove('is-open'); sedaMenu(false); openBtn.setAttribute('aria-expanded', 'false'); setTimeout(() => { if (!drawer.classList.contains('is-open')) drawer.hidden = true; }, 380); };
     openBtn.onclick = openMenu;
     drawer.addEventListener('click', (e) => {
       if (e.target.closest('[data-menu-close]')) closeMenu();
@@ -410,6 +418,8 @@
         api(`events?select=type,user_id,anon_id,path,data,created_at&created_at=gte.${since}&order=created_at.desc&limit=10000`).catch(() => []),
         api('account_activity?select=*&order=created_at.desc&limit=1000').catch(() => []),
       ]);
+      // Lo que ya existe al abrir el panel NO se anuncia como compra nueva (ni siquiera lo oculto por "Restablecer")
+      if (!st.loaded) markNotified(st.orders);
       // "Restablecer" del panel: solo se muestra lo creado después de cada fecha de corte
       st.cuts = {};
       try { (await api('panel_cortes?select=categoria,desde')).forEach(c => { st.cuts[c.categoria] = c.desde; }); } catch {}
@@ -432,6 +442,8 @@
   function render() {
     const v = $('[data-view]'); if (!v || !st.loaded) return;
     const views = { resumen, ventas, inventario: inventory, pedidos: orders, clientes, consentimientos: consents };
+    // Las piezas entran animadas al llegar a un apartado; si solo se repinta el mismo (buscador, filtros) no
+    if (SF.aparecer) { SF.aparecer.quieto = st._apTab === st.tab; st._apTab = st.tab; setTimeout(() => { SF.aparecer.quieto = false; }); }
     v.innerHTML = views[st.tab]();
     bindCharts(v);
   }
@@ -1269,20 +1281,49 @@
     watchTimer = setInterval(checkNewOrders, 40000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) checkNewOrders(); });
   }
+  /* Avisos de compra: SOLO compras reales y una sola vez por pedido.
+     - Real = pagada (pagado / enviado / entregado) o, si algún día se activan, contra entrega / efectivo.
+       Un pedido que se queda "pendiente de pago" (abrió Wompi y no pagó) NO avisa.
+     - Cada pedido avisado se recuerda en este dispositivo, así que no se repite al recargar,
+       al volver a la pestaña ni después de "Restablecer". */
+  const NOTIFIED_KEY = 'sf-admin-avisadas';
+  const notified = (() => { try { return new Set(JSON.parse(localStorage.getItem(NOTIFIED_KEY) || '[]')); } catch { return new Set(); } })();
+  function markNotified(list) {
+    list.forEach(o => notified.add(o.id));
+    try { localStorage.setItem(NOTIFIED_KEY, JSON.stringify([...notified].slice(-500))); } catch {}
+  }
+  const isRealSale = (o) => isPaid(o) || (['contraentrega', 'efectivo'].includes(o.payment_method) && !['cancelled', 'refunded'].includes(o.status));
+  let checking = false;
   async function checkNewOrders() {
-    if (!session) return;
-    const newest = st.orders.reduce((m, o) => (o.created_at > m ? o.created_at : m), '1970-01-01T00:00:00Z');
-    let fresh = [];
-    try { fresh = await api(`orders?select=*&created_at=gt.${encodeURIComponent(newest)}&order=created_at.asc`); } catch { return; }
-    if (!fresh.length) return;
-    fresh.forEach(o => st.orders.unshift(o));
-    try { st.products = await api('products?select=*&order=sort.asc,created_at.asc'); } catch {}
-    updateBuyBadge(); render();
-    chime();
-    if ('Notification' in window && Notification.permission === 'granted') {
-      fresh.forEach(o => { try { new Notification('Nueva compra en SF Urban', { body: `${o.customer?.name || 'Cliente'} · ${money(o.total)} · ${payLabel(o.payment_method)}`, icon: LOGO, tag: o.id }); } catch {} });
-    }
-    newOrderPopup(fresh[fresh.length - 1], fresh.length);
+    if (!session || !st.loaded || checking) return;
+    checking = true;
+    try {
+      // Últimos 3 días: cubre pedidos nuevos y pedidos que acaban de pagarse
+      const since = new Date(Date.now() - 3 * 864e5).toISOString();
+      let recent = [];
+      try { recent = await api(`orders?select=*&created_at=gte.${encodeURIComponent(since)}&order=created_at.asc`); } catch { return; }
+      const cut = st.cuts?.pedidos ? new Date(st.cuts.pedidos).getTime() : 0;
+      let changed = false;
+      for (const o of recent) {
+        if (new Date(o.created_at).getTime() <= cut) continue; // oculto por "Restablecer"
+        const cur = st.orders.find(x => x.id === o.id);
+        if (!cur) { st.orders.unshift(o); changed = true; }
+        else if (cur.status !== o.status || JSON.stringify(cur.payment_info) !== JSON.stringify(o.payment_info)) { Object.assign(cur, o); changed = true; }
+      }
+      const toAnnounce = recent.filter(o => isRealSale(o) && !notified.has(o.id) && new Date(o.created_at).getTime() > cut);
+      if (changed || toAnnounce.length) {
+        st.orders.sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
+        try { st.products = await api('products?select=*&order=sort.asc,created_at.asc'); } catch {}
+        updateBuyBadge(); render();
+      }
+      if (!toAnnounce.length) return;
+      markNotified(toAnnounce);
+      chime();
+      if ('Notification' in window && Notification.permission === 'granted') {
+        toAnnounce.forEach(o => { try { new Notification('Nueva compra en SF Urban', { body: `${o.customer?.name || 'Cliente'} · ${money(o.total)} · ${PAY_STATE[o.status]?.[1] || ''} · ${payLabel(o.payment_method)}`, icon: LOGO, tag: o.id }); } catch {} });
+      }
+      newOrderPopup(toAnnounce[toAnnounce.length - 1], toAnnounce.length);
+    } finally { checking = false; }
   }
   function newOrderPopup(o, count) {
     $('.newbuy')?.remove();

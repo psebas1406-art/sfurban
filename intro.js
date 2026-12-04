@@ -74,6 +74,14 @@
       clearTimeout(stallTimer);
       try { sessionStorage.setItem('sf-intro', '1'); } catch {}
       gate.hidden = true; ctr.hidden = true;
+      // Diseño "portada": el video se desvanece y se funde con la portada que está debajo
+      if (SF.disenoPortada && document.querySelector('.portada:not([hidden])') && !reduce) {
+        el.classList.add('is-blend');
+        const fadeB = setInterval(() => { v.volume = Math.max(0, v.volume - 0.06); if (v.volume <= 0) { clearInterval(fadeB); v.pause(); } }, 60);
+        root.classList.add('intro-reveal'); onDone(true);
+        await wait(1600); clearInterval(fadeB);
+        finish(); return;
+      }
       el.classList.add('is-logo');
       // Baja el volumen suavemente en vez de cortar
       const fade = setInterval(() => { v.volume = Math.max(0, v.volume - 0.1); if (v.volume <= 0) { clearInterval(fade); v.pause(); } }, 50);

@@ -88,6 +88,12 @@ SF.config = {
   // El original sin comprimir queda en videos/sf-urban-intro-original.mp4 (no se sube).
   intro: { enabled: true, video: 'sf-urban-intro-web.mp4', videoMovil: 'sf-urban-intro-movil.mp4' }, // celulares: 720p, ~3 MB
 
+  // Diseño del inicio (prueba):
+  //   'portada' = portada de seda ónix y vino a pantalla completa + "Ver catálogo" (nuevo)
+  //   'clasico' = el diseño anterior (historia + bolsa grande).
+  // Para comparar sin cambiar nada: index.html?diseno=clasico  o  ?diseno=portada
+  diseno: 'portada',
+
   // Moneda / formato de precios (TODO: confirmar país)
   currency: { code: 'COP', locale: 'es-CO', decimals: 0 },
 

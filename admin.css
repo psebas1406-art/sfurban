@@ -638,3 +638,156 @@ body, h1, h2, h3, .kpi__value { font-variant-numeric: lining-nums; font-feature-
 .img__play { position: absolute; left: 50%; top: 42%; width: 34px; height: 34px; transform: translate(-50%, -50%); border-radius: 50%; background: rgba(20,18,18,.6); pointer-events: none; }
 .img__play::after { content: ''; position: absolute; left: 13px; top: 10px; border-style: solid; border-width: 7px 0 7px 11px; border-color: transparent transparent transparent #fff; }
 .img--video .img__tools { justify-content: flex-end; }
+
+/* =====================================================================
+   DISEÑO "PORTADA" EN EL PANEL (seda.js pone html.d-portada).
+   Fondo: la misma seda ónix con olas vino de la portada de la tienda.
+   Tarjetas de marfil con textura y esquinas suaves, botones con brillo,
+   todo entra animado. Con diseno: 'clasico' en config.js vuelve a lo anterior.
+   ===================================================================== */
+.fondo-seda { display: none; }
+html.d-portada { background: #141212; }
+html.d-portada body { background: transparent; }
+html.d-portada .fondo-seda { display: block; position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+.fondo-seda canvas, .drawer__seda canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.seda--plano { background: radial-gradient(120% 90% at 20% 10%, var(--seda-a), var(--seda-b)); }
+.seda--plano canvas { display: none; }
+.seda-grano { position: absolute; inset: 0; pointer-events: none; opacity: .07; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+
+/* Texturas que se repiten */
+html.d-portada {
+  --grano: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .45 0 0 0 0 .42 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --tela: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='h'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9 .05' numOctaves='2' seed='3'/%3E%3CfeColorMatrix values='0 0 0 0 .08 0 0 0 0 .07 0 0 0 0 .07 0 0 0 .2 0'/%3E%3C/filter%3E%3Cfilter id='v'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.05 .9' numOctaves='2' seed='8'/%3E%3CfeColorMatrix values='0 0 0 0 .08 0 0 0 0 .07 0 0 0 0 .07 0 0 0 .16 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23h)'/%3E%3Crect width='100%25' height='100%25' filter='url(%23v)' opacity='.8'/%3E%3C/svg%3E");
+}
+
+/* ---------- Sobre la seda oscura: textos en marfil ---------- */
+html.d-portada .top, html.d-portada .wrap {
+  --ink: #EFE9DF; --ink-soft: #CDBEAE; --muted: #A89A8E; --line: rgba(239,233,223,.18); --bg: rgba(20,18,18,.35); --bg-3: rgba(239,233,223,.08);
+  color: #EFE9DF; }
+html.d-portada .wrap .serif { color: #E7A0A8; }
+html.d-portada .wrap .linkbtn { color: #E7A0A8; }
+
+/* Tarjetas: marfil con textura de tela (vuelven los colores claros adentro) */
+html.d-portada :is(.wrap, .login) :is(.card, .kpi, .prow, .crow, .buy, .order, .group, .tema, .ajuste__row, .empty, .tbl-wrap, .wipe__item, .wipe__rrow, .wipe__info, .notifybox, .warnbox, .ship-mail),
+html.d-portada .login__box {
+  --ink: #141212; --ink-soft: #5E534C; --muted: #8A7E75; --line: rgba(20,18,18,.12); --bg: #EFE9DF; --bg-2: #F6F4F0; --bg-3: #E8E0D5;
+  color: #141212; border-radius: 14px !important; border: 1px solid rgba(255,255,255,.5);
+  background-color: #F4EFE7;
+  background-image: linear-gradient(160deg, rgba(255,255,255,.7), rgba(255,255,255,.1) 40%, rgba(255,255,255,.35) 62%, rgba(255,255,255,.1) 80%), var(--tela);
+  background-size: 100% 100%, 180px 180px; background-blend-mode: normal, soft-light;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.7), 0 22px 46px -26px rgba(0,0,0,.85), 0 2px 8px rgba(0,0,0,.18); }
+html.d-portada .wrap :is(.card, .kpi, .prow, .crow, .buy, .tema, .ajuste__row, .empty) .serif { color: #6B1420; }
+html.d-portada .wrap :is(.card, .kpi, .prow, .crow, .buy, .tema, .ajuste__row, .empty) .linkbtn { color: #6B1420; }
+html.d-portada .wrap .empty { color: #5E534C; border-style: solid; font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: 19px; }
+html.d-portada .wrap .tbl-wrap { overflow-x: auto; }
+html.d-portada .wrap th { background: #EDE6DB; }
+html.d-portada .wrap .kpi { transition: transform .35s cubic-bezier(.22,1,.36,1), box-shadow .35s; }
+html.d-portada .wrap :is(.kpi, .crow, .prow):hover { transform: translateY(-2px); box-shadow: inset 0 1px 0 rgba(255,255,255,.7), 0 28px 50px -26px rgba(0,0,0,.9), 0 0 0 1px rgba(160,48,60,.35); }
+html.d-portada .wrap .prow__img, html.d-portada .wrap .img { border-radius: 10px; }
+html.d-portada .wrap .kpi__label { color: #6B1420; }
+
+/* ---------- Barra de arriba: sin marco, integrada a la seda ---------- */
+html.d-portada .top { background: linear-gradient(180deg, rgba(14,12,12,.94), rgba(14,12,12,.82) 62%, rgba(14,12,12,0)) !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important; border-bottom: 0; padding-bottom: 22px; }
+html.d-portada .top .glass-btn, html.d-portada .top__buys { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: transparent !important; border-color: transparent !important; box-shadow: none !important; color: #EFE9DF; border-radius: 12px !important; transition: color .25s, transform .25s cubic-bezier(.34,1.56,.64,1); }
+html.d-portada .top .glass-btn:hover, html.d-portada .top__buys:hover { color: #E7A0A8; }
+html.d-portada .top__buys.has-new { color: #E7A0A8; box-shadow: 0 0 0 1px rgba(231,160,168,.45), 0 0 18px rgba(160,48,60,.45) !important; }
+html.d-portada .top__kicker { color: #E7A0A8; }
+html.d-portada .top__brand h1 { color: #F6F4F0; }
+html.d-portada .top .tbag { color: #E7A0A8; }
+
+/* ---------- Botones: textura, esquinas suaves, brillo al pasar y destello al tocar ---------- */
+html.d-portada :is(.btn, .chipbtn, .seg, .x, .fab__btn, .fab__ic, .fab__label, .toast, .input, .select, .textarea, .sheet__panel, .ask__box, .crop__panel) { border-radius: 10px !important; }
+html.d-portada :is(.btn, .chipbtn, .seg button, .x) {
+  position: relative; overflow: hidden; isolation: isolate;
+  background-image: linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,0) 55%, rgba(0,0,0,.05)), var(--grano);
+  background-size: 100% 100%, 120px 120px; transition: background-color .2s, border-color .2s, color .2s, transform .2s; }
+html.d-portada .seg button { border-radius: 8px !important; }
+html.d-portada .seg { padding: 3px; }
+html.d-portada :is(.btn, .chipbtn, .seg button)::after {
+  content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; border-radius: inherit;
+  background: linear-gradient(105deg, transparent 35%, rgba(255,255,255,.42) 50%, transparent 65%); transform: translateX(-120%); }
+html.d-portada :is(.btn, .chipbtn, .seg button):not(:disabled):hover::after { transition: transform .8s cubic-bezier(.22,1,.36,1); transform: translateX(120%); }
+html.d-portada :is(.btn, .chipbtn, .x):active { transform: scale(.97); }
+html.d-portada .btn--accent, html.d-portada .btn--buys { box-shadow: 0 10px 22px -14px rgba(107,20,32,.9), inset 0 1px 0 rgba(255,255,255,.18); }
+/* botones sueltos sobre la seda (fuera de las tarjetas) */
+html.d-portada .wrap .btn:not(.btn--accent):not(.btn--wa):not(.btn--buys):not(.btn--danger-solid) { background-color: rgba(20,18,18,.38); border-color: rgba(239,233,223,.28); color: #EFE9DF; }
+html.d-portada .wrap .btn:not(.btn--accent):not(.btn--wa):not(.btn--buys):not(.btn--danger-solid):hover { border-color: #E7A0A8; color: #E7A0A8; }
+html.d-portada .wrap .chipbtn { background-color: rgba(20,18,18,.38); border-color: rgba(239,233,223,.24); color: #CDBEAE; }
+html.d-portada .wrap .chipbtn:hover { color: #EFE9DF; border-color: rgba(231,160,168,.6); }
+html.d-portada .wrap .seg { background: rgba(20,18,18,.4); border-color: rgba(239,233,223,.2); }
+html.d-portada .wrap .seg button { color: #CDBEAE; }
+/* …y dentro de las tarjetas vuelven a ser claros */
+html.d-portada .wrap :is(.card, .kpi, .prow, .crow, .buy, .order, .group, .tema, .ajuste__row) .btn:not(.btn--accent):not(.btn--wa):not(.btn--buys):not(.btn--danger-solid) { background-color: transparent; border-color: rgba(20,18,18,.22); color: #141212; }
+html.d-portada .wrap :is(.card, .kpi, .prow, .crow, .buy, .order, .group, .tema, .ajuste__row) .btn:not(.btn--accent):not(.btn--wa):not(.btn--buys):not(.btn--danger-solid):hover { border-color: #6B1420; color: #6B1420; }
+html.d-portada .wrap :is(.card, .buy, .order, .group) .chipbtn { background-color: transparent; border-color: rgba(20,18,18,.14); color: #5E534C; }
+html.d-portada .wrap :is(.card, .buy, .order, .group) .seg { background: #EFE9DF; border-color: rgba(20,18,18,.12); }
+html.d-portada .wrap :is(.card, .buy, .order, .group) .seg button { color: #5E534C; }
+html.d-portada .wrap .input, html.d-portada .wrap .select, html.d-portada .wrap .textarea { background-color: rgba(251,250,247,.96); color: #141212; border-color: rgba(20,18,18,.12); }
+html.d-portada .wrap .input::placeholder { color: #8A7E75; }
+html.d-portada .chip, html.d-portada .paystate, html.d-portada .paymethod, html.d-portada .tag-admin, html.d-portada .buy-new { border-radius: 999px !important; }
+
+/* destello al tocar: un resplandor que nace donde se tocó */
+html.d-portada .brilla { animation: brillaHalo .7s cubic-bezier(.22,1,.36,1); }
+html.d-portada .brilla::before { content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none; border-radius: inherit;
+  background: radial-gradient(circle at var(--bx, 50%) var(--by, 50%), rgba(255,255,255,.75), rgba(231,160,168,.35) 30%, transparent 62%);
+  animation: brillaOnda .7s cubic-bezier(.22,1,.36,1) forwards; }
+html.d-portada :is(.glass-btn, .drawer__item, .drawer__danger, .crow, .fab__btn, .ajuste__row) { position: relative; }
+html.d-portada :is(.drawer__item, .drawer__danger, .crow, .ajuste__row) { overflow: hidden; }
+@keyframes brillaOnda { from { opacity: 1; transform: scale(.3); } to { opacity: 0; transform: scale(1.8); } }
+@keyframes brillaHalo { 0% { box-shadow: 0 0 0 0 rgb(160 48 60 / .45); } 100% { box-shadow: 0 0 0 10px rgb(160 48 60 / 0); } }
+
+/* ---------- Todo aparece al llegar (seda.js marca las piezas) ---------- */
+html.d-portada .ap { opacity: 0; transform: translateY(30px) scale(.985); filter: blur(5px);
+  transition: opacity .9s cubic-bezier(.22,1,.36,1), transform 1.05s cubic-bezier(.22,1,.36,1), filter .9s; transition-delay: var(--ap-d, 0ms); }
+html.d-portada .ap.is-vis { opacity: 1; transform: none; filter: none; }
+
+/* ---------- Ingreso: la tarjeta flota sobre la seda ---------- */
+html.d-portada .login { background: radial-gradient(55% 45% at 50% 45%, rgba(10,8,8,.45), transparent 75%); }
+html.d-portada .login__box { padding: 32px 26px 26px; animation: loginEntra 1s cubic-bezier(.22,1,.36,1) both; }
+@keyframes loginEntra { from { opacity: 0; transform: translateY(26px) scale(.98); filter: blur(6px); } }
+
+/* ---------- Menú ≡: seda ónix con olas vino (como Ajustes de la tienda) ---------- */
+html.d-portada .drawer__panel { background: #141212 !important; border: 1px solid rgba(239,233,223,.12) !important; border-radius: 18px !important;
+  box-shadow: 0 30px 70px -20px rgba(0,0,0,.9) !important; isolation: isolate;
+  --ink: #EFE9DF; --ink-soft: #CDBEAE; --muted: #A89A8E; color: #EFE9DF; }
+.drawer__seda { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.drawer__seda::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(14,12,12,.55), rgba(14,12,12,.2) 55%, rgba(14,12,12,0)); }
+html.d-portada .drawer__head { border-bottom-color: rgba(239,233,223,.12); }
+html.d-portada .drawer__head h1 { color: #F6F4F0; }
+html.d-portada .drawer__head .tbag, html.d-portada .drawer__head .top__kicker { color: #E7A0A8; }
+html.d-portada .drawer .glass-btn { background: rgba(239,233,223,.08) !important; border-color: rgba(239,233,223,.16) !important; color: #EFE9DF; box-shadow: none !important; border-radius: 12px !important; }
+html.d-portada .drawer__item { color: #CDBEAE; border-radius: 12px; }
+html.d-portada .drawer__item:hover { background: rgba(239,233,223,.07); color: #F6F4F0; }
+html.d-portada .drawer__item.is-on { color: #F6F4F0; border-left: 0; background: linear-gradient(90deg, rgba(160,48,60,.5), rgba(107,20,32,.18)); box-shadow: inset 0 0 0 1px rgba(231,160,168,.25), inset 0 1px 0 rgba(255,255,255,.12); }
+html.d-portada .drawer__item.is-on svg { color: #E7A0A8; }
+html.d-portada .drawer__foot { border-top-color: rgba(239,233,223,.12); }
+html.d-portada .drawer__who { color: #A89A8E; }
+html.d-portada .drawer__reset, html.d-portada .drawer__danger { color: #E7A0A8 !important; border-radius: 12px; }
+html.d-portada .drawer__reset:hover { background: rgba(160,48,60,.18) !important; }
+html.d-portada .drawer__scrim, html.d-portada .fab__scrim { background: rgba(8,6,6,.55); }
+
+/* ---------- Botón + y sus acciones: marfil con textura ---------- */
+html.d-portada .fab__btn, html.d-portada .fab__ic {
+  background: rgba(246,244,240,.96) !important; background-image: linear-gradient(180deg, rgba(255,255,255,.6), rgba(255,255,255,0) 60%), var(--tela) !important;
+  border: 1px solid rgba(255,255,255,.6) !important; color: #141212;
+  box-shadow: inset 0 1px 0 #fff, 0 16px 34px -14px rgba(0,0,0,.9) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html.d-portada .fab__btn { border-radius: 18px !important; }
+html.d-portada .fab__ic { border-radius: 14px !important; }
+html.d-portada .fab.is-open .fab__btn { background: #6B1420 !important; color: #F6F4F0; border-color: #A0303C !important; }
+html.d-portada .fab__label { background: rgba(246,244,240,.96); box-shadow: 0 10px 24px -12px rgba(0,0,0,.9); }
+
+/* ---------- Ventanas (editor, compras, ajustes): marfil con textura ---------- */
+html.d-portada .sheet { background: rgba(8,6,6,.55); }
+html.d-portada .sheet__panel { border-radius: 18px 0 0 18px !important; background-color: #EFE9DF; background-image: var(--tela); background-size: 180px 180px; box-shadow: -30px 0 70px -30px rgba(0,0,0,.9); }
+html.d-portada .sheet__head { background: rgba(239,233,223,.92); }
+html.d-portada .sheet :is(.group, .card, .kpi, .buy, .tema, .ajuste__row, .wipe__item, .wipe__rrow, .wipe__info, .empty, .ship-mail, .ship) { border-radius: 14px !important; }
+html.d-portada .ask { background: rgba(8,6,6,.55); }
+html.d-portada .ask__box { border-radius: 18px !important; background-image: var(--tela); background-size: 180px 180px; }
+html.d-portada .toast { border-radius: 12px !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  html.d-portada .ap { opacity: 1 !important; transform: none !important; filter: none !important; transition: none !important; }
+  html.d-portada .login__box { animation: none; }
+}

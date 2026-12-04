@@ -8,11 +8,98 @@
   SF.mountLayout();
 
   const app = $('[data-app]'), view = $('[data-view]');
+  const historia = {
+    lead: 'Todo comienza con una idea y las mismas ganas de salir adelante, crecer y construir algo propio. Un sueño compartido que hoy empieza a convertirse en realidad gracias al esfuerzo, la dedicación y la ilusión de llegar lejos.',
+    sub: 'Así nace <strong>SF Urban</strong>, un proyecto que lleva nuestra esencia y el reflejo de nuestros sueños, con el propósito de ofrecerte estilo, actitud y calidad en cada prenda.',
+    thanks: 'Gracias por confiar en nosotros y ser parte de esta historia.',
+  };
+
+  /* ---------------- Portada (diseño nuevo) ----------------
+     Pantalla completa de seda ónix y vino con la historia a la izquierda y espacio a la
+     derecha para la foto de las dos personas. "Ver catálogo" (o deslizar hacia abajo)
+     la sube y aparece el catálogo; deslizar hacia arriba desde el inicio la devuelve. */
+  const portada = SF.disenoPortada ? (() => {
+    const el = document.createElement('section');
+    el.className = 'portada'; el.setAttribute('aria-label', 'Portada SF Urban'); el.hidden = true;
+    el.innerHTML = `
+      <div class="portada__fondo" aria-hidden="true"><canvas></canvas><span class="seda-grano"></span></div>
+      <div class="portada__txt">
+        <div class="portada__sello" style="--d:0">
+          <svg class="portada__bolsa" viewBox="-4 -2 54 66" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+            <path pathLength="1" d="M5 21h28v35H5z"/><path pathLength="1" d="M33 21l7 2.6v31.2L33 56"/><path pathLength="1" d="M14 21.5v-6.5a5 5 0 0 1 10 0v6.5"/>
+            <circle pathLength="1" cx="14" cy="22.6" r="1.6"/><circle pathLength="1" cx="24" cy="22.6" r="1.6"/></svg>
+          <span class="portada__regla" aria-hidden="true"></span>
+          <span class="portada__motto">${esc(SF.config.brand.motto)}</span>
+        </div>
+        <span class="portada__eyebrow" style="--d:1">Nuestra historia</span>
+        <h1 class="portada__title" style="--d:2">Elegancia <span>en movimiento</span></h1>
+        <p class="portada__lead" style="--d:3">${historia.lead}</p>
+        <p class="portada__sub" style="--d:4">${historia.sub}</p>
+        <p class="portada__thanks" style="--d:5">${historia.thanks}</p>
+      </div>
+      <button class="portada__cta" type="button" data-portada-go aria-label="Ver catálogo">
+        <span class="portada__cta-txt">Ver catálogo</span>
+        <span class="portada__riel" aria-hidden="true"></span>
+        <span class="portada__flechas" aria-hidden="true"><i></i><i></i></span>
+      </button>`;
+    $('#siteHeader').after(el);
+    const root = document.documentElement;
+    let seda = null, arriba = false, quieto = 0, topDesde = 0;
+    const p = {
+      el,
+      get arriba() { return arriba; },
+      // Muestra la portada (al entrar al Inicio)
+      mostrar(animar = true) {
+        arriba = false; quieto = Date.now() + (animar ? 1100 : 300);
+        el.hidden = false; el.classList.toggle('is-quiet', !animar);
+        requestAnimationFrame(() => { el.classList.remove('is-up'); requestAnimationFrame(() => el.classList.remove('is-quiet')); });
+        root.classList.add('en-portada', 'portada-lock');
+        seda = seda || SF.seda($('canvas', el), 'portada'); seda.start(); SF.fondoSeda?.stop();
+        view.querySelector('.view--inicio')?.classList.remove('catalogo-in', 'catalogo-listo');
+        scrollTo({ top: 0, behavior: 'instant' });
+      },
+      // La sube y muestra el catálogo con animación
+      subir(animar = true) {
+        if (arriba) return; arriba = true; quieto = Date.now() + 1100; topDesde = Date.now() + 700;
+        el.classList.toggle('is-quiet', !animar); el.classList.add('is-up');
+        root.classList.remove('en-portada', 'portada-lock');
+        SF.fondoSeda?.start(); SF.dockShow?.();
+        const v = view.querySelector('.view--inicio');
+        if (v) { v.classList.remove('catalogo-in', 'catalogo-listo'); void v.offsetWidth; v.classList.add(animar ? 'catalogo-in' : 'catalogo-listo'); }
+        setTimeout(() => SF.aparecer?.revisar(), animar ? 380 : 0);   // las prendas aparecen mientras sube
+        setTimeout(() => { if (arriba) { seda?.stop(); el.hidden = true; } }, animar ? 1150 : 50);
+        if (animar) SF.track?.('ver_catalogo');
+      },
+      // Fuera del Inicio la portada no se ve
+      ocultar() { arriba = true; el.classList.add('is-quiet', 'is-up'); el.hidden = true; seda?.stop(); SF.fondoSeda?.start(); root.classList.remove('en-portada', 'portada-lock'); },
+      libre: () => Date.now() > quieto,
+    };
+    // Ver catálogo · rueda hacia abajo · deslizar hacia arriba · teclas
+    el.addEventListener('click', (e) => { if (e.target.closest('[data-portada-go]')) p.subir(); });
+    el.addEventListener('wheel', (e) => { e.preventDefault(); if (e.deltaY > 12 && p.libre()) p.subir(); }, { passive: false });
+    let y0 = null;
+    el.addEventListener('touchstart', (e) => { y0 = e.touches[0].clientY; }, { passive: true });
+    el.addEventListener('touchmove', (e) => { if (y0 !== null && y0 - e.touches[0].clientY > 45 && p.libre()) { y0 = null; p.subir(); } }, { passive: true });
+    addEventListener('keydown', (e) => {
+      if (arriba || el.hidden || document.querySelector('.is-open[data-scrim], .modal.is-open, .settings.is-open')) return;
+      if (['ArrowDown', 'PageDown', ' '].includes(e.key) && !e.target.closest('input,textarea,select')) { e.preventDefault(); p.subir(); }
+    });
+    // De vuelta a la portada: estando arriba del todo en el catálogo, rueda o deslizar hacia arriba
+    addEventListener('scroll', () => { if (scrollY > 0) topDesde = 0; else if (!topDesde) topDesde = Date.now(); }, { passive: true });
+    const puedeVolver = () => shown === 'inicio' && arriba && scrollY <= 0 && topDesde && Date.now() - topDesde > 450 && p.libre()
+      && !document.querySelector('.is-open[data-scrim], .modal.is-open, .settings.is-open, .chat-panel.is-open');
+    addEventListener('wheel', (e) => { if (e.deltaY < -12 && puedeVolver()) p.mostrar(); }, { passive: true });
+    let ty = null;
+    addEventListener('touchstart', (e) => { ty = scrollY <= 0 ? e.touches[0].clientY : null; }, { passive: true });
+    addEventListener('touchmove', (e) => { if (ty !== null && e.touches[0].clientY - ty > 70 && puedeVolver()) { ty = null; p.mostrar(); } }, { passive: true });
+    return p;
+  })() : null;
+  SF.portada = portada;
   const active = () => SF.catalog.filter(p => p.status === 'active');
   const soon = () => SF.catalog.filter(p => p.status !== 'active');
   const catLabel = (id) => SF.categories.find(c => c.id === id)?.label || '';
 
-  const startIntro = (o = {}) => SF.runIntro({ ...o, onDone: () => requestAnimationFrame(() => app.classList.add('is-in')) });
+  const startIntro = (o = {}) => SF.runIntro({ ...o, onDone: () => requestAnimationFrame(() => { app.classList.add('is-in'); portada?.el.classList.add('is-in'); }) });
   SF.runWelcome ? SF.runWelcome(startIntro) : startIntro();
 
   /* ---------------- Piezas reutilizables ---------------- */
@@ -50,6 +137,33 @@
     inicio() {
       // Catálogo completo: la destacada primero, luego las disponibles y al final las que vienen
       const list = [...active()].sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0)).concat(soon());
+      // Diseño nuevo: la historia va en la portada; aquí solo el catálogo (cada tarjeta con su turno de entrada)
+      if (portada) {
+        // Tres secciones: Dama · Caballero · Conjuntos (las prendas unisex salen en Dama y en Caballero)
+        const g = (p) => p.gender || 'unisex';
+        const grupos = [
+          { id: 'dama', t: 'Dama', f: p => p.category !== 'conjuntos' && g(p) !== 'hombre' },
+          { id: 'caballero', t: 'Caballero', f: p => p.category !== 'conjuntos' && g(p) !== 'mujer' },
+          { id: 'conjuntos', t: 'Conjuntos', f: p => p.category === 'conjuntos' },
+        ].map(x => ({ ...x, items: list.filter(x.f) }));
+        const n = (x) => x.items.filter(p => p.status === 'active').length;
+        return `
+      <section class="sec catalog" id="catalogo">
+        <div class="sec__head"><h2 class="sec__title">${hi(n => `Mira nuestro catálogo, ${n}`, 'Catálogo')}</h2><span class="muted">${active().length} ${active().length === 1 ? 'prenda disponible' : 'prendas disponibles'}</span></div>
+        <nav class="cat-tabs" aria-label="Secciones del catálogo">${grupos.map(x => `<button type="button" class="cat-tab" data-cat-jump="${x.id}">${x.t}<small>${n(x)}</small></button>`).join('')}</nav>
+        ${grupos.map(x => `
+        <section class="cat-grupo" id="cat-${x.id}" aria-labelledby="catT-${x.id}">
+          <div class="cat-grupo__head"><h3 class="cat-grupo__t" id="catT-${x.id}"><span class="serif">${x.t}</span></h3><span class="muted">${n(x) ? `${n(x)} ${n(x) === 1 ? 'disponible' : 'disponibles'}` : 'Muy pronto'}</span></div>
+          ${x.items.length ? `<div class="grid2 catalog__grid">${x.items.map(card).join('')}</div>`
+            : `<p class="cat-grupo__vacio">Muy pronto, nuevas prendas de ${x.t.toLowerCase()}.</p>`}
+        </section>`).join('')}
+      </section>
+
+      <section class="sec club">
+        <div>${SF.isoSVG}<h2 class="sec__title">SF <span class="serif">Club</span></h2><p class="muted">Acceso anticipado a cada drop, favoritos guardados y seguimiento de tus pedidos.</p></div>
+        <button class="btn btn--accent" data-go="perfil">${SF.auth.user() ? 'Ir a mi perfil' : 'Unirme gratis'} ${icon.arrow}</button>
+      </section>`;
+      }
       return `
       <section class="story">
         <div class="story__txt">
@@ -283,8 +397,16 @@
   function render(force) {
     const id = current();
     if (id !== shown) scrollTo({ top: 0, behavior: 'instant' });
+    const prev = shown;
     view.innerHTML = `<div class="view view--${id}">${views[id]()}</div>`;
     shown = id; SF.setDock(id);
+    // Portada: al entrar al Inicio se muestra; si ya se había subido (re-pintado por carrito/sesión) se queda arriba
+    if (portada) {
+      if (id !== 'inicio') portada.ocultar();
+      else if (force && prev === 'inicio' && portada.arriba) $('.view--inicio', view).classList.add('catalogo-listo');
+      else if (location.hash === '#catalogo') { portada.mostrar(false); portada.subir(false); }
+      else portada.mostrar(prev !== null);
+    }
     document.title = (id === 'inicio' ? 'SF Urban — Women & Men Activewear' : `${SF.views.find(v => v.id === id).label} — SF Urban`);
     if (id === 'explorar') renderResults();
     const ins = $('[data-inside]', view);
@@ -315,6 +437,13 @@
     });
   }, { passive: true });
 
+  // Catálogo: saltar a Dama / Caballero / Conjuntos
+  view.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-cat-jump]'); if (!b) return;
+    const sec = $('#cat-' + b.dataset.catJump, view); if (!sec) return;
+    scrollTo({ top: sec.getBoundingClientRect().top + scrollY - 24, behavior: reduced() ? 'auto' : 'smooth' });
+    SF.track?.('catalogo_seccion', { seccion: b.dataset.catJump });
+  });
   // "Ver catálogo": baja suave al catálogo (sin cambiar de vista)
   view.addEventListener('click', (e) => {
     if (!e.target.closest('[data-to-catalog]')) return;

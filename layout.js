@@ -66,7 +66,7 @@
     <header class="site-header" id="siteHeader">
       <div class="site-header__inner">
         <div class="header-left">
-          ${SF.config.bienvenida?.enabled ? `<button class="back-btn" data-welcome-back aria-label="Volver al menú de inicio" title="Menú de inicio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg></button>` : ''}
+          ${SF.config.bienvenida?.enabled || SF.disenoPortada ? `<button class="back-btn" data-welcome-back aria-label="Volver al apartado anterior" title="Volver"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg></button>` : ''}
           <button class="gear-btn" data-settings aria-label="Ajustes" aria-expanded="false" aria-controls="settingsPanel">${icon.gear}</button>
           <button class="chat-btn" data-chat aria-label="Asistente de SF Urban">${icon.chat}<span>Asistente</span></button>
         </div>
@@ -261,6 +261,15 @@
   }
   function openSettings() {
     const p = $('#settingsPanel'); p.innerHTML = settingsHTML();
+    // Diseño "portada": fondo de seda ónix y vino que contrasta con la tienda clara
+    if (SF.disenoPortada && SF.seda) {
+      if (!p._seda) {
+        p._fondo = document.createElement('div'); p._fondo.className = 'settings__seda'; p._fondo.setAttribute('aria-hidden', 'true');
+        p._fondo.innerHTML = '<canvas></canvas><span class="seda-grano"></span>';
+        p.prepend(p._fondo); p._seda = SF.seda(p._fondo.querySelector('canvas'), 'ajustes');
+      } else p.prepend(p._fondo);
+      p._seda.start(); setTimeout(() => p._seda.draw(), 30);
+    }
     p.classList.add('is-open'); p.setAttribute('aria-hidden', 'false');
     $('[data-settings]').setAttribute('aria-expanded', 'true'); $('[data-settings]').classList.add('is-on');
     showScrim(); setTimeout(() => $('[data-settings-close]', p)?.focus(), 50);
@@ -268,6 +277,7 @@
   function closeSettings() {
     const p = $('#settingsPanel'); if (!p.classList.contains('is-open')) return;
     p.classList.remove('is-open'); p.setAttribute('aria-hidden', 'true');
+    if (p._seda) setTimeout(() => { if (!p.classList.contains('is-open')) p._seda.stop(); }, 600);
     $('[data-settings]').setAttribute('aria-expanded', 'false'); $('[data-settings]').classList.remove('is-on');
     hideScrim();
   }
@@ -576,6 +586,17 @@
     $$('[data-reveal]:not(.is-in)', root).forEach(el => io.observe(el));
   };
 
+  /* ---------- Historial de apartados (para la flecha ←) ----------
+     Se guarda en esta visita: cada apartado y página que se abre, sin repetir seguidos. */
+  const NAV = 'sf-nav';
+  const navStack = () => { try { return JSON.parse(sessionStorage.getItem(NAV) || '[]'); } catch { return []; } };
+  const saveNav = (s) => { try { sessionStorage.setItem(NAV, JSON.stringify(s.slice(-40))); } catch {} };
+  function recordNav() {
+    const page = location.pathname.split('/').pop() || 'index.html';
+    const here = page === 'index.html' ? 'index.html' + (location.hash && location.hash !== '#catalogo' ? location.hash : '#inicio') : page + location.search;
+    const s = navStack(); if (s[s.length - 1] !== here) { s.push(here); saveNav(s); }
+  }
+
   /* ---------- Init ---------- */
   SF.mountLayout = () => {
     SF.applyPrefs();
@@ -615,13 +636,23 @@
         try { await navigator.clipboard.writeText(to); SF.toast('Correo copiado: ' + to); } catch { SF.toast('Nuestro correo: ' + to, 'info'); }
       }
     });
-    // Flecha ←: vuelve al menú de bienvenida (en otras páginas, va al inicio y lo abre)
+    // Flecha ←: vuelve al apartado anterior (carrito → donde estaba antes…).
+    // Sin más apartados atrás: lleva al Inicio (portada). Ya en la portada: abre el menú de bienvenida.
+    recordNav(); addEventListener('hashchange', recordNav);
     document.addEventListener('click', (e) => {
       const b = e.target.closest('[data-welcome-back]'); if (!b) return;
       if (SF.closeAll) SF.closeAll(); SF.chat?.close?.();
       b.classList.remove('is-go'); void b.offsetWidth; b.classList.add('is-go');
-      if (SF.runWelcome && document.body.dataset.page === 'home') SF.runWelcome(() => {}, { reopen: true });
-      else setTimeout(() => { location.href = 'index.html?bienvenida=1'; }, 180);
+      const s = navStack(); s.pop();               // el apartado actual
+      const prev = s.pop();                        // el anterior (se vuelve a anotar al llegar)
+      saveNav(s);
+      const home = document.body.dataset.page === 'home';
+      if (prev && home && prev.startsWith('index.html#')) { SF.goView(prev.slice(11)); return; }  // mismo inicio: sin recargar
+      if (prev) { location.href = prev; return; }
+      if (home && (location.hash || '#inicio') !== '#inicio') { SF.goView('inicio'); return; }
+      if (home && SF.portada && SF.portada.arriba) { SF.portada.mostrar(); return; }
+      if (!home) { location.href = 'index.html#inicio'; return; }
+      if (SF.runWelcome) SF.runWelcome(() => {}, { reopen: true });
     });
     document.addEventListener('change', (e) => {
       const s = e.target.closest('[data-pref]'); if (!s) return;

@@ -39,6 +39,10 @@
       ${media.length > 1 ? `<div class="pdp__thumbs">${media.map((m, k) => m.video
         ? `<button class="pdp__thumb--video" data-thumb="${k}" aria-label="Video ${k - p.images.length + 1}"><video src="${esc(m.src)}#t=0.5" muted playsinline preload="metadata"></video><span class="pdp__play" aria-hidden="true"></span></button>`
         : `<button class="${k ? '' : 'is-on'}" data-thumb="${k}" aria-label="Foto ${k + 1}"><img src="${m.src}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
+      ${media.length > 1 ? `
+      <button type="button" class="pdp__nav pdp__nav--prev" data-media-step="-1" aria-label="Foto o video anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button type="button" class="pdp__nav pdp__nav--next" data-media-step="1" aria-label="Foto o video siguiente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+      <span class="pdp__count" aria-live="polite"><b data-media-n>1</b> / ${media.length}</span>` : ''}
     </div>
     <div class="pdp__info">
       <nav class="crumbs" aria-label="Migas de pan"><a href="index.html#inicio">Inicio</a> / <a href="index.html#explorar">Explorar</a> / <span>${esc(p.name)}</span></nav>
@@ -108,7 +112,22 @@
       if (img) { img.hidden = false; img.src = m.src; }
     }
     $$('[data-thumb]').forEach(x => x.classList.toggle('is-on', x === b));
+    const n = $('[data-media-n]', g); if (n) n.textContent = +b.dataset.thumb + 1;
+    // pequeña animación al cambiar
+    (m.video ? video : img)?.animate([{ opacity: 0, transform: `translateX(${(b._dir || 0) * 24}px) scale(.98)` }, { opacity: 1, transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.22,1,.36,1)' });
   }));
+  // Flechas ‹ › (y deslizar con el dedo / teclas ← →): foto o video anterior y siguiente
+  const step = (d) => {
+    const th = $$('[data-thumb]', g); if (th.length < 2) return;
+    const cur = th.findIndex(x => x.classList.contains('is-on'));
+    const next = th[(Math.max(0, cur) + d + th.length) % th.length];
+    next._dir = d; next.click(); next._dir = 0;
+  };
+  $$('[data-media-step]', g).forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); step(+b.dataset.mediaStep); }));
+  let tx = null;
+  g.addEventListener('touchstart', (e) => { tx = e.touches[0].clientX; }, { passive: true });
+  g.addEventListener('touchend', (e) => { if (tx === null) return; const dx = e.changedTouches[0].clientX - tx; tx = null; if (Math.abs(dx) > 45) step(dx < 0 ? 1 : -1); }, { passive: true });
+  if (!show._keys) { show._keys = true; addEventListener('keydown', (e) => { if (e.target.closest?.('input,textarea,select') || !$('[data-zoom]')) return; if (e.key === 'ArrowRight') $('[data-media-step="1"]')?.click(); if (e.key === 'ArrowLeft') $('[data-media-step="-1"]')?.click(); }); }
   if (!img) return;
   g.addEventListener('click', (e) => { if (g.classList.contains('is-video') || e.target.closest('video')) return; g.classList.toggle('is-zoom'); });
   g.addEventListener('mousemove', (e) => { const r = g.getBoundingClientRect(); img.style.setProperty('--zx', ((e.clientX - r.left) / r.width) * 100 + '%'); img.style.setProperty('--zy', ((e.clientY - r.top) / r.height) * 100 + '%'); });
