@@ -102,7 +102,9 @@
      Al deslizar hacia abajo la barra se va hacia la derecha y queda una pestaña con tres
      líneas. Tocándola (o volviendo arriba del todo) la barra regresa. */
   function autoHideDock() {
-    const root = document.documentElement, dockEl = $('[data-dock]'), handle = $('[data-dock-handle]');
+    // OJO: "nav.dock" y no "[data-dock]": el <body> también tiene data-dock (apartado activo) y,
+    // si se tomara el body, al bajar quedaba TODA la página bloqueada (inert) y nada se podía tocar.
+    const root = document.documentElement, dockEl = $('nav.dock'), handle = $('[data-dock-handle]');
     if (!dockEl || !handle) return;
     let lastY = scrollY, travel = 0, hidden = false, ticking = false;
     const set = (h, why) => {
@@ -404,7 +406,7 @@
 
   /* ---------- Barra flotante: marca la vista activa con la "burbuja" ---------- */
   SF.setDock = (id) => {
-    const dockEl = $('[data-dock]'); if (!dockEl) return;
+    const dockEl = $('nav.dock'); if (!dockEl) return;
     const pill = $('[data-dock-pill]', dockEl);
     const item = $(`[data-dock-item="${id}"]`, dockEl);
     $$('[data-dock-item]', dockEl).forEach(a => { const on = a === item; a.classList.toggle('is-on', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
