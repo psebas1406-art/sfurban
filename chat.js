@@ -30,7 +30,7 @@
   function format(text) {
     let h = esc(text);
     h = h.replace(/(https?:\/\/[^\s<]+[^\s<.,;:!?)])/g, (u) => {
-      const internal = u.startsWith(location.origin) || u.includes('psebas1406-art.github.io/sfurban');
+      const internal = u.startsWith(location.origin) || u.includes('sfurban.vercel.app') || u.includes('psebas1406-art.github.io/sfurban');
       return `<a href="${u}"${internal ? '' : ' target="_blank" rel="noopener"'}>${internal ? 'Ver en la tienda →' : u}</a>`;
     });
     h = h.replace(/\*([^*\n]+)\*/g, '<strong>$1</strong>');

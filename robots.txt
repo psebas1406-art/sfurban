@@ -5,4 +5,4 @@ Disallow: /sfurban/checkout.html
 Disallow: /sfurban/pago.html
 Disallow: /sfurban/cuenta.html
 
-Sitemap: https://psebas1406-art.github.io/sfurban/sitemap.xml
+Sitemap: https://sfurban.vercel.app/sitemap.xml

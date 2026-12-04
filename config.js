@@ -5,6 +5,12 @@
    ========================================================= */
 window.SF = window.SF || {};
 
+// Anti "clickjacking": la tienda no se deja meter dentro de otra página (iframe) para engañar clics.
+// GitHub Pages no permite la cabecera X-Frame-Options, así que se hace aquí.
+if (window.top !== window.self && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
+  try { window.top.location.replace(location.href); } catch { document.documentElement.style.display = 'none'; }
+}
+
 SF.config = {
   brand: {
     name: 'SF Urban',
