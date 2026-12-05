@@ -65,6 +65,7 @@
       <div class="pdp__actions">
         <button class="btn btn--accent btn--block" data-add>Añadir al carrito ${icon.cart}</button>
         <button class="icon-btn ${wish ? 'is-on' : ''}" data-wish="${p.id}" aria-pressed="${wish}" aria-label="Guardar en favoritos">${icon.heart}</button>
+        <button class="btn btn--ghost btn--block pdp__comprar" data-comprar>Comprar ahora</button>
       </div>
 
       <div class="perks">
@@ -88,13 +89,23 @@
     stock.textContent = n <= 5 ? `¡Solo quedan ${n} en talla ${size}!` : 'Disponible';
   }));
 
+  const pideTalla = () => {
+    SF.toast('Elige una talla primero', 'err');
+    const s = $('.sizes'); SF.irA ? SF.irA(s, { offset: -innerHeight / 3 }) : s.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    s.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-8px)' }, { transform: 'translateX(8px)' }, { transform: 'translateX(0)' }], { duration: 320 });
+  };
+  // Comprar ahora: la deja en el carrito (si ya estaba en esa talla, no suma otra) y va directo a pagar
+  $$('[data-comprar]').forEach(b => b.addEventListener('click', () => {
+    if (!size) return pideTalla();
+    try {
+      if (!SF.cart.items().some(i => i.productId === p.id && i.size === size)) SF.cart.add(p.id, size);
+      SF.track?.('buy_now', { productId: p.id, size });
+      location.href = 'checkout.html';
+    } catch (ex) { SF.toast(ex.message, 'err'); }
+  }));
+
   $$('[data-add]').forEach(b => b.addEventListener('click', () => {
-    if (!size) {
-      SF.toast('Elige una talla primero', 'err');
-      const s = $('.sizes'); SF.irA ? SF.irA(s, { offset: -innerHeight / 3 }) : s.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      s.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-8px)' }, { transform: 'translateX(8px)' }, { transform: 'translateX(0)' }], { duration: 320 });
-      return;
-    }
+    if (!size) return pideTalla();
     try { SF.cart.add(p.id, size); SF.bump(); SF.toast(SF.auth.nick() ? `${SF.auth.nick()}, ${p.name} (${size}) ya está en tu carrito` : `${p.name} (${size}) en tu carrito`, 'ok', { label: 'Ver carrito', href: 'index.html#carrito' }); }
     catch (ex) { SF.toast(ex.message, 'err'); }
   }));

@@ -52,6 +52,7 @@
     check: svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
     buscar: svg('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>'),
     descarga: svg('<path d="M12 4v11"/><path d="M7.5 10.5L12 15l4.5-4.5"/><path d="M5 19.5h14"/>'),
+    carrusel: svg('<rect x="3.5" y="5" width="7.5" height="14" rx="1.5"/><rect x="13" y="5" width="7.5" height="14" rx="1.5"/><path d="M6 9.5h2.5M15.5 9.5h2.5"/>'),
     colores: svg('<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.3 0 1.9-.9 1.9-1.8 0-1.4-1.2-1.6-1.2-2.8 0-.9.7-1.6 1.7-1.6h2.1a4 4 0 0 0 4-4C20.5 6.4 16.7 3.5 12 3.5z"/><circle cx="7.6" cy="11.5" r="1.1"/><circle cx="10.2" cy="7.6" r="1.1"/><circle cx="14.6" cy="7.4" r="1.1"/>'),
   };
   // Bolsa del logo (se balancea suave en la barra)
@@ -423,6 +424,7 @@
         ${TABS.map(([k, l]) => `<button class="side__item ${st.tab === k ? 'is-on' : ''}" data-tab="${k}">${IC[k] || ''}<span>${l}</span>${navBadge(k)}</button>`).join('')}
       </nav>
       <div class="side__foot">
+        <button class="side__item" data-open-carrusel>${IC.carrusel}<span>Carrusel de portada</span></button>
         <button class="side__item" data-open-colors>${IC.colores}<span>Ajustes de la tienda</span></button>
         <button class="side__item" data-go-store>${IC.tienda}<span>Ver la tienda</span></button>
         <button class="side__item" data-go-db>${IC.base}<span>Base de datos</span></button>
@@ -452,6 +454,7 @@
           ${TABS.map(([k, l], i) => `<button class="drawer__item ${st.tab === k ? 'is-on' : ''}" data-tab="${k}" style="--i:${i}">${IC[k] || ''}<span>${l}</span>${navBadge(k)}</button>`).join('')}
         </div>
         <div class="drawer__foot">
+          <button class="drawer__item drawer__item--tool" data-open-carrusel>${IC.carrusel}<span>Carrusel de portada</span></button>
           <button class="drawer__item drawer__item--tool" data-open-colors>${IC.colores}<span>Ajustes de la tienda</span></button>
           <button class="drawer__item drawer__item--tool" data-go-store>${IC.tienda}<span>Ver la tienda</span></button>
           <button class="drawer__item drawer__item--tool" data-go-db>${IC.base}<span>Base de datos</span></button>
@@ -486,7 +489,7 @@
       if (e.target.closest('[data-menu-close]')) closeMenu();
       const t = e.target.closest('[data-tab]');
       if (t) { goTab(t.dataset.tab); return; }
-      if (e.target.closest('[data-open-wipe], [data-open-colors], [data-go-db]')) closeMenu();
+      if (e.target.closest('[data-open-wipe], [data-open-colors], [data-open-carrusel], [data-go-db]')) closeMenu();
       if (e.target.closest('[data-reload]')) { closeMenu(); load(true); }
       else if (e.target.closest('[data-go-store]')) { closeMenu(); window.open('index.html', '_blank', 'noopener'); }
       else if (e.target.closest('[data-logout]')) logout();
@@ -1334,6 +1337,152 @@
     if (!e.target.closest('[data-open-colors]')) return;
     $('[data-fab]')?.classList.remove('is-open');
     openColors();
+  });
+
+  /* =========================================================
+     CARRUSEL DE LA PORTADA
+     Fotos que pasan en la portada (grande a la derecha en computador, al fondo en celular).
+     Se puede subir fotos nuevas o tomar las de una prenda, y ponerles texto, una etiqueta
+     de descuento, tipo de letra, colores y posición. Se guarda en tienda_ajustes ('carrusel').
+     Sin fotos guardadas, la tienda usa sola las fotos de las prendas activas.
+     ========================================================= */
+  async function openCarrusel() {
+    const C = SF.carrusel, F = C.FUENTES;
+    const el = document.createElement('div'); el.className = 'sheet';
+    document.body.appendChild(el); document.body.style.overflow = 'hidden';
+    let cambios = false;
+    const close = async () => {
+      if (cambios && !(await ask('Tienes cambios sin guardar en el carrusel. ¿Salir sin guardar?', 'Salir sin guardar', true))) return;
+      el.remove(); document.body.style.overflow = '';
+    };
+    el.innerHTML = `
+    <div class="sheet__panel sheet__panel--wide" role="dialog" aria-modal="true" aria-label="Carrusel de la portada">
+      <div class="sheet__head"><h2>Carrusel de la portada</h2><button class="btn btn--sm btn--ghost" data-close>Cerrar</button></div>
+      <div class="sheet__body" data-carr><p class="muted"><span class="spin"></span> Cargando…</p></div>
+    </div>`;
+    el.addEventListener('click', (e) => { if (e.target === el || e.target.closest('[data-close]')) close(); });
+
+    let prods = [], fotos = [], auto = true;
+    try {
+      const [rows, ps] = await Promise.all([api('tienda_ajustes?select=clave,valor&clave=eq.carrusel'), api('products?select=id,name,images,status&order=sort.asc,created_at.asc')]);
+      prods = ps || [];
+      fotos = ((rows?.[0]?.valor?.fotos) || []).map(C.limpia).filter(Boolean);
+      auto = !fotos.length;
+    } catch (ex) { $('[data-carr]', el).innerHTML = `<div class="empty">${esc(ex.message)}</div>`; return; }
+    // Automático: se muestran las mismas fotos que la tienda usa sola, listas para editarlas
+    const deProductos = () => prods.filter(p => p.status === 'active').flatMap(p => (p.images || []).slice(0, 3).map(src => C.limpia({ src, p: p.id }))).filter(Boolean).slice(0, 12);
+    if (auto) fotos = deProductos();
+
+    const opts = (obj, sel) => Object.entries(obj).map(([k, v]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(typeof v === 'string' ? v : v.n)}</option>`).join('');
+    const prev = (x) => `
+      <div class="carr__prev">
+        <img src="${esc(x.src)}" alt="" style="${SF.foto?.estilo ? SF.foto.estilo(x.src) : ''}">
+        ${x.t || x.s || x.b ? `<span class="carr__txt carr__txt--${x.pos}" style="color:${x.c};font-family:${F[x.f].css}">${x.b ? `<b style="background:${x.bc}">${esc(x.b)}</b>` : ''}${x.t ? `<strong>${esc(x.t)}</strong>` : ''}${x.s ? `<small>${esc(x.s)}</small>` : ''}</span>` : ''}
+      </div>`;
+    const fila = (x, i) => `
+      <article class="carr__item" data-i="${i}">
+        ${prev(x)}
+        <div class="carr__campos">
+          <div class="carr__orden"><b>Foto ${i + 1}</b>
+            <span><button type="button" class="btn btn--sm btn--ghost" data-mover="-1" ${i === 0 ? 'disabled' : ''} aria-label="Subir">↑</button><button type="button" class="btn btn--sm btn--ghost" data-mover="1" ${i === fotos.length - 1 ? 'disabled' : ''} aria-label="Bajar">↓</button><button type="button" class="btn btn--sm btn--danger" data-quitar>Quitar</button></span></div>
+          <label>Texto grande <input data-k="t" maxlength="60" value="${esc(x.t)}" placeholder="Ej. Nueva colección"></label>
+          <label>Texto pequeño <input data-k="s" maxlength="90" value="${esc(x.s)}" placeholder="Ej. Solo este fin de semana"></label>
+          <label>Etiqueta de descuento <input data-k="b" maxlength="24" value="${esc(x.b)}" placeholder="Ej. -20%"></label>
+          <div class="carr__dos">
+            <label>Tipo de letra <select data-k="f">${opts(F, x.f)}</select></label>
+            <label>Posición del texto <select data-k="pos">${opts(C.POS, x.pos)}</select></label>
+          </div>
+          <div class="carr__dos">
+            <label>Color del texto <input type="color" data-k="c" value="${x.c}"></label>
+            <label>Color de la etiqueta <input type="color" data-k="bc" value="${x.bc}"></label>
+          </div>
+          <label>Al tocarla abre <select data-k="p"><option value="">Nada (solo la foto)</option>${prods.map(p => `<option value="${esc(p.id)}" ${p.id === x.p ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
+        </div>
+      </article>`;
+    const draw = () => {
+      $('[data-carr]', el).innerHTML = `
+        <p class="muted" style="margin:0">Estas fotos pasan en la portada: grandes a la derecha en computador y al fondo, detrás del texto, en celular. Puedes ponerles texto y una etiqueta de descuento.</p>
+        <div class="carr__estado ${auto ? '' : 'is-man'}">${auto
+          ? '<b>Ahora: automático.</b> La tienda muestra sola las fotos de las prendas activas (las de abajo). Si cambias algo y guardas, quedará tu versión.'
+          : `<b>Ahora: tu versión</b> (${fotos.length} ${fotos.length === 1 ? 'foto' : 'fotos'}).`}</div>
+        <div class="carr__acciones">
+          <label class="btn btn--accent btn--sm">Subir fotos<input type="file" accept="image/*" multiple data-carr-subir hidden></label>
+          <label class="carr__de">Agregar fotos de una prenda <select data-carr-prenda><option value="">Elegir prenda…</option>${prods.map(p => `<option value="${esc(p.id)}">${esc(p.name)} (${(p.images || []).length})</option>`).join('')}</select></label>
+          ${auto ? '' : '<button type="button" class="btn btn--sm btn--ghost" data-carr-auto>Volver a automático</button>'}
+        </div>
+        <p class="small muted" data-carr-lbl></p>
+        <div class="carr__lista">${fotos.length ? fotos.map(fila).join('') : '<div class="empty">No hay fotos. Sube una o agrega las de una prenda.</div>'}</div>
+        <div class="carr__pie"><span class="small muted">${fotos.length}/${C.MAX} fotos · Los clientes lo ven al abrir o recargar la tienda.</span><button type="button" class="btn btn--accent" data-carr-guardar>Guardar carrusel</button></div>`;
+    };
+    draw();
+    const marca = () => { cambios = true; };
+    const lbl = () => $('[data-carr-lbl]', el);
+
+    // Escribir en los campos: se actualiza la vista previa de esa foto sin redibujar todo
+    el.addEventListener('input', (e) => {
+      const k = e.target.dataset.k; if (!k) return;
+      const it = e.target.closest('[data-i]'); const i = +it.dataset.i;
+      fotos[i] = C.limpia({ ...fotos[i], [k]: e.target.value }) || fotos[i]; marca();
+      it.querySelector('.carr__prev').outerHTML = prev(fotos[i]);
+    });
+    el.addEventListener('change', async (e) => {
+      if (e.target.matches('[data-carr-prenda]')) {
+        const p = prods.find(x => x.id === e.target.value); e.target.value = ''; if (!p) return;
+        const nuevas = (p.images || []).map(src => C.limpia({ src, p: p.id })).filter(Boolean);
+        const libres = C.MAX - fotos.length;
+        if (!nuevas.length) return toast('Esa prenda no tiene fotos', true);
+        if (libres <= 0) return toast(`Máximo ${C.MAX} fotos`, true);
+        fotos.push(...nuevas.slice(0, libres)); auto = false; marca(); draw();
+        toast(`${Math.min(nuevas.length, libres)} ${nuevas.length === 1 ? 'foto agregada' : 'fotos agregadas'}`);
+        return;
+      }
+      if (e.target.matches('[data-carr-subir]')) {
+        const files = [...e.target.files]; e.target.value = ''; if (!files.length) return;
+        let ok = 0;
+        for (let i = 0; i < files.length; i++) {
+          if (fotos.length >= C.MAX) { toast(`Máximo ${C.MAX} fotos`, true); break; }
+          const url = URL.createObjectURL(files[i]);
+          lbl().innerHTML = `<span class="spin"></span> Ajustando ${i + 1} de ${files.length}…`;
+          const res = await cropImage(url, { title: files.length > 1 ? `Ajustar foto ${i + 1} de ${files.length}` : 'Ajustar foto del carrusel' });
+          URL.revokeObjectURL(url);
+          if (res === null) continue;
+          try {
+            lbl().innerHTML = `<span class="spin"></span> Subiendo ${i + 1} de ${files.length}…`;
+            const src = await uploadImage(res === 'original' ? files[i] : res, 'carrusel');
+            const x = C.limpia({ src }); if (x) { fotos.push(x); ok++; }
+          } catch (ex) { toast(ex.message, true); }
+        }
+        if (ok) { auto = false; marca(); draw(); toast(ok === 1 ? 'Foto subida' : `${ok} fotos subidas`); } else lbl().textContent = '';
+      }
+    });
+    el.addEventListener('click', async (e) => {
+      const it = e.target.closest('[data-i]'); const i = it ? +it.dataset.i : -1;
+      if (e.target.closest('[data-mover]') && it) {
+        const j = i + +e.target.closest('[data-mover]').dataset.mover; if (j < 0 || j >= fotos.length) return;
+        [fotos[i], fotos[j]] = [fotos[j], fotos[i]]; auto = false; marca(); draw(); return;
+      }
+      if (e.target.closest('[data-quitar]') && it) { fotos.splice(i, 1); auto = false; marca(); draw(); return; }
+      if (e.target.closest('[data-carr-auto]')) {
+        if (!(await ask('¿Volver a automático?\n\nLa portada mostrará sola las fotos de las prendas activas y se borran los textos que pusiste en el carrusel.', 'Volver a automático'))) return;
+        try { await guardarCarrusel([]); fotos = deProductos(); auto = true; cambios = false; draw(); toast('Listo: el carrusel vuelve a ser automático'); } catch (ex) { toast(ex.message, true); }
+        return;
+      }
+      const g = e.target.closest('[data-carr-guardar]'); if (!g) return;
+      if (!fotos.length) return toast('Agrega al menos una foto, o usa "Volver a automático"', true);
+      g.disabled = true; g.innerHTML = '<span class="spin"></span> Guardando…';
+      try { await guardarCarrusel(fotos); auto = false; cambios = false; draw(); toast('Carrusel guardado: ya se ve en la tienda'); }
+      catch (ex) { toast(/check|constraint/i.test(ex.message) ? 'Falta ejecutar db/supabase-carrusel.sql en Supabase.' : ex.message, true); g.disabled = false; g.textContent = 'Guardar carrusel'; }
+    });
+    async function guardarCarrusel(lista) {
+      const body = { valor: { fotos: lista }, por: session?.email || null, updated_at: new Date().toISOString() };
+      const upd = await api('tienda_ajustes?clave=eq.carrusel', { method: 'PATCH', body, prefer: 'return=representation' });
+      if (!upd || !upd.length) await api('tienda_ajustes', { method: 'POST', body: { clave: 'carrusel', ...body }, prefer: 'return=representation' });
+    }
+  }
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('[data-open-carrusel]')) return;
+    $('[data-fab]')?.classList.remove('is-open');
+    openCarrusel();
   });
 
   /* =========================================================

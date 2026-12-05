@@ -25,7 +25,7 @@ SF.config = {
     email: 'sfurban.1814@gmail.com',     // correo de contacto (aparece en la web y en la política de privacidad)
     whatsapp: '573125509318',                      // número para "Hablar por WhatsApp" (con indicativo, sin +), ej. 573001234567. Vacío = se oculta el botón
     // Redes: vacío = sale "Próximamente" en el menú de bienvenida
-    instagram: '',        // ej. 'https://instagram.com/sfurban'
+    instagram: 'https://www.instagram.com/sfurban_store',
     tiktok: '',           // ej. 'https://www.tiktok.com/@sfurban'
     whatsappChannel: '',  // ej. 'https://whatsapp.com/channel/XXXX'
   },
@@ -101,11 +101,12 @@ SF.config = {
   // El original sin comprimir queda en videos/sf-urban-intro-original.mp4 (no se sube).
   intro: { enabled: true, video: 'sf-urban-intro-web.mp4', videoMovil: 'sf-urban-intro-movil.mp4' }, // celulares: 720p, ~3 MB
 
-  // Diseño del inicio (prueba):
-  //   'portada' = portada de seda ónix y vino a pantalla completa + "Ver catálogo" (nuevo)
-  //   'clasico' = el diseño anterior (historia + bolsa grande).
-  // Para comparar sin cambiar nada: index.html?diseno=clasico  o  ?diseno=portada
-  diseno: 'portada',
+  // Diseño de la tienda:
+  //   'maison'  = casa de moda: portada ónix con drapeado vino, fondo perla, menú arriba (actual, dic-2026)
+  //   'portada' = la seda crema anterior (respaldo en respaldo-diseno-seda/)
+  //   'clasico' = el primer diseño (historia + bolsa grande).
+  // Para comparar sin cambiar nada: index.html?diseno=portada  o  ?diseno=clasico
+  diseno: 'maison',
 
   // Moneda / formato de precios (TODO: confirmar país)
   currency: { code: 'COP', locale: 'es-CO', decimals: 0 },
@@ -209,6 +210,43 @@ SF.ajustes = (function () {
   try { const g = JSON.parse(localStorage.getItem('sfurban:kv:ajustes-tienda') || 'null'); if (g) return { ...base, ...g, pagos: { ...base.pagos, ...(g.pagos || {}) } }; } catch {}
   return base;
 })();
+
+/* Carrusel de la portada (lo editan los administradores en el panel: tienda_ajustes, clave 'carrusel').
+   valor = { fotos: [{ src, p (id de prenda o ''), t (texto grande), s (texto pequeño), b (etiqueta, ej. "-20%"),
+                       f (letra), c (color del texto), bc (color de la etiqueta), pos (arriba|centro|abajo) }] }
+   Sin fotos guardadas, la portada usa sola las fotos de las prendas activas.
+   Todo pasa por limpia(): solo fotos de la propia tienda, colores #hex y letras de la lista. */
+SF.carrusel = {
+  FUENTES: {
+    bodoni: { n: 'Bodoni (elegante)', css: "'Bodoni Moda', Georgia, serif" },
+    cormorant: { n: 'Cormorant (clásica)', css: "'Cormorant Garamond', Georgia, serif" },
+    hanken: { n: 'Hanken (moderna)', css: "'Hanken Grotesk', system-ui, sans-serif" },
+    josefin: { n: 'Josefin (logo)', css: "'Josefin Sans', system-ui, sans-serif" },
+  },
+  POS: { arriba: 'Arriba', centro: 'Centro', abajo: 'Abajo' },
+  MAX: 24,
+  limpia(x) {
+    if (!x || typeof x !== 'object') return null;
+    const src = String(x.src || '');
+    const base = (SF.config.supabase?.url || '') + '/storage/v1/object/public/';
+    // fotos propias: de la carpeta de la tienda (ruta relativa, sin "//" ni "javascript:") o del almacenamiento de Supabase
+    const propia = /^[\w-][\w./-]*\.(png|jpe?g|webp|avif|gif)(#[\w=.,-]*)?$/i.test(src) && !src.includes('..');
+    if (!(propia || (base.length > 30 && src.startsWith(base)))) return null;
+    const txt = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+    const hex = (v, d) => /^#[0-9a-f]{6}$/i.test(String(v || '')) ? String(v) : d;
+    return {
+      src, p: txt(x.p, 60), t: txt(x.t, 60), s: txt(x.s, 90), b: txt(x.b, 24),
+      f: SF.carrusel.FUENTES[x.f] ? x.f : 'bodoni', c: hex(x.c, '#F8F3EA'), bc: hex(x.bc, '#5C0F1A'),
+      pos: SF.carrusel.POS[x.pos] ? x.pos : 'abajo',
+    };
+  },
+  // Lista final para la portada: la de los admins o, si no hay, las fotos de las prendas
+  fotos() {
+    const g = (SF.ajustes?.carrusel?.fotos || []).map(SF.carrusel.limpia).filter(Boolean).slice(0, SF.carrusel.MAX);
+    if (g.length) return g;
+    return (SF.catalog || []).filter(x => x.status === 'active').flatMap(x => (x.images || []).slice(0, 3).map(src => ({ src, p: x.id }))).filter(x => x.src).slice(0, 12);
+  },
+};
 
 // Métodos de pago que el cliente elige al comprar (los usa la tienda y el panel).
 // "Pago en línea" reúne tarjeta, PSE, Nequi, Daviplata y Bancolombia con Wompi.

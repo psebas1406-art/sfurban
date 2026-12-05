@@ -125,6 +125,7 @@
       ticking = false;
       const y = scrollY, dy = y - lastY; lastY = y;
       if (y < 90) return set(false, 'top');                       // arriba del todo: siempre visible
+      if (SF.disenoMaison) return set(false, 'top'); // maison: el menú vive arriba, en el encabezado (computador y celular)
       if (document.querySelector('.is-open[data-scrim], .drawer.is-open, .chat-panel.is-open')) return;
       travel = Math.sign(dy) === Math.sign(travel) ? travel + dy : dy; // distancia seguida en la misma dirección
       if (!hidden && travel > 36) set(true, 'scroll');              // bajó un poco: se esconde
@@ -148,6 +149,7 @@
         <a href="${L.docs.reembolsos}">Condiciones de compra</a>
         <button type="button" data-cookie-settings>Preferencias de cookies</button>
         ${SF.whatsappUrl() ? `<a href="${SF.whatsappUrl()}" target="_blank" rel="noopener" data-wa>WhatsApp</a>` : ''}
+        ${/^https:\/\/(www\.)?instagram\.com\//.test(b.instagram || '') ? `<a href="${esc(b.instagram)}" target="_blank" rel="noopener">Instagram</a>` : ''}
       </nav>
       <details class="footer-id">
         <summary>Datos del vendedor</summary>

@@ -12,8 +12,12 @@
 (function () {
   // ¿Qué diseño se usa? (config.diseno, o ?diseno=clasico / ?diseno=portada para comparar)
   const pedido = new URLSearchParams(location.search).get('diseno');
-  SF.disenoPortada = (pedido || SF.config?.diseno) === 'portada';
+  const diseno = pedido || SF.config?.diseno;
+  // 'maison' es la portada de casa de moda: usa la misma mecánica que 'portada' con otra piel (maison.css)
+  SF.disenoMaison = diseno === 'maison';
+  SF.disenoPortada = diseno === 'portada' || SF.disenoMaison;
   if (SF.disenoPortada) document.documentElement.classList.add('d-portada');
+  if (SF.disenoMaison) document.documentElement.classList.add('d-maison');
 
   const hex =(h) => { const n = parseInt(h.slice(1), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
 
@@ -31,6 +35,9 @@
     // Toda la tienda: seda arena-crema con pliegues reales; en las esquinas de abajo, vino a la izquierda y ónix a la derecha
     claro: { base: '#F2E5CF', hi: '#FFF9EE', sh: '#B48F60', w: '#5C0F1A', whi: '#A3384A', wsh: '#1E0306', o: '#2B2523', ohi: '#9A877A', osh: '#090707', wl: [.26, .34], wr: [.2, .28], glow: 0, flat: .25, grad: .24, amp: 1.25, spec: .7 },
     claroMovil: { base: '#F2E5CF', hi: '#FFF9EE', sh: '#B48F60', w: '#5C0F1A', whi: '#A3384A', wsh: '#1E0306', o: '#2B2523', ohi: '#9A877A', osh: '#090707', wl: [.09, .6], wr: [.06, .42], glow: 0, flat: .25, grad: .22, amp: 1.15, spec: .65 },
+    // Maison: seda ónix profunda con brillo arena; sube un drapeado vino por la izquierda y uno perla por la derecha
+    maison: { base: '#1A1514', hi: '#D8C3A0', sh: '#040303', w: '#5C0F1A', whi: '#A0324A', wsh: '#180206', o: '#CFC4B3', ohi: '#FBF6EC', osh: '#5E554C', wl: [.5, .44], wr: [.22, .3], glow: .16, flat: .55, grad: .46, amp: 1.25, spec: .95 },
+    maisonMovil: { base: '#1A1514', hi: '#D8C3A0', sh: '#040303', w: '#5C0F1A', whi: '#A0324A', wsh: '#180206', o: '#CFC4B3', ohi: '#FBF6EC', osh: '#5E554C', wl: [.16, .7], wr: [.08, .4], glow: .16, flat: .55, grad: .44, amp: 1.15, spec: .9 },
     // Modo noche: ónix con tela vino
     noche: { base: '#1d1918', hi: '#bfae9f', sh: '#050404', w: '#6B1420', whi: '#A8323F', wsh: '#1E0306', wl: [.22, .32], wr: [0, .01], glow: .2, flat: .5, grad: .42, amp: 1.1, spec: .85 },
   };
@@ -263,6 +270,8 @@ void main(){
   const fija = SF.sedaPresets[document.documentElement.dataset.seda] ? document.documentElement.dataset.seda : '';
   const modo = () => fija || (document.documentElement.dataset.modo === 'noche' ? 'noche' : 'claro');
   const montar = () => {
+    // Maison: la tienda va sobre perla serena (CSS); la seda queda solo en la portada
+    if (SF.disenoMaison && !fija) return;
     const box = document.createElement('div');
     box.className = 'fondo-seda'; box.setAttribute('aria-hidden', 'true');
     box.innerHTML = '<canvas></canvas><span class="seda-grano"></span>';

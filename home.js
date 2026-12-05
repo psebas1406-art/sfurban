@@ -45,6 +45,7 @@
         <p class="portada__sub" style="--d:4">${historia.sub}</p>
         <p class="portada__thanks" style="--d:5">${historia.thanks}</p>
       </div>
+      ${SF.disenoMaison ? '<div class="portada__vitrina" data-vitrina aria-label="Prendas de la colección"></div>' : ''}
       <button class="portada__cta" type="button" data-portada-go aria-label="Ver catálogo">
         <span class="portada__cta-txt">Ver catálogo</span>
         <span class="portada__riel" aria-hidden="true"></span>
@@ -62,7 +63,7 @@
         el.hidden = false; el.classList.toggle('is-quiet', !animar);
         requestAnimationFrame(() => { el.classList.remove('is-up'); requestAnimationFrame(() => el.classList.remove('is-quiet')); });
         root.classList.add('en-portada', 'portada-lock');
-        seda = seda || SF.seda($('canvas', el), 'portada'); seda.start(); SF.fondoSeda?.stop();
+        seda = seda || SF.seda($('canvas', el), SF.disenoMaison ? 'maison' : 'portada'); seda.start(); SF.fondoSeda?.stop();
         view.querySelector('.view--inicio')?.classList.remove('catalogo-in', 'catalogo-listo');
         SF.irA ? SF.irA(0, { suave: false }) : scrollTo({ top: 0, behavior: 'instant' });
       },
@@ -100,6 +101,38 @@
     let ty = null;
     addEventListener('touchstart', (e) => { ty = scrollY <= 0 ? e.touches[0].clientY : null; }, { passive: true });
     addEventListener('touchmove', (e) => { if (ty !== null && e.touches[0].clientY - ty > 70 && puedeVolver()) { ty = null; p.mostrar(); } }, { passive: true });
+    // Vitrina (maison): tres prendas de la colección en marcos que flotan a la derecha del texto
+    const vitrina = () => {
+      const box = $('[data-vitrina]', el); if (!box) return;
+      const ps = SF.catalog.filter(x => x.status === 'active' && x.images?.[0]).sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0)).slice(0, 3);
+      const firma = ps.map(x => x.id + x.images[0]).join('|'); if (box.dataset.firma === firma) return; box.dataset.firma = firma;
+      box.innerHTML = ps.map((x, i) => `<a class="vitrina__f vitrina__f--${i + 1}" href="producto.html?id=${esc(x.id)}" style="--v:${i}" aria-label="${esc(x.name)}"><img src="${esc(x.images[0])}" alt="" style="${SF.foto?.estilo ? SF.foto.estilo(x.images[0]) : ''}"><span class="vitrina__n">${esc(x.name)}</span></a>`).join('');
+      cinta();
+    };
+    // Cinta (maison, solo celular): las fotos de la colección pasan despacio al fondo, como un carrusel
+    // que alguien va deslizando; el texto queda encima y se sigue leyendo. En computador no se muestra.
+    // En computador va grande a la derecha (reemplaza la vitrina) y se puede tocar cada foto.
+    // Las fotos, textos y etiquetas de descuento los eligen en el panel (SF.carrusel en config.js).
+    const cinta = () => {
+      let c = $('[data-cinta]', el);
+      if (!c) { c = document.createElement('div'); c.className = 'portada__cinta'; c.dataset.cinta = ''; c.setAttribute('aria-label', 'Prendas de la colección'); $('.portada__txt', el).before(c); }
+      const fotos = SF.carrusel.fotos();
+      const firma = JSON.stringify(fotos); if (c.dataset.firma === firma) return; c.dataset.firma = firma;
+      if (!fotos.length) { c.innerHTML = ''; return; }
+      const lista = [...fotos]; while (lista.length < 6) lista.push(...fotos.slice(0, 6 - lista.length));
+      const F = SF.carrusel.FUENTES, nombre = (id) => SF.catalog.find(x => x.id === id)?.name || '';
+      const item = (x) => {
+        const txt = x.t || x.s || x.b ? `<span class="cinta__txt cinta__txt--${x.pos || 'abajo'}" style="--cc:${x.c || '#F8F3EA'};--cf:${F[x.f]?.css || F.bodoni.css};--cb:${x.bc || '#5C0F1A'}">${x.b ? `<b class="cinta__b">${esc(x.b)}</b>` : ''}${x.t ? `<strong>${esc(x.t)}</strong>` : ''}${x.s ? `<small>${esc(x.s)}</small>` : ''}</span>` : '';
+        const img = `<img src="${esc(x.src)}" alt="" loading="lazy" decoding="async" style="${SF.foto?.estilo ? SF.foto.estilo(x.src) : ''}">`;
+        return x.p && SF.catalog.some(y => y.id === x.p)
+          ? `<a class="cinta__f" href="producto.html?id=${encodeURIComponent(x.p)}" tabindex="-1" aria-label="${esc(nombre(x.p))}">${img}${txt}</a>`
+          : `<span class="cinta__f">${img}${txt}</span>`;
+      };
+      const col = (l) => `<div class="cinta__col"><div class="cinta__rueda">${l.map(item).join('')}${l.map(item).join('')}</div></div>`;
+      c.innerHTML = col(lista.filter((_, i) => i % 2 === 0)) + col(lista.filter((_, i) => i % 2 === 1));
+    };
+    addEventListener('sf:ajustes', cinta); addEventListener('sf:catalog', cinta);
+    vitrina(); addEventListener('sf:catalog', vitrina);
     return p;
   })() : null;
   SF.portada = portada;
@@ -125,6 +158,7 @@
     return `<article class="pcard">
       <a class="pcard__media" href="producto.html?id=${p.id}" aria-label="${esc(p.name)}">
         ${p.images[0] ? `<img src="${p.images[0]}" alt="" loading="lazy" style="${SF.foto.estilo(p.images[0])}">` : ''}
+        ${SF.disenoMaison && p.images[1] ? `<img class="pcard__alt" src="${p.images[1]}" alt="" loading="lazy" style="${SF.foto.estilo(p.images[1])}">` : ''}
         ${p.badges[0] ? `<span class="tag tag--accent pcard__tag">${esc(p.badges[0])}</span>` : ''}
       </a>
       <button class="icon-btn pcard__wish ${w ? 'is-on' : ''}" data-wish="${p.id}" aria-pressed="${w}" aria-label="Guardar en favoritos">${icon.heart}</button>
@@ -181,7 +215,9 @@
             <em class="cat-btn__sel" data-cat-sel ${catF === 'todo' ? 'hidden' : ''}>${FILTROS.find(x => x.id === catF).t}</em>
             <svg class="cat-btn__flecha" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
           </button>
+          <span class="cat-velo" data-cat-cerrar aria-hidden="true"></span>
           <nav class="cat-menu" id="catMenu" data-cat-menu aria-label="Categorías del catálogo" inert>
+            ${catTop()}
             ${FILTROS.map(x => `<button type="button" class="cat-op ${x.id === catF ? 'is-on' : ''}" data-cat-f="${x.id}" aria-pressed="${x.id === catF}"><span>${x.t}</span><small>${cuenta(x)}</small><svg class="cat-op__ok" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></button>`).join('')}
           </nav>
         </div>
@@ -244,7 +280,19 @@
         ${head(hi(n => `¿Qué buscas hoy, ${n}?`, 'Explorar'), `${active().length} ${active().length === 1 ? 'prenda disponible' : 'prendas disponibles'} · ${soon().length} en camino`)}
         <label class="searchbox">${icon.search}<input type="search" placeholder="Busca prendas, colores, drops…" value="${esc(ex.q)}" data-ex-q aria-label="Buscar"></label>
         <div class="filters">
-          <div class="chips scroll-x">${[{ id: 'all', label: 'Todo' }, ...SF.categories].map(c => `<button class="chip ${ex.cat === c.id ? 'is-on' : ''}" data-ex-cat="${c.id}">${c.label}</button>`).join('')}</div>
+          <div class="cat-barra cat-barra--ex" data-cat-barra>
+            <button type="button" class="cat-btn" data-cat-abrir aria-expanded="false" aria-controls="exCatMenu">
+              <svg class="cat-btn__ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
+              <span>Categorías</span>
+              <em class="cat-btn__sel" data-cat-sel ${ex.cat === 'all' ? 'hidden' : ''}>${esc(([{ id: 'all', label: 'Todo' }, ...SF.categories].find(c => c.id === ex.cat) || {}).label || '')}</em>
+              <svg class="cat-btn__flecha" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <span class="cat-velo" data-cat-cerrar aria-hidden="true"></span>
+            <nav class="cat-menu" id="exCatMenu" data-cat-menu aria-label="Categorías" inert>
+              ${catTop()}
+              ${[{ id: 'all', label: 'Todo' }, ...SF.categories].map(c => `<button type="button" class="cat-op ${ex.cat === c.id ? 'is-on' : ''}" data-ex-cat="${c.id}"><span>${c.label}</span><small>${(c.id === 'all' ? active() : active().filter(p => p.category === c.id)).length}</small><svg class="cat-op__ok" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></button>`).join('')}
+            </nav>
+          </div>
           <div class="filters__row">
             <div class="chips">${['all', 'S', 'M', 'L', 'XL'].map(s => `<button class="chip chip--size ${ex.size === s ? 'is-on' : ''}" data-ex-size="${s}">${s === 'all' ? 'Todas las tallas' : s}</button>`).join('')}</div>
             <div class="filters__end">
@@ -468,6 +516,10 @@
 
   // Catálogo: filtrar sin recargar (las prendas que quedan entran suave)
   // Botón "Filtros": abre y cierra el menú de categorías
+  // Encabezado de la tablita de categorías: volver y cerrar
+  function catTop() {
+    return `<div class="cat-menu__top"><button type="button" class="cat-menu__x" data-cat-cerrar aria-label="Volver"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"/></svg></button><strong>Categorías</strong><button type="button" class="cat-menu__x" data-cat-cerrar aria-label="Cerrar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`;
+  }
   const menuCat = (abrir) => {
     const barra = $('[data-cat-barra]', view); if (!barra) return;
     const btn = $('[data-cat-abrir]', barra), menu = $('[data-cat-menu]', barra);
@@ -475,9 +527,19 @@
     barra.classList.toggle('is-open', on);
     btn.setAttribute('aria-expanded', on);
     menu.inert = !on;
+    document.documentElement.classList.toggle('cat-abierta', on);
+    document.documentElement.classList.toggle('no-scroll', on);
     if (on) $('.cat-op.is-on', menu)?.focus({ preventScroll: true });
   };
-  view.addEventListener('click', (e) => { if (e.target.closest('[data-cat-abrir]')) menuCat(); });
+  view.addEventListener('click', (e) => {
+    if (e.target.closest('[data-cat-abrir]')) menuCat();
+    else if (e.target.closest('[data-cat-cerrar]')) { menuCat(false); $('[data-cat-abrir]', view)?.focus({ preventScroll: true }); }
+    else if (e.target.closest('[data-cat-menu] [data-ex-cat]')) {     // Explorar: al elegir, la tablita se cierra y se ve la elección
+      const b = e.target.closest('[data-ex-cat]'), sel = $('[data-cat-sel]', view);
+      if (sel) { sel.textContent = b.querySelector('span').textContent; sel.hidden = b.dataset.exCat === 'all'; }
+      setTimeout(() => menuCat(false), 120);
+    }
+  });
   document.addEventListener('click', (e) => { if (!e.target.closest('[data-cat-barra]')) menuCat(false); });
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
