@@ -53,3 +53,21 @@ SF.categories = [
 ];
 
 SF.getProduct = (idOrSlug) => SF.catalog.find(p => p.id === idOrSlug || p.slug === idOrSlug);
+
+/* Colores de una prenda, listos para mostrar: sin vacíos ni repetidos, con mayúscula inicial
+   y en orden de tono (neutros de oscuro a claro, luego los colores como un arcoíris). */
+SF.colores = (p) => {
+  const vistos = new Set();
+  const lista = (p?.colors || []).filter(c => c && c.name && /^#[0-9a-f]{6}$/i.test(c.hex || '')).filter(c => {
+    const k = c.name.trim().toLowerCase(); if (vistos.has(k)) return false; vistos.add(k); return true;
+  }).map(c => {
+    const n = parseInt(c.hex.slice(1), 16), r = (n >> 16) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min, l = (max + min) / 2;
+    const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+    let h = 0; if (d) h = max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    const nombre = c.name.trim();
+    return { name: nombre.charAt(0).toUpperCase() + nombre.slice(1), hex: c.hex, claro: (.2126 * r + .7152 * g + .0722 * b) > .78, neutro: s < .18 || l < .1 || l > .94, h, l };
+  });
+  const tono = (c) => (c.h + .5) % 6; // los vinos y rosas muy rojos quedan junto a los rojos
+  return lista.sort((a, b) => (b.neutro - a.neutro) || (a.neutro ? a.l - b.l : tono(a) - tono(b) || a.l - b.l));
+};

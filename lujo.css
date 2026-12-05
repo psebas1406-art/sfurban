@@ -873,3 +873,33 @@ html.d-portada body .lmodal .btn:is(.btn--accent, .btn--ghost)::after { content:
   html.d-portada body .lmodal .btn.btn--ghost:hover { color: #2B2523 !important; border-color: #F6EFE4 !important; }
 }
 html.d-portada body .lmodal .btn:is(.btn--accent, .btn--ghost):active { transform: scale(.97); transition-duration: .14s !important; }
+
+/* =========================================================
+   COLORES DE CADA PRENDA (los que se ponen en el panel)
+   Ficha: píldoras con la muestra y el nombre. Catálogo: puntos.
+   ========================================================= */
+.tonos { list-style: none; margin: 10px 0 22px; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.tono { display: inline-flex; align-items: center; gap: 10px; height: 40px; padding: 0 16px 0 6px; border-radius: 999px;
+  background: rgb(255 252 246 / .66); border: 1px solid rgb(43 37 35 / .12); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  font-size: 13px; font-weight: 500; letter-spacing: .02em; color: #2B2523;
+  animation: tonoEntra .6s var(--e-out) both; animation-delay: calc(var(--k, 0) * 60ms + .15s); }
+.tono i { width: 28px; height: 28px; border-radius: 50%; flex: none;
+  background: radial-gradient(circle at 32% 28%, rgb(255 255 255 / .38), rgb(255 255 255 / 0) 46%), radial-gradient(circle at 70% 78%, rgb(0 0 0 / .22), rgb(0 0 0 / 0) 55%), var(--c);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / .1), 0 0 0 2px rgb(255 252 246 / .95), 0 0 0 3px rgb(43 37 35 / .14), 0 4px 10px -4px rgb(20 10 10 / .45); }
+.tono--claro i { box-shadow: inset 0 0 0 1px rgb(43 37 35 / .22), 0 0 0 2px rgb(255 252 246 / .95), 0 0 0 3px rgb(43 37 35 / .2), 0 4px 10px -4px rgb(20 10 10 / .3); }
+@keyframes tonoEntra { from { opacity: 0; transform: translateY(6px); } }
+html[data-modo="noche"] .tono { background: rgb(239 233 223 / .06); border-color: rgb(239 233 223 / .14); color: #EFE9DF; }
+html[data-modo="noche"] .tono i { box-shadow: inset 0 0 0 1px rgb(255 255 255 / .12), 0 0 0 2px #1A1616, 0 0 0 3px rgb(239 233 223 / .2); }
+
+/* Catálogo: fila de puntos de color superpuestos + "5 colores · Talla única" */
+.pcard__sub--tonos { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pcard__tonos { display: inline-flex; align-items: center; padding-left: 4px; }
+.pcard__tonos i { width: 15px; height: 15px; border-radius: 50%; margin-left: -4px; flex: none;
+  background: radial-gradient(circle at 32% 28%, rgb(255 255 255 / .35), rgb(255 255 255 / 0) 50%), var(--c);
+  box-shadow: 0 0 0 1.5px rgb(250 245 236), inset 0 0 0 1px rgb(0 0 0 / .1); transition: transform .3s var(--e-out); }
+.pcard__tonos i.is-claro { box-shadow: 0 0 0 1.5px rgb(250 245 236), inset 0 0 0 1px rgb(43 37 35 / .25); }
+.pcard__tonos em { margin-left: 5px; font-style: normal; font-size: 11px; font-weight: 600; color: var(--ink-soft); }
+@media (hover: hover) and (pointer: fine) { .pcard:hover .pcard__tonos i { transform: translateX(calc(var(--n, 0) * 1px)); } .pcard:hover .pcard__tonos i + i { margin-left: -1px; } }
+.pcard__tonos i { transition: margin .35s var(--e-out), transform .3s var(--e-out); }
+html[data-modo="noche"] .pcard__tonos i { box-shadow: 0 0 0 1.5px #1A1616, inset 0 0 0 1px rgb(255 255 255 / .12); }
+@media (prefers-reduced-motion: reduce) { .tono { animation: none; } }

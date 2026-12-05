@@ -129,9 +129,17 @@
       </a>
       <button class="icon-btn pcard__wish ${w ? 'is-on' : ''}" data-wish="${p.id}" aria-pressed="${w}" aria-label="Guardar en favoritos">${icon.heart}</button>
       <div class="pcard__info"><a class="pcard__name" href="producto.html?id=${p.id}">${esc(p.name)}</a><span class="pcard__price">${SF.money(p.price)}</span></div>
-      <div class="pcard__sub"><span class="swatch" style="background:${p.colors[0].hex}"></span>${esc(p.colors[0].name)}${p.sizes.length ? ` · ${p.sizes[0]}–${p.sizes[p.sizes.length - 1]}` : ''}</div>
+      ${subCard(p)}
     </article>`;
   };
+  // Debajo de cada prenda: sus colores (puntos con el nombre al pasar) y las tallas
+  function subCard(p) {
+    const cols = SF.colores(p), MAX = 6;
+    const tallas = !p.sizes.length ? '' : p.sizes.length === 1 ? (/^[úu]nica$/i.test(p.sizes[0]) ? 'Talla única' : `Talla ${esc(p.sizes[0])}`) : `Tallas ${esc(p.sizes[0])}–${esc(p.sizes[p.sizes.length - 1])}`;
+    const puntos = cols.slice(0, MAX).map(c => `<i class="${c.claro ? 'is-claro' : ''}" style="--c:${c.hex}" title="${esc(c.name)}"></i>`).join('');
+    const txt = cols.length === 1 ? esc(cols[0].name) : cols.length ? `${cols.length} colores` : '';
+    return `<div class="pcard__sub pcard__sub--tonos">${cols.length ? `<span class="pcard__tonos" role="img" aria-label="Colores: ${esc(cols.map(c => c.name).join(', '))}">${puntos}${cols.length > MAX ? `<em>+${cols.length - MAX}</em>` : ''}</span>` : ''}<span>${[txt, tallas].filter(Boolean).join(' · ')}</span></div>`;
+  }
   // Con sesión, algunos títulos le hablan al cliente por su apodo; sin sesión, quedan para todo el mundo
   const hi = (withNick, plain) => { const n = SF.auth.nick(); return n ? withNick(`<span class="serif nick">${esc(n)}</span>`) : plain; };
   const head = (title, sub, extra = '') => `<header class="view-head"><div><h1 class="display h-m">${title}</h1>${sub ? `<p class="muted">${sub}</p>` : ''}</div>${extra}</header>`;
@@ -268,7 +276,7 @@
               <a href="producto.html?id=${l.productId}" class="cart-line__img"><img src="${l.product.images[0]}" alt="${esc(l.product.name)}"></a>
               <div class="cart-line__info">
                 <a href="producto.html?id=${l.productId}" class="cart-line__name">${esc(l.product.name)}</a>
-                <span class="muted">Talla ${esc(l.size)} · ${esc(l.product.colors?.[0]?.name || '')}</span>
+                <span class="muted">Talla ${esc(l.size)}</span>
                 <div class="qty" data-line="${l.productId}|${l.size}"><button data-q="-1" aria-label="Menos">−</button><span>${l.qty}</span><button data-q="1" aria-label="Más">+</button></div>
               </div>
               <div class="cart-line__end"><strong>${SF.money(l.lineTotal)}</strong><button class="link-btn" data-rm="${l.productId}|${l.size}">Quitar</button></div>

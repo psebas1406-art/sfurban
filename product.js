@@ -26,6 +26,7 @@
   if (!tracked) { SF.track('product_view', { productId: p.id }); tracked = true; }
 
   let size = null;
+  const cols = SF.colores(p);
   const wish = SF.wish.has(p.id);
   // Galería: primero las fotos y luego los videos de la prenda
   const vids = (p.videos || []).filter(Boolean);
@@ -49,8 +50,11 @@
       <div class="card__badges" style="position:static;margin-bottom:14px">${p.badges.map((b, k) => `<span class="tag ${k ? '' : 'tag--accent'}">${esc(b)}</span>`).join('')}</div>
       <h1 class="display">${esc(p.name)}</h1>
       <div class="pdp__price">${SF.money(p.price)}${p.compareAt ? ` <s class="muted" style="font-size:.6em">${SF.money(p.compareAt)}</s>` : ''}</div>
-      <p class="muted">${esc(p.drop)} · <span class="swatch" style="background:${p.colors[0].hex}"></span>${esc(p.colors[0].name)}</p>
+      ${p.drop ? `<p class="muted">${esc(p.drop)}</p>` : ''}
       <p>${esc(p.description)}</p>
+      ${cols.length ? `
+      <div class="pdp__opt"><span>Colores <span class="muted">— ${cols.length === 1 ? '1 disponible' : `${cols.length} disponibles`}</span></span></div>
+      <ul class="tonos" aria-label="Colores disponibles">${cols.map((c, k) => `<li class="tono${c.claro ? ' tono--claro' : ''}" style="--c:${c.hex};--k:${k}"><i aria-hidden="true"></i><span>${esc(c.name)}</span></li>`).join('')}</ul>` : ''}
 
       <div class="pdp__opt"><span>Talla <span class="muted" data-size-lbl>— elige una</span></span><button class="link-btn" data-soon="Guía de tallas">Guía de tallas</button></div>
       <div class="sizes" role="radiogroup" aria-label="Talla">
