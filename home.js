@@ -168,6 +168,11 @@
   };
   // Debajo de cada prenda: sus colores (puntos con el nombre al pasar) y las tallas
   function subCard(p) {
+    // Maison: los colores solo se muestran dentro de la ficha de la prenda; aquí basta con las tallas
+    if (SF.disenoMaison) {
+      const t = !p.sizes.length ? '' : p.sizes.length === 1 ? (/^[úu]nica$/i.test(p.sizes[0]) ? 'Talla única' : `Talla ${esc(p.sizes[0])}`) : `Tallas ${esc(p.sizes[0])}–${esc(p.sizes[p.sizes.length - 1])}`;
+      return t ? `<div class="pcard__sub pcard__sub--tallas"><span>${t}</span></div>` : '';
+    }
     const cols = SF.colores(p), MAX = 6;
     const tallas = !p.sizes.length ? '' : p.sizes.length === 1 ? (/^[úu]nica$/i.test(p.sizes[0]) ? 'Talla única' : `Talla ${esc(p.sizes[0])}`) : `Tallas ${esc(p.sizes[0])}–${esc(p.sizes[p.sizes.length - 1])}`;
     const puntos = cols.slice(0, MAX).map(c => `<i class="${c.claro ? 'is-claro' : ''}" style="--c:${c.hex}" title="${esc(c.name)}"></i>`).join('');
