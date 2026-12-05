@@ -31,20 +31,25 @@
   // Galería: primero las fotos y luego los videos de la prenda
   const vids = (p.videos || []).filter(Boolean);
   const media = [...p.images.map(src => ({ src })), ...vids.map(src => ({ src, video: true }))];
+  // Miniaturas: en maison van FUERA de la foto (columna al lado en PC, fila debajo en celular) para ver la prenda completa
+  const fuera = !!SF.disenoMaison;
+  const miniaturas = media.length > 1 ? `<div class="pdp__thumbs${fuera ? ' pdp__thumbs--fuera' : ''}">${media.map((m, k) => m.video
+        ? `<button class="pdp__thumb--video" data-thumb="${k}" aria-label="Video ${k - p.images.length + 1}"><video src="${esc(m.src)}#t=0.5" muted playsinline preload="metadata"></video><span class="pdp__play" aria-hidden="true"></span></button>`
+        : `<button class="${k ? '' : 'is-on'}" data-thumb="${k}" aria-label="Foto ${k + 1}"><img src="${m.src}" alt="" loading="lazy" style="${SF.foto.estilo(m.src)}"></button>`).join('')}</div>` : '';
   root.innerHTML = `
   <div class="pdp">
+    ${fuera ? `<div class="pdp__galeria${media.length > 1 ? ' tiene-miniaturas' : ''}">` : ''}
     <div class="pdp__gallery" data-zoom aria-label="Imagen del producto. Haz clic para ampliar.">
       <div class="ring" aria-hidden="true"></div>
       ${p.images[0] ? `<img src="${p.images[0]}" alt="${esc(p.name)}" style="${SF.foto.estilo(p.images[0])}">` : ''}
       ${vids.length ? `<video class="pdp__video" playsinline muted loop controls preload="none" hidden></video>` : ''}
-      ${media.length > 1 ? `<div class="pdp__thumbs">${media.map((m, k) => m.video
-        ? `<button class="pdp__thumb--video" data-thumb="${k}" aria-label="Video ${k - p.images.length + 1}"><video src="${esc(m.src)}#t=0.5" muted playsinline preload="metadata"></video><span class="pdp__play" aria-hidden="true"></span></button>`
-        : `<button class="${k ? '' : 'is-on'}" data-thumb="${k}" aria-label="Foto ${k + 1}"><img src="${m.src}" alt="" loading="lazy" style="${SF.foto.estilo(m.src)}"></button>`).join('')}</div>` : ''}
+      ${fuera ? '' : miniaturas}
       ${media.length > 1 ? `
       <button type="button" class="pdp__nav pdp__nav--prev" data-media-step="-1" aria-label="Foto o video anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
       <button type="button" class="pdp__nav pdp__nav--next" data-media-step="1" aria-label="Foto o video siguiente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
       <span class="pdp__count" aria-live="polite"><b data-media-n>1</b> / ${media.length}</span>` : ''}
     </div>
+    ${fuera ? `${miniaturas}</div>` : ''}
     <div class="pdp__info">
       <nav class="crumbs" aria-label="Migas de pan"><a href="index.html#inicio">Inicio</a> / <a href="index.html#explorar">Explorar</a> / <span>${esc(p.name)}</span></nav>
       <div class="card__badges" style="position:static;margin-bottom:14px">${p.badges.map((b, k) => `<span class="tag ${k ? '' : 'tag--accent'}">${esc(b)}</span>`).join('')}</div>
@@ -132,7 +137,7 @@
   }));
   // Flechas ‹ › (y deslizar con el dedo / teclas ← →): foto o video anterior y siguiente
   const step = (d) => {
-    const th = $$('[data-thumb]', g); if (th.length < 2) return;
+    const th = $$('[data-thumb]'); if (th.length < 2) return;
     const cur = th.findIndex(x => x.classList.contains('is-on'));
     const next = th[(Math.max(0, cur) + d + th.length) % th.length];
     next._dir = d; next.click(); next._dir = 0;

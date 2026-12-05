@@ -1316,3 +1316,50 @@ html.d-maison:not(#m) .catalog__grid--todo, html.d-maison:not(#m) .view .grid2 {
   html.d-maison:not(#m) .empty { padding: 34px 18px !important; }
   html.d-maison:not(#m) .empty h3 { font-size: 18px !important; letter-spacing: .12em !important; line-height: 1.35 !important; }
 }
+
+/* =========================================================
+   FICHA: MINIATURAS FUERA DE LA FOTO (dic-2026)
+   La foto grande queda limpia; las demás fotos van al lado (PC) o debajo (celular).
+   ========================================================= */
+html.d-maison:not(#m) .pdp__galeria { min-width: 0; }
+html.d-maison:not(#m) .pdp__thumbs--fuera { position: static !important; transform: none !important; inset: auto !important; display: flex !important; flex-wrap: nowrap !important;
+  gap: 8px !important; max-width: none !important; background: none !important; padding: 2px !important; border-radius: 0 !important; scrollbar-width: none; overflow: auto; }
+html.d-maison:not(#m) .pdp__thumbs--fuera::-webkit-scrollbar { display: none; }
+html.d-maison:not(#m) .pdp__thumbs--fuera button { flex: none; overflow: hidden; border-radius: 2px !important; opacity: .55; border: 1px solid transparent !important; transform: none !important;
+  transition: opacity .3s var(--m-ease), box-shadow .3s var(--m-ease) !important; background: var(--m-perla-2) !important; }
+html.d-maison:not(#m) .pdp__thumbs--fuera button:hover { opacity: .9; }
+html.d-maison:not(#m) .pdp__thumbs--fuera button.is-on { opacity: 1; box-shadow: 0 0 0 1px var(--m-onix) !important; }
+html.d-maison:not(#m) .pdp__thumbs--fuera img { position: static !important; width: 100% !important; height: 100% !important; object-fit: cover; }
+
+/* PC: columna de miniaturas a la izquierda, la foto a su lado; todo queda fijo al bajar */
+@media (min-width: 1024px) {
+  html.d-maison:not(#m) .pdp__galeria { position: sticky; top: calc(var(--m-fila, 76px) + 46px + 22px); align-self: start; display: grid; grid-template-columns: 1fr; gap: 14px; }
+  html.d-maison:not(#m) .pdp__galeria.tiene-miniaturas { grid-template-columns: 68px minmax(0, 1fr); }
+  html.d-maison:not(#m) .pdp__galeria .pdp__gallery { position: relative !important; top: auto !important; grid-column: -2; grid-row: 1; }
+  html.d-maison:not(#m) .pdp__thumbs--fuera { grid-column: 1; grid-row: 1; flex-direction: column !important; max-height: calc(100vh - var(--m-fila, 76px) - 46px - 44px); }
+  html.d-maison:not(#m) .pdp__thumbs--fuera button { width: 68px !important; height: 88px !important; }
+}
+/* Celular y tableta: fila de miniaturas debajo de la foto */
+@media (max-width: 1023.98px) {
+  html.d-maison:not(#m) .pdp__galeria { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  html.d-maison:not(#m) .pdp__thumbs--fuera { width: min(100%, 500px); justify-content: safe center; }
+  html.d-maison:not(#m) .pdp__thumbs--fuera button { width: 54px !important; height: 70px !important; }
+}
+html.d-maison:not(#m) .pdp__thumbs--fuera { border: 0 !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+@media (max-width: 1023.98px) { html.d-maison:not(#m) .pdp__thumbs--fuera { width: auto !important; max-width: min(100%, 500px) !important; } }
+
+/* Miniaturas centradas respecto a la foto y con bordes suaves */
+html.d-maison:not(#m) .pdp__thumbs--fuera button { border-radius: 10px !important; }
+html.d-maison:not(#m) .pdp__thumbs--fuera img, html.d-maison:not(#m) .pdp__thumbs--fuera video { border-radius: inherit; }
+html.d-maison:not(#m) .pdp__thumbs--fuera button.is-on { box-shadow: 0 0 0 1.5px var(--m-vino) !important; }
+html.d-maison:not(#m) .pdp__thumbs--fuera { padding: 3px !important; }
+@media (min-width: 1024px) {
+  html.d-maison:not(#m) .pdp__thumbs--fuera { justify-content: safe center; align-self: stretch; }
+}
+@media (max-width: 1023.98px) {
+  html.d-maison:not(#m) .pdp__galeria .pdp__gallery { align-self: center !important; }
+}
+
+/* Foto y miniaturas se mueven juntas al bajar (antes la foto quedaba fija sola en tableta) */
+html.d-maison:not(#m) .pdp__galeria .pdp__gallery { position: relative !important; top: auto !important; }
+@media (min-width: 1024px) { html.d-maison:not(#m) .pdp__galeria { position: relative !important; top: auto !important; } }
