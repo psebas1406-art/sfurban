@@ -1363,3 +1363,21 @@ html.d-maison:not(#m) .pdp__thumbs--fuera { padding: 3px !important; }
 /* Foto y miniaturas se mueven juntas al bajar (antes la foto quedaba fija sola en tableta) */
 html.d-maison:not(#m) .pdp__galeria .pdp__gallery { position: relative !important; top: auto !important; }
 @media (min-width: 1024px) { html.d-maison:not(#m) .pdp__galeria { position: relative !important; top: auto !important; } }
+
+/* =========================================================
+   COLOR OBLIGATORIO EN LA FICHA (dic-2026)
+   Los colores son botones: el elegido en vino; si falta, se marca.
+   ========================================================= */
+.tonos--elegir .tono { cursor: pointer; font: inherit; color: inherit; border: 1px solid rgb(43 37 35 / .14); }
+html.d-maison:not(#m) .tonos--elegir .tono { border-radius: 10px !important; border: 1px solid rgb(var(--m-onix-rgb) / .12) !important; transition: border-color .25s var(--m-ease), box-shadow .25s var(--m-ease), background-color .25s !important; }
+html.d-maison:not(#m) .tonos--elegir .tono:active { transform: scale(.97); }
+html.d-maison:not(#m) .tonos--elegir .tono.is-on { border-color: var(--m-vino) !important; box-shadow: 0 0 0 1px var(--m-vino) !important; background: var(--m-marfil) !important; }
+html.d-maison:not(#m) .tonos--elegir .tono.is-on span { color: var(--m-vino); font-weight: 600; }
+html.d-maison:not(#m) .tonos--elegir.is-falta .tono { border-color: rgb(var(--m-vino-rgb) / .55) !important; }
+.pdp__obl { font-size: 10px; letter-spacing: .16em; text-transform: uppercase; }
+html.d-maison:not(#m) .tonos--elegir.is-falta + * , html.d-maison:not(#m) .tonos--elegir.is-falta { outline: none; }
+/* Carrito: selector de color de cada línea */
+.cart-line__color { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.cart-line__color i { width: 12px; height: 12px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgb(0 0 0 / .15); }
+.cart-line__color select { font: inherit; font-size: 13px; padding: 4px 8px; border-radius: 8px; border: 1px solid rgb(107 20 32 / .5); background: transparent; color: inherit; }
+.cart-line__color.is-falta { color: #8A1C2B; font-weight: 600; }

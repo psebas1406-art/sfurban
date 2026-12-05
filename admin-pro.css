@@ -417,3 +417,7 @@ html.d-portada .wrap .hc-chips .chipbtn.is-on { background: var(--marfil) !impor
 .carr__orden { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .carr__orden span { display: inline-flex; gap: 6px; }
 .carr__pie { position: sticky; bottom: -1px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0 4px; background: inherit; border-top: 1px solid rgb(43 37 35 / .1); }
+
+/* Color elegido por el cliente: bien visible para despachar la prenda correcta */
+.od-color { justify-self: start; margin-top: 4px; display: inline-flex; gap: 4px; align-items: center; padding: 3px 10px; border-radius: 999px; background: #6B1420; color: #F6F0E6; font-size: 12px; letter-spacing: .02em; }
+.od-color b { font-weight: 700; }

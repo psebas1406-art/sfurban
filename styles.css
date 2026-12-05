@@ -1798,3 +1798,8 @@ html[data-modo="noche"] .mailpick__opt { color: var(--ink); border-color: rgb(va
 
 /* Bienvenida: las descripciones de los botones se leen completas (sin "…") */
 .wbtn__txt small { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.35; }
+
+/* Tarjeta de prenda en el chat: colores (obligatorio elegir uno) */
+.cp__colors { display: flex; gap: 6px; flex-wrap: wrap; }
+.cp__color { width: 24px; height: 24px; border-radius: 50%; background: var(--c); border: 0; cursor: pointer; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .18), 0 0 0 2px transparent; transition: box-shadow .15s; }
+.cp__color.is-on { box-shadow: inset 0 0 0 1px rgb(0 0 0 / .18), 0 0 0 2px var(--bg, #fff), 0 0 0 3.5px currentColor; }

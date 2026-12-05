@@ -43,12 +43,15 @@
   function productCard(id) {
     const p = SF.getProduct?.(id); if (!p || p.status !== 'active') return '';
     const sizes = (p.sizes || []).map(s => `<button type="button" class="cp__size" data-cp-size="${esc(s)}" ${(p.stock?.[s] || 0) > 0 ? '' : 'disabled title="Agotada"'}>${esc(s)}</button>`).join('');
+    const cols = SF.colores ? SF.colores(p) : [];
+    const colores = cols.map(c => `<button type="button" class="cp__color${cols.length === 1 ? ' is-on' : ''}" data-cp-color="${esc(c.name)}" style="--c:${c.hex}" title="${esc(c.name)}" aria-label="Color ${esc(c.name)}"></button>`).join('');
     const fav = SF.wish?.has(p.id);
-    return `<div class="cp" data-cp="${esc(p.id)}">
+    return `<div class="cp" data-cp="${esc(p.id)}"${cols.length === 1 ? ` data-color="${esc(cols[0].name)}"` : ''}>
       <a class="cp__img" href="producto.html?id=${esc(p.id)}">${p.images?.[0] ? `<img src="${esc(p.images[0])}" alt="" loading="lazy">` : ''}</a>
       <div class="cp__body">
         <div class="cp__top"><a class="cp__name" href="producto.html?id=${esc(p.id)}">${esc(p.name)}</a><button type="button" class="cp__fav ${fav ? 'is-on' : ''}" data-cp-fav aria-pressed="${fav}" aria-label="Guardar en favoritos">${icon.heart}</button></div>
         <div class="cp__price">${SF.money(p.price)}${p.compareAt ? ` <s>${SF.money(p.compareAt)}</s>` : ''}</div>
+        ${colores ? `<div class="cp__colors" role="radiogroup" aria-label="Color (obligatorio)">${colores}</div>` : ''}
         ${sizes ? `<div class="cp__sizes" role="radiogroup" aria-label="Talla">${sizes}</div>` : ''}
         <button type="button" class="cp__add" data-cp-add>${icon.cart} Agregar al carrito</button>
       </div>
@@ -284,6 +287,8 @@
         const id = card.dataset.cp;
         const sz = t.closest('[data-cp-size]');
         if (sz) { $$('[data-cp-size]', card).forEach(b => b.classList.toggle('is-on', b === sz)); card.dataset.size = sz.dataset.cpSize; return; }
+        const co = t.closest('[data-cp-color]');
+        if (co) { $$('[data-cp-color]', card).forEach(b => b.classList.toggle('is-on', b === co)); card.dataset.color = co.dataset.cpColor; return; }
         if (t.closest('[data-cp-fav]')) {
           const on = SF.wish.toggle(id); const b = t.closest('[data-cp-fav]');
           b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on);
@@ -292,11 +297,13 @@
         if (t.closest('[data-cp-add]')) {
           const p = SF.getProduct(id);
           const size = card.dataset.size || ((p.sizes || []).filter(s => (p.stock?.[s] || 0) > 0).length === 1 ? p.sizes.find(s => (p.stock?.[s] || 0) > 0) : '');
+          const color = card.dataset.color || '';
+          if (SF.colores?.(p).length && !color) { SF.toast?.('Elige un color primero', 'err'); card.querySelector('.cp__colors')?.animate?.([{ transform: 'translateX(0)' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(0)' }], { duration: 300 }); return; }
           if (!size) { SF.toast?.('Elige una talla primero', 'err'); card.querySelector('.cp__sizes')?.animate?.([{ transform: 'translateX(0)' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(0)' }], { duration: 300 }); return; }
           try {
-            SF.cart.add(id, size); SF.bump?.(); updateCartCount();
+            SF.cart.add(id, size, 1, color); SF.bump?.(); updateCartCount();
             const n = SF.auth?.nick?.();
-            SF.toast?.(`${n ? n + ', ' : ''}${p.name} (${size}) ya está en tu carrito`, 'ok');
+            SF.toast?.(`${n ? n + ', ' : ''}${p.name} (${[size, color].filter(Boolean).join(' · ')}) ya está en tu carrito`, 'ok');
             const btn = t.closest('[data-cp-add]'); btn.classList.add('is-done'); btn.innerHTML = 'En tu carrito';
             setTimeout(() => { btn.classList.remove('is-done'); btn.innerHTML = `${icon.cart} Agregar otra`; }, 1800);
           } catch (ex) { SF.toast?.(ex.message, 'err'); }

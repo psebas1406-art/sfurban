@@ -147,7 +147,7 @@
     }).join('');
     // Una línea por prenda (si compró 2 iguales, se tachan por separado)
     const prendas = order.items.flatMap(i => Array.from({ length: i.qty }, () => i));
-    const lista = prendas.map((i, k) => `<li data-prenda="${k}"><span>${esc(i.name)}</span><small>Talla ${esc(i.size)}</small></li>`).join('');
+    const lista = prendas.map((i, k) => `<li data-prenda="${k}"><span>${esc(i.name)}</span><small>Talla ${esc(SF.detallePrenda(i))}</small></li>`).join('');
     const finalCount = start + nuevos;
     const msg = finalCount >= G
       ? `<b>¡Completaste tu tarjeta!</b>${sobra ? `Y ya empezaste una nueva con ${sobra} ${sobra === 1 ? 'sello' : 'sellos'}.` : 'Gracias por ser parte de SF Club.'}`

@@ -910,7 +910,7 @@
   // Mensaje para avisar a los administradores (lo redacta el panel con los datos reales)
   function adminOrderMessage(o) {
     const c = o.customer || {}, [, state, tone0] = PAY_STATE[o.status] || ['', o.status, ''], ic = { ok: '✅', warn: '❌', muted: '🚫' }[tone0] || '';
-    const lines = (o.items || []).map(i => `• ${i.qty} × ${i.name} (talla ${i.size}) — ${money(i.unitPrice * i.qty)}`).join('\n');
+    const lines = (o.items || []).map(i => `• ${i.qty} × ${i.name} (talla ${i.size}${i.color ? `, color ${i.color}` : ''}) — ${money(i.unitPrice * i.qty)}`).join('\n');
     return [
       `🛍️ *Nueva compra en SF Urban*`,
       `Pedido *${o.number}* · ${date(o.created_at)}`,
@@ -934,7 +934,7 @@
     const cu = st.customers.find(x => x.id === o.user_id);
     const n = (cu && nickOf(cu)) || String(o.customer?.name || '').trim().split(/\s+/)[0] || '';
     const pm = payMethod(o.payment_method);
-    return `¡Hola${n ? ' ' + n : ''}! 👋 Te escribimos de SF Urban sobre tu pedido *${o.number}* (${(o.items || []).map(i => `${i.qty} × ${i.name}, talla ${i.size}`).join('; ')}) por *${money(o.total)}*. ${STATUS_LINE[o.status] || ''}${pm && o.status === 'pending_payment' ? ` Elegiste pagar con *${pm.label}*.` : ''} Cualquier duda, responde este mensaje. ¡Gracias por tu compra! 🖤`;
+    return `¡Hola${n ? ' ' + n : ''}! 👋 Te escribimos de SF Urban sobre tu pedido *${o.number}* (${(o.items || []).map(i => `${i.qty} × ${i.name}, talla ${i.size}${i.color ? `, color ${i.color}` : ''}`).join('; ')}) por *${money(o.total)}*. ${STATUS_LINE[o.status] || ''}${pm && o.status === 'pending_payment' ? ` Elegiste pagar con *${pm.label}*.` : ''} Cualquier duda, responde este mensaje. ¡Gracias por tu compra! 🖤`;
   }
   const adminWaButtons = (o) => ADMIN_WA.map((n, i) => `<a class="btn btn--sm btn--wa" href="https://api.whatsapp.com/send?phone=${n}&text=${encodeURIComponent(adminOrderMessage(o))}" target="_blank" rel="noopener">Avisar a admin ${i + 1} · ${esc(fmtPhone(n))}</a>`).join('');
 
@@ -1068,7 +1068,7 @@
   }
 
   function downloadOrdersCsv(list) {
-    const cols = [['Pedido', o => o.number], ['Fecha', o => date(o.created_at)], ['Cliente', o => o.customer?.name], ['Celular', o => o.customer?.phone], ['Correo', o => o.customer?.email], ['Dirección', o => addrText(o.address)], ['Prendas', o => (o.items || []).map(i => `${i.qty}x ${i.name} (${i.size})`).join(' | ')], ['Subtotal', o => o.subtotal], ['Descuento', o => o.discount || 0], ['Envío', o => o.shipping], ['Total', o => o.total], ['Método de pago', o => payLabel(o.payment_method)], ['Estado', o => ORDER_STATUS[o.status]], ['Pago en línea', o => wompiText(o)], ['Nota', o => o.notes]];
+    const cols = [['Pedido', o => o.number], ['Fecha', o => date(o.created_at)], ['Cliente', o => o.customer?.name], ['Celular', o => o.customer?.phone], ['Correo', o => o.customer?.email], ['Dirección', o => addrText(o.address)], ['Prendas', o => (o.items || []).map(i => `${i.qty}x ${i.name} (${i.size}${i.color ? ' / ' + i.color : ''})`).join(' | ')], ['Subtotal', o => o.subtotal], ['Descuento', o => o.discount || 0], ['Envío', o => o.shipping], ['Total', o => o.total], ['Método de pago', o => payLabel(o.payment_method)], ['Estado', o => ORDER_STATUS[o.status]], ['Pago en línea', o => wompiText(o)], ['Nota', o => o.notes]];
     const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const csv = '﻿' + [cols.map(c => c[0]).join(','), ...list.map(o => cols.map(c => cell(c[1](o))).join(','))].join('\r\n');
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
@@ -1883,7 +1883,7 @@
     if (type === 'compras') {
       const o = s.orders[0];
       if (!o) return `¡Hola ${n}! 👋 Te escribimos de SF Urban. Gracias por crear tu cuenta 🙌 Cuando quieras estrenar algo, mira el catálogo aquí 👉 ${SITE()} Cualquier duda, nos escribes por aquí.`;
-      return `¡Hola ${n}! 👋 Te escribimos de SF Urban sobre tu pedido *${o.number}* (${(o.items || []).map(i => `${i.qty} × ${i.name}, talla ${i.size}`).join('; ')}). ${STATUS_LINE[o.status] || ''} Cualquier duda, responde este mensaje. ¡Gracias por tu compra! 🖤`;
+      return `¡Hola ${n}! 👋 Te escribimos de SF Urban sobre tu pedido *${o.number}* (${(o.items || []).map(i => `${i.qty} × ${i.name}, talla ${i.size}${i.color ? `, color ${i.color}` : ''}`).join('; ')}). ${STATUS_LINE[o.status] || ''} Cualquier duda, responde este mensaje. ¡Gracias por tu compra! 🖤`;
     }
     if (type === 'descuento') {
       const val = opt.kind === 'valor' ? money(+opt.amount || 0) : `${+opt.amount || 0} %`;
@@ -2507,7 +2507,7 @@
           return `<button class="hc-row ${nueva ? 'is-new' : ''} hc-row--${o.status}" data-order="${esc(o.id)}">
             <span class="hc-av">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : esc(initials(c.name))}${n > 1 ? `<i>${n}</i>` : ''}</span>
             <span class="hc-main"><b>${esc(c.name || 'Cliente')}${nueva ? '<em class="hc-new">Nueva</em>' : ''}</b>
-              <span>${esc(o.number)} · ${(o.items || []).map(i => esc(i.name) + ' (' + esc(i.size) + ')').join(', ')}</span>
+              <span>${esc(o.number)} · ${(o.items || []).map(i => esc(i.name) + ' (' + esc(i.size) + (i.color ? ' · ' + esc(i.color) : '') + ')').join(', ')}</span>
               <span class="hc-meta">${esc(payLabel(o.payment_method))}${o.address?.city ? ' · ' + esc(o.address.city) : ''}${o.user_id ? '' : ' · sin cuenta'}</span></span>
             <span class="hc-side"><b>${money(o.total)}</b>${stateChip(o)}<time>${hora(o.created_at)}</time></span>
           </button>`;
@@ -2598,7 +2598,7 @@
             <h3>Prendas (${units(o)})</h3>
             <ul>${(o.items || []).map(i => { const img = prodImg(i.productId); return `<li>
               <span class="od-thumb">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : ''}</span>
-              <span class="od-item"><b>${esc(i.name)}</b><small>Talla ${esc(i.size)} · ${esc(i.qty)} × ${money(i.unitPrice)}</small></span>
+              <span class="od-item"><b>${esc(i.name)}</b><small>Talla ${esc(i.size)} · ${esc(i.qty)} × ${money(i.unitPrice)}</small>${i.color ? `<span class="od-color">Color: <b>${esc(i.color)}</b></span>` : ''}</span>
               <b>${money(i.unitPrice * i.qty)}</b></li>`; }).join('')}</ul>
             <dl class="od-tot">
               <dt>Subtotal</dt><dd>${money(o.subtotal)}</dd>

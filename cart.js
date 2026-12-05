@@ -7,32 +7,65 @@
   const key = () => { const u = SF.auth.user(); return u ? 'cart:' + u.id : 'cart:guest'; };
   const wkey = () => { const u = SF.auth.user(); return u ? 'wish:' + u.id : 'wish:guest'; };
   const emit = () => listeners.forEach(fn => fn());
+  // Cada línea del carrito es prenda + talla + COLOR (el color es obligatorio si la prenda tiene colores)
+  const misma = (i, id, size, color) => i.productId === id && i.size === size && (i.color || '') === (color || '');
+  // Devuelve el nombre exacto del color tal como está en la prenda ('' si no existe)
+  const colorDe = (p, color) => { const c = String(color || '').trim().toLowerCase(); return (SF.colores(p).find(x => x.name.toLowerCase() === c) || {}).name || ''; };
+
+  // "M · Negro": talla y color de una línea de pedido (para listas cortas)
+  SF.detallePrenda = (i) => [i.size, i.color].filter(Boolean).join(' · ');
 
   SF.cart = {
     onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     items: () => SF.db.kv.get(key(), []),
     save(items) { SF.db.kv.set(key(), items); emit(); },
     count: () => SF.cart.items().reduce((a, i) => a + i.qty, 0),
+    // Clave de una línea para los botones del carrito (+, −, Quitar, cambiar color)
+    lineKey: (l) => [l.productId, l.size, l.color || ''].map(encodeURIComponent).join('|'),
+    parseKey: (k) => String(k).split('|').map(decodeURIComponent),
+    // ¿A esta línea le falta elegir color?
+    faltaColor: (l) => { const p = l.product || SF.getProduct(l.productId); return !!p && SF.colores(p).length > 0 && !colorDe(p, l.color); },
+    // Color de la línea para el carrito y el resumen de pago; si falta (carritos de antes), un selector obligatorio
+    colorHtml(l) {
+      const p = l.product || SF.getProduct(l.productId); const cols = p ? SF.colores(p) : []; if (!cols.length) return '';
+      const c = cols.find(x => x.name === colorDe(p, l.color));
+      if (c) return `<span class="cart-line__color muted"><i style="--c:${c.hex}" aria-hidden="true"></i>Color ${SF.esc(c.name)}</span>`;
+      return `<label class="cart-line__color is-falta">Color: <select data-line-color="${SF.cart.lineKey(l)}" aria-label="Elige el color de ${SF.esc(p.name)}" required><option value="">Elige uno</option>${cols.map(x => `<option>${SF.esc(x.name)}</option>`).join('')}</select></label>`;
+    },
 
-    add(productId, size, qty = 1) {
+    add(productId, size, qty = 1, color = '') {
       const p = SF.getProduct(productId);
       if (!p || p.status !== 'active') throw new Error('Esta prenda aún no está disponible.');
+      if (SF.colores(p).length && !colorDe(p, color)) throw new Error('Elige un color.');
       if (!size) throw new Error('Elige una talla.');
+      color = colorDe(p, color);
       const items = SF.cart.items();
-      const line = items.find(i => i.productId === productId && i.size === size);
+      const line = items.find(i => misma(i, productId, size, color));
       const max = (p.stock && p.stock[size]) || 10;
-      if (line) line.qty = Math.min(max, line.qty + qty); else items.push({ productId, size, qty: Math.min(max, qty) });
+      if (line) line.qty = Math.min(max, line.qty + qty); else items.push({ productId, size, color, qty: Math.min(max, qty) });
       SF.cart.save(items);
-      SF.track('add_to_cart', { productId, size, qty });
+      SF.track('add_to_cart', { productId, size, color, qty });
     },
-    setQty(productId, size, qty) {
+    has: (productId, size, color = '') => SF.cart.items().some(i => misma(i, productId, size, color)),
+    setQty(productId, size, qty, color = '') {
       let items = SF.cart.items();
-      const line = items.find(i => i.productId === productId && i.size === size);
+      const line = items.find(i => misma(i, productId, size, color));
       if (!line) return;
       if (qty <= 0) items = items.filter(i => i !== line); else line.qty = qty;
       SF.cart.save(items);
     },
-    remove(productId, size) { SF.cart.save(SF.cart.items().filter(i => !(i.productId === productId && i.size === size))); SF.track('remove_from_cart', { productId, size }); },
+    // Elegir o cambiar el color de una línea que ya está en el carrito (se une con otra igual si existe)
+    setColor(productId, size, oldColor, newColor) {
+      const p = SF.getProduct(productId); newColor = p ? colorDe(p, newColor) : '';
+      if (!newColor) return;
+      let items = SF.cart.items();
+      const line = items.find(i => misma(i, productId, size, oldColor)); if (!line) return;
+      const otra = items.find(i => i !== line && misma(i, productId, size, newColor));
+      if (otra) { otra.qty += line.qty; items = items.filter(i => i !== line); } else line.color = newColor;
+      SF.cart.save(items);
+      return SF.cart.lineKey({ productId, size, color: newColor });
+    },
+    remove(productId, size, color = '') { SF.cart.save(SF.cart.items().filter(i => !misma(i, productId, size, color))); SF.track('remove_from_cart', { productId, size, color }); },
     clear() { SF.cart.save([]); },
 
     detailed() {
@@ -52,7 +85,7 @@
       const guest = SF.db.kv.get('cart:guest', []);
       if (guest.length) {
         const items = SF.cart.items();
-        guest.forEach(g => { const l = items.find(i => i.productId === g.productId && i.size === g.size); if (l) l.qty += g.qty; else items.push(g); });
+        guest.forEach(g => { const l = items.find(i => misma(i, g.productId, g.size, g.color)); if (l) l.qty += g.qty; else items.push(g); });
         SF.db.kv.del('cart:guest'); SF.cart.save(items);
       }
       const gw = SF.db.kv.get('wish:guest', []);
@@ -126,12 +159,14 @@
     // (Wompi / Mercado Pago / PayU / Stripe…) se conectará en este punto.
     async create({ customer, address, notes, paymentMethod = null }) {
       const lines = SF.cart.detailed(); if (!lines.length) throw new Error('Tu carrito está vacío.');
+      const sinColor = lines.find(SF.cart.faltaColor);
+      if (sinColor) throw new Error(`Elige el color de "${sinColor.product.name}" en tu carrito antes de pagar.`);
       const t = SF.cart.totals(); const u = SF.auth.user();
       const draft = {
         // Número único aunque compren varias personas a la vez (antes era un contador local)
         number: 'SF-' + Date.now().toString(36).toUpperCase().slice(-6),
         userId: u ? u.id : null, customer, address, notes,
-        items: lines.map(l => ({ productId: l.productId, name: l.product.name, size: l.size, qty: l.qty, unitPrice: l.product.price })),
+        items: lines.map(l => ({ productId: l.productId, name: l.product.name, size: l.size, ...(l.color ? { color: l.color } : {}), qty: l.qty, unitPrice: l.product.price })),
         subtotal: t.subtotal, discount: t.discount, shipping: t.shipping, total: t.total, currency: SF.config.currency.code,
         loyalty: t.discount ? { stampsBefore: SF.loyalty.stamps(), discountedUnits: t.discountedUnits, pct: PCT * 100 } : null,
         status: 'pending_payment', paymentMethod,

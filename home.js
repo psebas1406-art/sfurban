@@ -179,6 +179,7 @@
     const txt = cols.length === 1 ? esc(cols[0].name) : cols.length ? `${cols.length} colores` : '';
     return `<div class="pcard__sub pcard__sub--tonos">${cols.length ? `<span class="pcard__tonos" role="img" aria-label="Colores: ${esc(cols.map(c => c.name).join(', '))}">${puntos}${cols.length > MAX ? `<em>+${cols.length - MAX}</em>` : ''}</span>` : ''}<span>${[txt, tallas].filter(Boolean).join(' · ')}</span></div>`;
   }
+  const lineColor = (l) => SF.cart.colorHtml(l);
   // Con sesión, algunos títulos le hablan al cliente por su apodo; sin sesión, quedan para todo el mundo
   const hi = (withNick, plain) => { const n = SF.auth.nick(); return n ? withNick(`<span class="serif nick">${esc(n)}</span>`) : plain; };
   const head = (title, sub, extra = '') => `<header class="view-head"><div><h1 class="display h-m">${title}</h1>${sub ? `<p class="muted">${sub}</p>` : ''}</div>${extra}</header>`;
@@ -330,9 +331,10 @@
               <div class="cart-line__info">
                 <a href="producto.html?id=${l.productId}" class="cart-line__name">${esc(l.product.name)}</a>
                 <span class="muted">Talla ${esc(l.size)}</span>
-                <div class="qty" data-line="${l.productId}|${l.size}"><button data-q="-1" aria-label="Menos">−</button><span>${l.qty}</span><button data-q="1" aria-label="Más">+</button></div>
+                ${lineColor(l)}
+                <div class="qty" data-line="${SF.cart.lineKey(l)}"><button data-q="-1" aria-label="Menos">−</button><span>${l.qty}</span><button data-q="1" aria-label="Más">+</button></div>
               </div>
-              <div class="cart-line__end"><strong>${SF.money(l.lineTotal)}</strong><button class="link-btn" data-rm="${l.productId}|${l.size}">Quitar</button></div>
+              <div class="cart-line__end"><strong>${SF.money(l.lineTotal)}</strong><button class="link-btn" data-rm="${SF.cart.lineKey(l)}">Quitar</button></div>
             </div>`).join('')}
           </div>
           <aside class="panel summary">
@@ -364,7 +366,7 @@
         </div>
         <div class="notice mt-2">${online ? 'Eliges el medio de pago al <strong>finalizar tu compra</strong>. Con pago en línea pagas al instante en la ventana segura de Wompi; con los demás, tu pedido queda <strong>reservado</strong> y te escribimos para coordinar.' : 'Por ahora tu pedido queda <strong>reservado</strong> y te contactamos para completar el pago.'}</div>
         ${pend.length ? `<section class="sec sec--tight"><div class="sec__head"><h2 class="sec__title">Pendientes de pago</h2></div>
-          <div class="panel">${pend.map(o => `<div class="order"><div><strong>${esc(o.number)}</strong> <span class="muted">· ${new Date(o.createdAt).toLocaleDateString('es')}</span><br><span class="muted">${o.items.map(i => `${esc(i.name)} (${esc(i.size)}) x${i.qty}`).join(', ')}</span></div><div style="text-align:right"><strong>${SF.money(o.total)}</strong><br><span class="status">Pendiente</span>${online ? `<br><button class="btn btn--accent btn--sm order-pay" data-paynow="${esc(o.number)}">Pagar ahora</button>` : ''}</div></div>`).join('')}</div></section>` : ''}
+          <div class="panel">${pend.map(o => `<div class="order"><div><strong>${esc(o.number)}</strong> <span class="muted">· ${new Date(o.createdAt).toLocaleDateString('es')}</span><br><span class="muted">${o.items.map(i => `${esc(i.name)} (${esc(SF.detallePrenda(i))}) x${i.qty}`).join(', ')}</span></div><div style="text-align:right"><strong>${SF.money(o.total)}</strong><br><span class="status">Pendiente</span>${online ? `<br><button class="btn btn--accent btn--sm order-pay" data-paynow="${esc(o.number)}">Pagar ahora</button>` : ''}</div></div>`).join('')}</div></section>` : ''}
         <section class="sec sec--tight">
           <div class="sec__head"><h2 class="sec__title">Compra <span class="serif">segura</span></h2></div>
           <div class="trust">
@@ -401,7 +403,7 @@
           <span class="order__track-btns"><button class="btn btn--ghost btn--sm" data-copy-guia="${esc(s.guia)}">Copiar guía</button>${url ? `<a class="btn btn--accent btn--sm" href="${esc(url)}" target="_blank" rel="noopener">Rastrear</a>` : ''}</span></div>`;
       };
       const panes = {
-        pedidos: orders.length ? `<div class="panel">${orders.map(o => `<div class="order"><div><strong>${esc(o.number)}</strong> <span class="muted">· ${new Date(o.createdAt).toLocaleDateString('es')}</span><br><span class="muted">${o.items.map(i => `${esc(i.name)} (${esc(i.size)}) x${i.qty}`).join(', ')}</span></div><div style="text-align:right"><strong>${SF.money(o.total)}</strong><br><span class="status">${statusTxt[o.status] || o.status}</span>${o.status === 'pending_payment' && SF.config.pagosEnLinea ? `<br><button class="btn btn--accent btn--sm order-pay" data-paynow="${esc(o.number)}">Pagar ahora</button>` : ''}</div>${trackHtml(o)}</div>`).join('')}</div>`
+        pedidos: orders.length ? `<div class="panel">${orders.map(o => `<div class="order"><div><strong>${esc(o.number)}</strong> <span class="muted">· ${new Date(o.createdAt).toLocaleDateString('es')}</span><br><span class="muted">${o.items.map(i => `${esc(i.name)} (${esc(SF.detallePrenda(i))}) x${i.qty}`).join(', ')}</span></div><div style="text-align:right"><strong>${SF.money(o.total)}</strong><br><span class="status">${statusTxt[o.status] || o.status}</span>${o.status === 'pending_payment' && SF.config.pagosEnLinea ? `<br><button class="btn btn--accent btn--sm order-pay" data-paynow="${esc(o.number)}">Pagar ahora</button>` : ''}</div>${trackHtml(o)}</div>`).join('')}</div>`
           : empty('box', 'Sin pedidos todavía', 'Cuando compres, verás aquí el estado de cada pedido.', `<button class="btn btn--ghost" data-go="explorar">Explorar</button>`),
         datos: `<div class="panel"><form class="form" data-profile>
             <div class="form-row"><label>Nombres<input name="nombres" autocomplete="given-name" value="${esc(u.nombres || '')}" required></label><label>Apellidos<input name="apellidos" autocomplete="family-name" value="${esc(u.apellidos || '')}" required></label></div>

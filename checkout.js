@@ -74,7 +74,7 @@
           ${lines.map(l => `
           <div class="cart-line" style="grid-template-columns:64px 1fr auto">
             <div class="cart-line__img"><img src="${l.product.images[0]}" alt=""></div>
-            <div class="cart-line__info"><span class="cart-line__name">${esc(l.product.name)}</span><span class="muted">Talla ${esc(l.size)} · x${l.qty}</span></div>
+            <div class="cart-line__info"><span class="cart-line__name">${esc(l.product.name)}</span><span class="muted">Talla ${esc(l.size)} · x${l.qty}</span>${SF.cart.colorHtml(l)}</div>
             <strong>${SF.money(l.lineTotal)}</strong>
           </div>`).join('')}
           <div style="display:grid;gap:8px;margin-top:16px">

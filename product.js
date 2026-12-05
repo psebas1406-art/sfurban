@@ -58,8 +58,8 @@
       ${p.drop ? `<p class="muted">${esc(p.drop)}</p>` : ''}
       <p>${esc(p.description)}</p>
       ${cols.length ? `
-      <div class="pdp__opt"><span>Colores <span class="muted">— ${cols.length === 1 ? '1 disponible' : `${cols.length} disponibles`}</span></span></div>
-      <ul class="tonos" aria-label="Colores disponibles">${cols.map((c, k) => `<li class="tono${c.claro ? ' tono--claro' : ''}" style="--c:${c.hex};--k:${k}"><i aria-hidden="true"></i><span>${esc(c.name)}</span></li>`).join('')}</ul>` : ''}
+      <div class="pdp__opt"><span>Color <span class="muted" data-color-lbl>— ${cols.length === 1 ? esc(cols[0].name) : 'elige uno'}</span></span><span class="muted pdp__obl">Obligatorio</span></div>
+      <div class="tonos tonos--elegir" role="radiogroup" aria-label="Color (obligatorio)">${cols.map((c, k) => `<button type="button" class="tono${c.claro ? ' tono--claro' : ''}${cols.length === 1 ? ' is-on' : ''}" role="radio" aria-checked="${cols.length === 1}" data-color="${esc(c.name)}" style="--c:${c.hex};--k:${k}"><i aria-hidden="true"></i><span>${esc(c.name)}</span></button>`).join('')}</div>` : ''}
 
       <div class="pdp__opt"><span>Talla <span class="muted" data-size-lbl>— elige una</span></span><button class="link-btn" data-soon="Guía de tallas">Guía de tallas</button></div>
       <div class="sizes" role="radiogroup" aria-label="Talla">
@@ -94,24 +94,38 @@
     stock.textContent = n <= 5 ? `¡Solo quedan ${n} en talla ${size}!` : 'Disponible';
   }));
 
-  const pideTalla = () => {
-    SF.toast('Elige una talla primero', 'err');
-    const s = $('.sizes'); SF.irA ? SF.irA(s, { offset: -innerHeight / 3 }) : s.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  // Color: obligatorio cuando la prenda tiene colores (si solo hay uno, queda elegido)
+  let color = cols.length === 1 ? cols[0].name : '';
+  const colorLbl = $('[data-color-lbl]');
+  $$('[data-color]').forEach(b => b.addEventListener('click', () => {
+    color = b.dataset.color;
+    $$('[data-color]').forEach(x => { x.classList.toggle('is-on', x === b); x.setAttribute('aria-checked', x === b); });
+    if (colorLbl) colorLbl.textContent = '— ' + color;
+    $('.tonos--elegir')?.classList.remove('is-falta');
+  }));
+
+  const sacude = (s) => {
+    SF.irA ? SF.irA(s, { offset: -innerHeight / 3 }) : s.scrollIntoView({ behavior: 'smooth', block: 'center' });
     s.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-8px)' }, { transform: 'translateX(8px)' }, { transform: 'translateX(0)' }], { duration: 320 });
   };
-  // Comprar ahora: la deja en el carrito (si ya estaba en esa talla, no suma otra) y va directo a pagar
+  const pideTalla = () => { SF.toast('Elige una talla primero', 'err'); sacude($('.sizes')); };
+  const pideColor = () => { SF.toast('Elige un color primero', 'err'); const t = $('.tonos--elegir'); t.classList.add('is-falta'); sacude(t); };
+  // Revisa que ya eligió color y talla; si falta algo, lo señala y devuelve false
+  const listo = () => { if (cols.length && !color) { pideColor(); return false; } if (!size) { pideTalla(); return false; } return true; };
+  const detalle = () => [size, color].filter(Boolean).join(' · ');
+  // Comprar ahora: la deja en el carrito (si ya estaba en esa talla y color, no suma otra) y va directo a pagar
   $$('[data-comprar]').forEach(b => b.addEventListener('click', () => {
-    if (!size) return pideTalla();
+    if (!listo()) return;
     try {
-      if (!SF.cart.items().some(i => i.productId === p.id && i.size === size)) SF.cart.add(p.id, size);
-      SF.track?.('buy_now', { productId: p.id, size });
+      if (!SF.cart.has(p.id, size, color)) SF.cart.add(p.id, size, 1, color);
+      SF.track?.('buy_now', { productId: p.id, size, color });
       location.href = 'checkout.html';
     } catch (ex) { SF.toast(ex.message, 'err'); }
   }));
 
   $$('[data-add]').forEach(b => b.addEventListener('click', () => {
-    if (!size) return pideTalla();
-    try { SF.cart.add(p.id, size); SF.bump(); SF.toast(SF.auth.nick() ? `${SF.auth.nick()}, ${p.name} (${size}) ya está en tu carrito` : `${p.name} (${size}) en tu carrito`, 'ok', { label: 'Ver carrito', href: 'index.html#carrito' }); }
+    if (!listo()) return;
+    try { SF.cart.add(p.id, size, 1, color); SF.bump(); SF.toast(SF.auth.nick() ? `${SF.auth.nick()}, ${p.name} (${detalle()}) ya está en tu carrito` : `${p.name} (${detalle()}) en tu carrito`, 'ok', { label: 'Ver carrito', href: 'index.html#carrito' }); }
     catch (ex) { SF.toast(ex.message, 'err'); }
   }));
 
