@@ -21,7 +21,8 @@
       <span class="lcard__shine"></span>
       <span class="lcard__stripe"></span>
       <span class="lcard__top">${iso()}<span class="lcard__tag">SF CLUB</span></span>
-      <span class="lcard__mid"><small>Tarjeta de fidelidad</small><b class="${u ? '' : 'is-ghost'}">${u ? esc(name) : 'Tu nombre aquí'}</b></span>
+      <span class="lcard__chip" aria-hidden="true"><svg viewBox="0 0 46 34"><path d="M0 12h14M0 22h14M32 12h14M32 22h14M14 0v34M32 0v34M14 17h18M23 0v8M23 26v8"/><rect x="14" y="8" width="18" height="18" rx="3"/></svg></span>
+      <span class="lcard__mid"><small>Miembro · Tarjeta de fidelidad</small><b class="${u ? '' : 'is-ghost'}">${u ? esc(name) : 'Tu nombre aquí'}</b></span>
       <span class="lcard__bottom"><span class="lcard__dots">${dots}</span><span class="lcard__count">${p.inCard}<small>/${SF.loyalty.GOAL}</small></span></span>`;
   }
 
@@ -200,4 +201,31 @@
     open,
   };
   document.addEventListener('click', (e) => { const b = e.target.closest('[data-loyal-open]'); if (b) open(b); });
+
+  /* ---------- Metal que responde a la luz: la tarjeta se inclina con el mouse y el brillo la sigue ---------- */
+  let card = null, raf = 0, cx = .3, cy = .2, tx = .3, ty = .2;
+  const quieto = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('reduce-motion');
+  const pinta = () => {
+    cx += (tx - cx) * .14; cy += (ty - cy) * .14;
+    if (card) {
+      card.style.setProperty('--mx', (cx * 100).toFixed(1) + '%');
+      card.style.setProperty('--my', (cy * 100).toFixed(1) + '%');
+      card.style.setProperty('--ry', ((cx - .5) * 16).toFixed(2) + 'deg');
+      card.style.setProperty('--rx', ((.5 - cy) * 12).toFixed(2) + 'deg');
+    }
+    raf = (Math.abs(tx - cx) + Math.abs(ty - cy) > .002) ? requestAnimationFrame(pinta) : 0;
+  };
+  document.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse' || quieto()) return;
+    const c = e.target.closest?.('.lcard--page');
+    if (c !== card) {
+      if (card) { card.classList.remove('is-luz'); ['--mx', '--my', '--rx', '--ry'].forEach(v => card.style.removeProperty(v)); }
+      card = c; if (card) { card.classList.add('is-luz'); cx = tx = .5; cy = ty = .5; }
+    }
+    if (!card) return;
+    const r = card.getBoundingClientRect();
+    tx = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+    ty = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
+    if (!raf) raf = requestAnimationFrame(pinta);
+  }, { passive: true });
 })();
