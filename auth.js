@@ -122,6 +122,48 @@
   }
   function decodeClaims(t) { try { return JSON.parse(decodeURIComponent(escape(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))))); } catch { return {}; } }
 
+  // Sesión que llega de Google/Facebook (por redirección o por el botón oficial de Google)
+  function entrarSocial(t, provider, back = '') {
+    const claims = decodeClaims(t.access_token);
+    saveSession({ access_token: t.access_token, refresh_token: t.refresh_token, expires_in: t.expires_in, user: { id: claims.sub, email: claims.email } });
+    const meta = claims.user_metadata || {};
+    SF.db.kv.set('oauthPending', { provider, name: meta.name || meta.full_name || '', back: back || '' });
+    fetch(`${cfg.url}/rest/v1/rpc/registrar_inicio_sesion`, { method: 'POST', headers: { ...authHeaders, Authorization: `Bearer ${t.access_token}` }, body: '{}' }).catch(() => {});
+    SF.track?.('login', { method: provider });
+    return afterLogin().then(() => {
+      // Ya había completado su cuenta antes (tiene celular): entra directo
+      if (SF.auth.user()?.phone) {
+        SF.db.kv.del('oauthPending');
+        SF.db.kv.set('authNotice', `Hola de nuevo, ${SF.auth.nick() || 'bienvenid@'}`);
+        if (back) location.replace(back);
+      } else {
+        const pend = SF.db.kv.get('oauthPending'); if (pend) SF.db.kv.set('oauthPending', { ...pend, ready: true }); // ya se sabe que falta completar
+      }
+      emit();
+    });
+  }
+
+  /* ---------------- Botón oficial de Google (Google Identity Services) ----------------
+     Google entrega un "comprobante" firmado (ID token) y Supabase lo cambia por la sesión.
+     La ventana de Google muestra la tienda, no la dirección de Supabase. */
+  let gisNonce = '';
+  async function sha256Hex(s) {
+    const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+    return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+  }
+  async function googleNonce() {
+    gisNonce = [...crypto.getRandomValues(new Uint8Array(24))].map(x => x.toString(16).padStart(2, '0')).join('');
+    return sha256Hex(gisNonce); // a Google va el resumen; a Supabase, el original
+  }
+  async function googleIdToken(idToken) {
+    const r = await fetch(`${cfg.url}/auth/v1/token?grant_type=id_token`, {
+      method: 'POST', headers: authHeaders, body: JSON.stringify({ provider: 'google', id_token: idToken, nonce: gisNonce }),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.access_token) throw new Error(/email/i.test(j.msg || j.error_description || '') ? 'Google no nos compartió tu correo. Permite el acceso al correo o crea la cuenta con tu email.' : niceError(j, 'No se pudo entrar con Google. Inténtalo de nuevo.'));
+    await entrarSocial(j, 'google', ''); // sin salir de la página: no hace falta volver a ningún lado
+  }
+
   /* ---------------- Enlaces del correo (confirmar cuenta / cambiar contraseña) y regreso de Google/Facebook ---------------- */
   (function readEmailLink() {
     if (!/access_token=|error_description=/.test(location.hash)) return;
@@ -136,23 +178,7 @@
       return;
     }
     if (social) {
-      const claims = decodeClaims(h.get('access_token'));
-      saveSession({ access_token: h.get('access_token'), refresh_token: h.get('refresh_token'), expires_in: h.get('expires_in'), user: { id: claims.sub, email: claims.email } });
-      const meta = claims.user_metadata || {};
-      SF.db.kv.set('oauthPending', { provider: social.provider, name: meta.name || meta.full_name || '', back: social.back || '' });
-      fetch(`${cfg.url}/rest/v1/rpc/registrar_inicio_sesion`, { method: 'POST', headers: { ...authHeaders, Authorization: `Bearer ${h.get('access_token')}` }, body: '{}' }).catch(() => {});
-      SF.track?.('login', { method: social.provider });
-      afterLogin().then(() => {
-        // Ya había completado su cuenta antes (tiene celular): entra directo
-        if (SF.auth.user()?.phone) {
-          SF.db.kv.del('oauthPending');
-          SF.db.kv.set('authNotice', `Hola de nuevo, ${SF.auth.nick() || 'bienvenid@'}`);
-          if (social.back) location.replace(social.back);
-        } else {
-          const pend = SF.db.kv.get('oauthPending'); if (pend) SF.db.kv.set('oauthPending', { ...pend, ready: true }); // ya se sabe que falta completar
-        }
-        emit();
-      });
+      entrarSocial({ access_token: h.get('access_token'), refresh_token: h.get('refresh_token'), expires_in: h.get('expires_in') }, social.provider, social.back);
       return;
     }
     saveSession({ access_token: h.get('access_token'), refresh_token: h.get('refresh_token'), expires_in: h.get('expires_in'), user: {} });
@@ -243,6 +269,8 @@
 
     /** Qué proveedores están activos en Supabase: { google: bool, facebook: bool } */
     providers: enabledProviders,
+    googleNonce,
+    googleIdToken,
     providerName: (p) => PROVIDERS[p] || p,
 
     /** Lleva a la ventana de Google o Facebook. Al volver, la sesión llega sola. */

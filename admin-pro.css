@@ -359,3 +359,30 @@ html.d-portada .wrap .hc-chips .chipbtn.is-on { background: var(--marfil) !impor
   .enc__previews { grid-template-columns: 1fr; }
   .enc__side { position: static; grid-template-columns: 110px 56px; grid-template-rows: auto auto; grid-auto-flow: column; align-items: end; column-gap: 14px; justify-content: center; }
 }
+
+/* ---------- Movimientos de los clientes: ordenado y sin desbordarse en el celular ---------- */
+.sheet__panel--log { overflow-x: hidden; }
+.sheet__panel--log .sheet__body { min-width: 0; }
+.sheet__panel--log .logf > *, .sheet__panel--log .logf .input, .sheet__panel--log .logf .select { min-width: 0; width: 100%; }
+.logc { display: none; list-style: none; margin: 0; padding: 0; }
+@media (max-width: 759px) {
+  .sheet__panel--log { width: 100% !important; border-radius: 0 !important; }
+  .sheet__panel--log .sheet__head h2 { font-size: 21px; line-height: 1.15; }
+  .sheet__panel--log .sheet__body { padding: 14px 14px calc(110px + env(safe-area-inset-bottom)); gap: 16px; }
+  .sheet__panel--log .logf { grid-template-columns: 1fr 1fr; gap: 10px 10px; }
+  .sheet__panel--log .logf__q, .sheet__panel--log .logf > label:last-child { grid-column: 1 / -1; }
+  .sheet__panel--log .logf .input, .sheet__panel--log .logf .select { height: 44px; font-size: 16px; } /* 16px: iOS no hace zoom al tocar */
+  .sheet__panel--log .logf input[type="date"] { -webkit-appearance: none; appearance: none; text-align: left; }
+  .logt-wrap { display: none; }
+  .logc { display: grid; gap: 8px; margin-top: 10px; }
+  .logc__day { margin: 12px 2px 2px; font-size: 11px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--ink-soft); }
+  .logc__day::first-letter { text-transform: uppercase; }
+  .logc__day:first-child { margin-top: 0; }
+  .logc__item { display: grid; gap: 6px; padding: 12px 14px; border-radius: 14px; background: rgb(255 255 255 / .55); box-shadow: inset 0 0 0 1px rgb(20 18 18 / .08); min-width: 0; }
+  .logc__top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-width: 0; }
+  .logc__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0; border: 0; background: none; font: inherit; font-weight: 600; font-size: 15px; color: var(--ink); text-align: left; }
+  button.logc__name { color: #6B1420; text-decoration: underline; text-decoration-color: rgb(107 20 32 / .3); text-underline-offset: 3px; cursor: pointer; }
+  .logc__time { flex: none; font-size: 12px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+  .logc__what { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; }
+  .logc__detail, .logc__contact { font-size: 12.5px; color: var(--ink-soft); overflow-wrap: anywhere; }
+}

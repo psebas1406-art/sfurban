@@ -313,6 +313,7 @@
           </div>
           <h3 id="authTitle" class="sr-only">Cuenta</h3>
           <div class="social-auth" data-social-auth>
+            <div class="gsi-slot" data-gsi hidden></div>
             <button type="button" class="social-btn social-btn--google" data-oauth="google">${GOOGLE_SVG}<span>Continuar con Google</span></button>
             <button type="button" class="social-btn social-btn--facebook" data-oauth="facebook">${FB_SVG}<span>Continuar con Facebook</span></button>
             <div class="social-auth__or"><span>o con tu correo</span></div>
@@ -423,7 +424,50 @@
     $$('.tab[data-auth-tab]').forEach(t => t.classList.toggle('is-active', t.dataset.authTab === name));
     $$('[data-auth-form] [data-error]').forEach(e => e.textContent = '');
   }
-  SF.openAuth = (tab = 'login') => { authTab(tab); SF.open('auth'); };
+  SF.openAuth = (tab = 'login') => { authTab(tab); SF.open('auth'); setTimeout(mountGoogle, 60); };
+
+  /* ---------- Botón oficial de Google ----------
+     Con él, la ventana de Google dice "Ir a sfurban.vercel.app" (no la dirección de Supabase).
+     Si Google no carga (sin internet, bloqueador…), queda el botón de siempre. */
+  let gsiLoad = null;
+  function loadGsi() {
+    if (window.google?.accounts?.id) return Promise.resolve();
+    return gsiLoad || (gsiLoad = new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
+      s.onload = () => res(); s.onerror = () => { gsiLoad = null; rej(new Error('Google no cargó')); };
+      document.head.appendChild(s);
+      setTimeout(() => rej(new Error('Google tardó demasiado')), 9000);
+    }));
+  }
+  async function mountGoogle() {
+    const id = SF.config.googleClientId, own = $('#authModal [data-oauth="google"]'), slot = $('#authModal [data-gsi]');
+    if (!id || !own || !slot || !$('#authModal').classList.contains('is-open')) return;
+    if ($('meta[name="referrer"][content="no-referrer"]')) return; // (pago.html) Google necesita saber el origen: ahí queda el botón de siempre
+    try {
+      if (!(await SF.auth.providers()).google) return;
+      await loadGsi();
+      const nonce = await SF.auth.googleNonce(); // uno nuevo cada vez
+      google.accounts.id.initialize({ client_id: id, nonce, callback: onGoogle, ux_mode: 'popup', auto_select: false, itp_support: true, use_fedcm_for_button: true });
+      const w = Math.max(200, Math.min(400, Math.round((own.hidden ? slot : own).getBoundingClientRect().width) || 320));
+      slot.innerHTML = '';
+      google.accounts.id.renderButton(slot, { type: 'standard', theme: 'filled_black', size: 'large', shape: 'pill', text: 'continue_with', logo_alignment: 'center', width: w, locale: 'es' });
+      slot.hidden = false; own.hidden = true;
+    } catch (e) { console.warn('[google]', e.message); slot.hidden = true; own.hidden = false; }
+  }
+  async function onGoogle(resp) {
+    const err = $('#authModal form:not([hidden]) [data-error]'); if (err) err.textContent = '';
+    const slot = $('#authModal [data-gsi]'); slot?.classList.add('is-loading');
+    try {
+      await SF.auth.googleIdToken(resp.credential);
+      SF.closeAll();
+      const notice = SF.db.kv.get('authNotice'); // "Hola de nuevo…" (si ya tenía su cuenta completa)
+      if (notice) { SF.db.kv.del('authNotice'); SF.toast(notice, 'info'); }
+    } catch (ex) {
+      if (err) err.textContent = ex.message; else SF.toast(ex.message, 'info');
+      mountGoogle(); // listo para intentar otra vez (con un comprobante nuevo)
+    } finally { slot?.classList.remove('is-loading'); }
+  }
 
   /* Ventanilla después de crear la cuenta: el apodo con el que la tienda le hablará.
      Es opcional: si la deja vacía, se usa su primer nombre. */

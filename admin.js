@@ -151,7 +151,15 @@
   }
 
   /* ---------------- Fotos (Supabase Storage) ---------------- */
-  // Reduce la foto antes de subirla (máx. 1600 px, WebP): carga más rápido y gasta menos espacio.
+  // Lienzo → foto comprimida. WebP donde se puede; el iPhone (Safari) no crea WebP y entregaría
+  // un PNG pesadísimo, así que ahí se usa JPEG.
+  const IMG_EXT = { 'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif', 'image/heic': 'heic', 'image/heif': 'heif', 'image/avif': 'avif' };
+  async function canvasBlob(c, q = 0.88) {
+    const webp = await new Promise(res => { try { c.toBlob(res, 'image/webp', q); } catch { res(null); } });
+    if (webp && webp.type === 'image/webp') return webp;
+    return new Promise(res => { try { c.toBlob(res, 'image/jpeg', q); } catch { res(null); } });
+  }
+  // Reduce la foto antes de subirla (máx. 1600 px): carga más rápido y gasta menos espacio.
   async function shrink(file) {
     if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return file;
     try {
@@ -159,13 +167,14 @@
       const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
       const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
       c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-      const blob = await new Promise(res => c.toBlob(res, 'image/webp', 0.86));
+      const blob = await canvasBlob(c, 0.86);
       return blob && blob.size < file.size ? blob : file;
     } catch { return file; }
   }
   async function uploadImage(file, productKey) {
     const data = await shrink(file);
-    const ext = data.type === 'image/webp' ? 'webp' : (file.name.split('.').pop() || 'jpg').toLowerCase();
+    // Las fotos recortadas no tienen nombre de archivo: la extensión sale del tipo
+    const ext = IMG_EXT[data.type] || String(file.name || '').split('.').pop().toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 5) || 'jpg';
     const path = `${productKey}/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
     const r = await fetch(`${cfg.url}/storage/v1/object/productos/${path}`, {
       method: 'POST', headers: { apikey: cfg.anonKey, Authorization: `Bearer ${await token()}`, 'Content-Type': data.type || 'application/octet-stream' }, body: data,
@@ -269,7 +278,7 @@
           }
           ctx.drawImage(img, x * k, y * k, nw * s * k, nh * s * k);
           try {
-            const blob = await new Promise((res, rej) => { try { c.toBlob(res, 'image/webp', 0.88); } catch (ex) { rej(ex); } });
+            const blob = await canvasBlob(c, 0.88);
             if (!blob) throw new Error('vacío');
             done(blob);
           } catch { toast('No se pudo recortar esta foto (el navegador la bloqueó). Prueba subiéndola de nuevo.', true); }
@@ -1620,11 +1629,11 @@
     const all = allMovements();
     const types = [...new Map(all.map(m => [m.type, m.label])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
     el.innerHTML = `
-    <div class="sheet__panel sheet__panel--wide" role="dialog" aria-modal="true" aria-label="Movimientos de los clientes">
+    <div class="sheet__panel sheet__panel--wide sheet__panel--log" role="dialog" aria-modal="true" aria-label="Movimientos de los clientes">
       <div class="sheet__head"><h2>Movimientos de los clientes</h2><button class="btn btn--sm btn--ghost" data-close>Cerrar</button></div>
       <div class="sheet__body">
         <div class="logf">
-          <input class="input" type="search" placeholder="Nombre, apodo, correo o celular…" data-lf="q">
+          <input class="input logf__q" type="search" placeholder="Nombre, apodo, correo o celular…" data-lf="q">
           <label class="field"><span>Desde</span><input class="input" type="date" data-lf="from"></label>
           <label class="field"><span>Hasta</span><input class="input" type="date" data-lf="to"></label>
           <label class="field"><span>Tipo</span><select class="select" data-lf="kind"><option value="todos">Todo</option><option value="cuenta">Cuenta (registro, ingresos, contraseña)</option><option value="tienda">Actividad en la tienda</option></select></label>
@@ -1650,7 +1659,20 @@
       const shown = rows.slice(0, f.limit);
       $('[data-log]', el).innerHTML = `
         <p class="muted small">${rows.length} movimiento${rows.length === 1 ? '' : 's'}${rows.length > shown.length ? ` · mostrando ${shown.length}` : ''}. La actividad en la tienda solo aparece si el cliente aceptó la analítica (últimos 90 días).</p>
-        ${shown.length ? `<div class="tbl-wrap"><table class="logt"><thead><tr><th>Fecha y hora</th><th>Cliente</th><th>Movimiento</th><th>Detalle</th></tr></thead><tbody>
+        ${shown.length ? `<ol class="logc" aria-label="Movimientos">${shown.map((m, k) => {
+          const dia = new Date(m.at).toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long' });
+          const prev = k ? new Date(shown[k - 1].at).toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long' }) : '';
+          return `${f.order !== 'name' && dia !== prev ? `<li class="logc__day">${esc(dia)}</li>` : ''}
+          <li class="logc__item">
+            <div class="logc__top">
+              ${m.c ? `<button class="logc__name" data-log-customer="${esc(m.c.id)}">${esc(m.name)}</button>` : `<span class="logc__name">${esc(m.name)}</span>`}
+              <time class="logc__time">${f.order === 'name' ? date(m.at) : new Date(m.at).toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' })}</time>
+            </div>
+            <div class="logc__what"><span class="chip ${m.kind === 'cuenta' ? 'chip--active' : 'chip--draft'}">${m.kind === 'cuenta' ? 'Cuenta' : 'Tienda'}</span><span>${esc(m.label)}</span></div>
+            ${m.detail ? `<div class="logc__detail">${m.detail}</div>` : ''}
+            ${m.phone || m.email ? `<div class="logc__contact">${esc([m.phone ? fmtPhone(m.phone) : '', m.email].filter(Boolean).join(' · '))}</div>` : ''}
+          </li>`; }).join('')}</ol>
+        <div class="tbl-wrap logt-wrap"><table class="logt"><thead><tr><th>Fecha y hora</th><th>Cliente</th><th>Movimiento</th><th>Detalle</th></tr></thead><tbody>
           ${shown.map(m => `<tr>
             <td>${date(m.at)}</td>
             <td>${m.c ? `<button class="linkbtn" style="padding:0" data-log-customer="${esc(m.c.id)}">${esc(m.name)}</button>` : esc(m.name)}<br><span class="muted small">${esc([m.phone ? fmtPhone(m.phone) : '', m.email].filter(Boolean).join(' · '))}</span></td>
@@ -1667,7 +1689,8 @@
       const lc = e.target.closest('[data-log-customer]'); if (lc) openCustomer(lc.dataset.logCustomer);
     });
     draw();
-    setTimeout(() => $('[data-lf="q"]', el)?.focus(), 50);
+    // En el celular no se abre el teclado solo (movía toda la ventana)
+    if (matchMedia('(pointer: fine)').matches) setTimeout(() => $('[data-lf="q"]', el)?.focus(), 50);
   }
   app.addEventListener('click', (e) => { if (e.target.closest('[data-open-log]')) openLog(); });
 

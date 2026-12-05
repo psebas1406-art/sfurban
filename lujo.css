@@ -336,3 +336,9 @@ html[data-modo="noche"] .lcel__count b { color: #EFE9DF; }
   .lcel .lcel__card, .lcel .lcel__side, .lcel__msg { transition: none; }
   .lcel .stamp.is-nuevo.is-on, .lcel.is-fin .lcel__shine { animation: none; }
 }
+
+/* ---------- Botón oficial de Google (lo dibuja Google dentro de este espacio) ---------- */
+.gsi-slot { display: flex; justify-content: center; min-height: 44px; transition: opacity .2s ease; }
+.gsi-slot[hidden] { display: none; }
+.gsi-slot.is-loading { opacity: .5; pointer-events: none; }
+.gsi-slot iframe { margin: 0 auto !important; }

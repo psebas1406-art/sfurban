@@ -32,6 +32,10 @@ SF.config = {
 
   // Asistente de IA (servidor en Render). El chat de la web le habla a {agentUrl}/chat
   agentUrl: 'https://sfurban-agente.onrender.com',
+  // Botón oficial "Continuar con Google": así Google muestra la tienda (y no la dirección de Supabase).
+  // Es un dato PÚBLICO (no es secreto). En Google Cloud → Credenciales, este cliente debe tener
+  // https://sfurban.vercel.app en "Orígenes de JavaScript autorizados". Vacío = vuelve al método anterior.
+  googleClientId: '103098879227-5l3olv86ar8s5pp21eqmr76q6hp6n4sl.apps.googleusercontent.com',
   // Transportadoras para la guía de envío (página donde el cliente pega su número de guía)
   transportadoras: [
     { id: 'servientrega', name: 'Servientrega', url: 'https://www.servientrega.com/wps/portal/rastreo-envio' },
