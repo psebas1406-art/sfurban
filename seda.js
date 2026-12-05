@@ -21,24 +21,29 @@
      w* = olas (tela de las esquinas) · wl/wr = alto y ancho de cada ola (fracción de pantalla) */
   /* spec = fuerza del brillo satinado (vetas de luz a lo largo de los pliegues) */
   const P = {
-    // Portada: seda ónix con brillo champán y olas vino
-    portada: { base: '#211c1b', hi: '#d9c3ae', sh: '#050404', w: '#6B1420', whi: '#A8323F', wsh: '#1E0306', wl: [0, .01], wr: [0, .01], glow: .22, flat: .62, grad: .5, amp: 1, spec: 1 },
-    // Panel de Ajustes (angosto y alto): ónix con olas vino abajo
+    // Portada: seda crema con pliegues hondos; sube una tela vino por la izquierda y una ónix por la derecha
+    portada: { base: '#FFF0D6', hi: '#FFFAF0', sh: '#C29C69', w: '#5C0F1A', whi: '#A3384A', wsh: '#1E0306', o: '#2B2523', ohi: '#9A877A', osh: '#090707', wl: [.42, .5], wr: [.32, .42], glow: 0, flat: .3, grad: .26, amp: 1.5, spec: .85 },
+    portadaMovil: { base: '#FFF0D6', hi: '#FFFAF0', sh: '#C29C69', w: '#5C0F1A', whi: '#A3384A', wsh: '#1E0306', o: '#2B2523', ohi: '#9A877A', osh: '#090707', wl: [.15, .7], wr: [.1, .5], glow: 0, flat: .3, grad: .24, amp: 1.4, spec: .8 },
+    // Panel de control: seda ónix con brillo champán
+    panel: { base: '#211c1b', hi: '#d9c3ae', sh: '#050404', w: '#6B1420', whi: '#A8323F', wsh: '#1E0306', wl: [0, .01], wr: [0, .01], glow: .22, flat: .62, grad: .5, amp: 1, spec: 1 },
+    // Panel de Ajustes (angosto y alto): ónix
     ajustes: { base: '#211c1b', hi: '#d9c3ae', sh: '#050404', w: '#6B1420', whi: '#A8323F', wsh: '#1E0306', wl: [0, .01], wr: [0, .01], glow: .28, flat: .2, grad: .45, amp: .9, spec: .9 },
-    // Apartados claros: seda marfil (sombras arena cálida, no grises) y olas vino discretas
-    claro: { base: '#F3ECE1', hi: '#FFFEFA', sh: '#D6C4AC', w: '#6B1420', whi: '#B8404E', wsh: '#2A0509', wl: [0, .01], wr: [0, .01], glow: .03, flat: .55, grad: .14, amp: .5, spec: .38 },
-    // Modo noche: ónix con olas vino más pequeñas
-    noche: { base: '#1d1918', hi: '#bfae9f', sh: '#050404', w: '#6B1420', whi: '#A8323F', wsh: '#1E0306', wl: [0, .01], wr: [0, .01], glow: .2, flat: .5, grad: .42, amp: .85, spec: .85 },
+    // Toda la tienda: seda arena-crema con pliegues reales; en las esquinas de abajo, vino a la izquierda y ónix a la derecha
+    claro: { base: '#F2E5CF', hi: '#FFF9EE', sh: '#B48F60', w: '#5C0F1A', whi: '#A3384A', wsh: '#1E0306', o: '#2B2523', ohi: '#9A877A', osh: '#090707', wl: [.26, .34], wr: [.2, .28], glow: 0, flat: .25, grad: .24, amp: 1.25, spec: .7 },
+    claroMovil: { base: '#F2E5CF', hi: '#FFF9EE', sh: '#B48F60', w: '#5C0F1A', whi: '#A3384A', wsh: '#1E0306', o: '#2B2523', ohi: '#9A877A', osh: '#090707', wl: [.09, .6], wr: [.06, .42], glow: 0, flat: .25, grad: .22, amp: 1.15, spec: .65 },
+    // Modo noche: ónix con tela vino
+    noche: { base: '#1d1918', hi: '#bfae9f', sh: '#050404', w: '#6B1420', whi: '#A8323F', wsh: '#1E0306', wl: [.22, .32], wr: [0, .01], glow: .2, flat: .5, grad: .42, amp: 1.1, spec: .85 },
   };
-  const toU = (p) => ({ base: hex(p.base), hi: hex(p.hi), sh: hex(p.sh), w: hex(p.w), whi: hex(p.whi), wsh: hex(p.wsh), wl: p.wl, wr: p.wr, misc: [p.glow, p.flat, p.grad, p.amp], spec: p.spec ?? 1 });
+  const toU = (p) => ({ base: hex(p.base), hi: hex(p.hi), sh: hex(p.sh), w: hex(p.w), whi: hex(p.whi), wsh: hex(p.wsh), o: hex(p.o || p.w), ohi: hex(p.ohi || p.whi), osh: hex(p.osh || p.wsh), wl: p.wl, wr: p.wr, misc: [p.glow, p.flat, p.grad, p.amp], spec: p.spec ?? 1 });
 
   const VS = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
   const FS = `
 precision highp float;
 uniform vec2 R; uniform float T;
-uniform vec3 uBase, uHi, uSh, uW, uWHi, uWSh;
+uniform vec3 uBase, uHi, uSh, uW, uWHi, uWSh, uO, uOHi, uOSh;
 uniform vec2 uWL, uWR; uniform vec4 uM; // glow, flat, grad, amp
 uniform float uS; // fuerza del brillo satinado
+uniform vec4 uP; // dedo / cursor: x, y (0..1), fuerza, radio
 
 float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 // Ruido simplex (suave en todas direcciones: no deja líneas de cuadrícula en el brillo)
@@ -88,6 +93,12 @@ float H(vec2 s, float asp, out float m, out float dmin){
   float c = length((s - vec2(.6, .5)) * vec2(1.3, 1.));
   float amp = uM.w * mix(1. - uM.y, 1., smoothstep(.12, .5, c));     // el centro más tranquilo
   float hs = silk(p) * amp;
+  // La tela responde al cursor: se levanta suave bajo la mano y deja una onda que se apaga
+  if (uP.z > .001) {
+    vec2 dp = (s - uP.xy) * vec2(asp, 1.);
+    float r2 = dot(dp, dp), rr = uP.w * uP.w;
+    hs += uP.z * (.42 * exp(-r2 / rr) + .028 * sin(sqrt(r2) * 30. - T * 2.2) * exp(-r2 / (rr * 4.)));
+  }
   // Sin olas (alto 0): solo la seda, limpia
   if (uWL.x < .002 && uWR.x < .002) { m = 0.; dmin = 1.; return hs; }
   float dl = waveD(s, uWL, 1., asp), dr = waveD(s, uWR, -1., asp);
@@ -139,13 +150,16 @@ void main(){
   float shadow = 1. - .55 * exp(-max(d, 0.) / .05);
   cs *= mix(1., shadow, 1. - m);
   // Ola de tela vino: el hilo sigue el borde de la ola (casi horizontal)
-  vec3 Tw = normalize(vec3(1., .25, 0.));
+  // izquierda = vino (uW*), derecha = ónix (uO*)
+  float lado = smoothstep(.42, .58, s.x);
+  vec3 W = mix(uW, uO, lado), WHi = mix(uWHi, uOHi, lado), WSh = mix(uWSh, uOSh, lado);
+  vec3 Tw = normalize(vec3(mix(1., -1., lado), .25, 0.));
   float spw = satin(N, Tw, Hh, 55.) * .5 + satin(N, Tw, Hh, 7.) * .2;
-  vec3 cw = mix(uWSh, uW, smoothstep(.1, .72, lam));
-  cw = mix(cw, uWHi, pow(smoothstep(.72, 1., lam), 1.6) * .5);
-  cw += uWHi * spw * .7 + vec3(1., .85, .8) * spw * spw * .25 + uWHi * fres * .15;
+  vec3 cw = mix(WSh, W, smoothstep(.1, .72, lam));
+  cw = mix(cw, WHi, pow(smoothstep(.72, 1., lam), 1.6) * .5);
+  cw += WHi * spw * .7 + vec3(1., .88, .82) * spw * spw * .25 + WHi * fres * .15;
   // terciopelo: el borde enrollado de la ola se ilumina como un dobladillo
-  cw += uWHi * .22 * smoothstep(-.03, 0., d) * (1. - smoothstep(0., .002, d));
+  cw += WHi * .22 * smoothstep(-.03, 0., d) * (1. - smoothstep(0., .002, d));
   vec3 col = mix(cs, cw, m);
 
   // Resplandor vino detrás del centro, degradado de luz y viñeta
@@ -153,7 +167,8 @@ void main(){
   col += uW * uM.x * .5 * exp(-c * c * 5.) * (1. - m);
   col *= mix(1. + uM.z * .3, 1. - uM.z * .4, clamp((s.x + (1. - s.y)) * .5, 0., 1.));
   col *= 1. - uM.z * .3 * smoothstep(.5, 1.2, length((s - .5) * vec2(asp * .6, 1.)));
-  col = col / (1. + max(col - .92, 0.) * 1.4);                   // las luces altas se suavizan (sin quemarse)
+  float lm = max(max(col.r, col.g), col.b);
+  col *= 1. / (1. + max(lm - .9, 0.) * 1.6);                     // las luces altas se suavizan sin perder el tono (no se ven grises)
   col += (hash(gl_FragCoord.xy + fract(T)) - .5) / 255. * 2.5;   // evita bandas
   gl_FragColor = vec4(col, 1.);
 }`;
@@ -170,14 +185,20 @@ void main(){
   };
   const kick = () => { if (!raf) raf = requestAnimationFrame(loop); };
   document.addEventListener('visibilitychange', kick);
+  // Dónde está la mano (mouse o dedo): la seda se levanta ahí
+  const mano = { x: 0, y: 0, t: 0, touch: false };
+  addEventListener('pointermove', (e) => { mano.x = e.clientX; mano.y = e.clientY; mano.t = performance.now(); mano.touch = e.pointerType === 'touch'; kick(); }, { passive: true });
+  addEventListener('pointerdown', (e) => { mano.x = e.clientX; mano.y = e.clientY; mano.t = performance.now(); mano.touch = e.pointerType === 'touch'; kick(); }, { passive: true });
 
   SF.sedaPresets = P;
+  // En pantallas angostas cada tela tiene su versión (olas más bajas para no tapar el texto)
+  const ver = (p) => (innerWidth < 760 && P[p + 'Movil']) ? p + 'Movil' : p;
   SF.seda = (canvas, preset = 'portada') => {
     const box = canvas.parentElement;
     const plano = (p) => { box.classList.add('seda--plano'); box.style.setProperty('--seda-a', P[p].base); box.style.setProperty('--seda-b', P[p].sh); };
     const gl = canvas.getContext('webgl', { antialias: false, alpha: false, preserveDrawingBuffer: false, powerPreference: 'low-power' });
-    let cur = toU(P[preset]), from = cur, to = cur, t0 = 0, dur = 1;
-    const api = { on: true, preset, draw() {}, set(p, ms = 900) { if (!P[p]) return; api.preset = p; from = mix(1); to = toU(P[p]); t0 = performance.now(); dur = Math.max(1, ms); if (!gl) plano(p); kick(); setTimeout(kick, 50); },
+    let cur = toU(P[ver(preset)]), from = cur, to = cur, t0 = 0, dur = 1, verAct = ver(preset);
+    const api = { on: true, preset, draw() {}, set(p, ms = 900) { if (!P[p]) return; api.preset = p; verAct = ver(p); from = mix(1); to = toU(P[verAct]); t0 = performance.now(); dur = Math.max(1, ms); if (!gl) plano(p); kick(); setTimeout(kick, 50); },
       start() { api.on = true; kick(); }, stop() { api.on = false; }, resize() {} };
     if (!gl) { plano(preset); return api; }
 
@@ -189,7 +210,7 @@ void main(){
     const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     const loc = gl.getAttribLocation(pr, 'a'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    const U = {}; ['R', 'T', 'uBase', 'uHi', 'uSh', 'uW', 'uWHi', 'uWSh', 'uWL', 'uWR', 'uM', 'uS'].forEach(n => U[n] = gl.getUniformLocation(pr, n));
+    const U = {}; ['R', 'T', 'uBase', 'uHi', 'uSh', 'uW', 'uWHi', 'uWSh', 'uWL', 'uWR', 'uM', 'uS', 'uP', 'uO', 'uOHi', 'uOSh'].forEach(n => U[n] = gl.getUniformLocation(pr, n));
 
     const lerp = (a, b, k) => Array.isArray(a) ? a.map((v, i) => v + (b[i] - v) * k) : a + (b - a) * k;
     function mix(k) { const o = {}; for (const key in to) o[key] = lerp(from[key], to[key], k); return o; }
@@ -203,6 +224,7 @@ void main(){
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; gl.viewport(0, 0, w, h); }
     }
     const seed = Math.random() * 100;
+    let mx = -9, my = -9, mf = 0;
     api.draw = (now = performance.now()) => {
       if (!api.on || !canvas.isConnected) return;
       resize();
@@ -211,13 +233,25 @@ void main(){
       gl.uniform1f(U.T, reduce() ? seed : seed + now / 1000);
       gl.uniform3fv(U.uBase, cur.base); gl.uniform3fv(U.uHi, cur.hi); gl.uniform3fv(U.uSh, cur.sh);
       gl.uniform3fv(U.uW, cur.w); gl.uniform3fv(U.uWHi, cur.whi); gl.uniform3fv(U.uWSh, cur.wsh);
+      gl.uniform3fv(U.uO, cur.o); gl.uniform3fv(U.uOHi, cur.ohi); gl.uniform3fv(U.uOSh, cur.osh);
       gl.uniform2fv(U.uWL, cur.wl); gl.uniform2fv(U.uWR, cur.wr); gl.uniform4fv(U.uM, cur.misc); gl.uniform1f(U.uS, cur.spec);
+      // la mano: posición con inercia (como tela de verdad) y fuerza que se apaga al quedarse quieta
+      const rc = canvas.getBoundingClientRect();
+      if (mano.t && rc.width) {
+        const tx = (mano.x - rc.left) / rc.width, ty = 1 - (mano.y - rc.top) / rc.height;
+        if (mx < -1) { mx = tx; my = ty; }
+        mx += (tx - mx) * .09; my += (ty - my) * .09;
+      }
+      const viva = mano.t && !reduce() && now - mano.t < 1600 ? 1 : 0;
+      mf += (viva - mf) * (viva ? .06 : .025);
+      gl.uniform4f(U.uP, mx, my, mf, mano.touch ? .16 : .2);
+      if (mf > .002) kick();
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       if (k < 1) kick();
     };
     api.resize = () => { api.draw(); };
     all.add(api);
-    addEventListener('resize', () => api.draw(), { passive: true });
+    addEventListener('resize', () => { if (ver(api.preset) !== verAct) api.set(api.preset, 600); api.draw(); }, { passive: true });
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); all.delete(api); plano(api.preset); });
     requestAnimationFrame(() => { api.draw(); kick(); });
     return api;
@@ -225,7 +259,7 @@ void main(){
 
   /* Fondo de seda detrás de toda la tienda (marfil; ónix en modo noche) */
   if (!SF.disenoPortada) return;
-  // <html data-seda="portada"> fija la tela (el panel de control usa la de la portada)
+  // <html data-seda="panel"> fija la tela (el panel de control usa la ónix)
   const fija = SF.sedaPresets[document.documentElement.dataset.seda] ? document.documentElement.dataset.seda : '';
   const modo = () => fija || (document.documentElement.dataset.modo === 'noche' ? 'noche' : 'claro');
   const montar = () => {
@@ -251,11 +285,11 @@ void main(){
       .sort((a, b) => { const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect(); return (ra.top - rb.top) || (ra.left - rb.left); });
     vis.forEach((el, i) => {
       io.unobserve(el); pendientes.delete(el);
-      el.style.setProperty('--ap-d', Math.min(i, 8) * 75 + 'ms');
+      el.style.setProperty('--ap-d', Math.min(i, 8) * 130 + 'ms');
       el.classList.add('is-vis');
       const fin = () => { el.classList.remove('ap', 'is-vis'); el.style.removeProperty('--ap-d'); };
       el.addEventListener('transitionend', function te(e) { if (e.target === el && e.propertyName === 'opacity') { el.removeEventListener('transitionend', te); fin(); } });
-      setTimeout(fin, 1900);
+      setTimeout(fin, 4200);
     });
   }, { threshold: .08, rootMargin: '0px 0px -6% 0px' }) : null;
   const marcar = (root) => {

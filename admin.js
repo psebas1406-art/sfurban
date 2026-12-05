@@ -526,6 +526,15 @@
         api(`events?select=type,user_id,anon_id,path,data,created_at&created_at=gte.${since}&order=created_at.desc&limit=10000`).catch(() => []),
         api('account_activity?select=*&order=created_at.desc&limit=1000').catch(() => []),
       ]);
+      // Categorías que la tienda necesita y aún no están en la base (p. ej. Vestidos): se crean solas una vez
+      const FALTAN = [{ id: 'vestidos', label: 'Vestidos' }].filter(c => !st.categories.some(x => x.id === c.id));
+      for (const c of FALTAN) {
+        try {
+          const sort = Math.max(0, ...st.categories.map(x => x.sort || 0)) + 1;
+          const [n] = await api('categories', { method: 'POST', body: { ...c, sort }, prefer: 'return=representation,resolution=ignore-duplicates' });
+          st.categories.push(n || { ...c, sort });
+        } catch {}
+      }
       // "Restablecer" del panel: solo se muestra lo creado después de cada fecha de corte
       st.cuts = {};
       try { (await api('panel_cortes?select=categoria,desde')).forEach(c => { st.cuts[c.categoria] = c.desde; }); } catch {}

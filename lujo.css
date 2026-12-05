@@ -1,4 +1,4 @@
-/* =========================================================
+﻿/* =========================================================
    SF URBAN — Capa de acabado "editorial" (dic-2026)
    Misma plantilla, mismo orden: solo cambia CÓMO se ve y se mueve.
    · Tipografía: Bodoni Moda (titulares) + Hanken Grotesk (texto) — fuentes.css
@@ -342,3 +342,433 @@ html[data-modo="noche"] .lcel__count b { color: #EFE9DF; }
 .gsi-slot[hidden] { display: none; }
 .gsi-slot.is-loading { opacity: .5; pointer-events: none; }
 .gsi-slot iframe { margin: 0 auto !important; }
+
+/* =========================================================
+   PORTADA CREMA + AIRES DEL PANEL (dic-2026)
+   La portada pasa de ónix a seda crema con tejido visible; el texto va en
+   ónix suave (no negro puro) con acentos vino. Las piezas de la tienda toman
+   el estilo de las tarjetas del panel: lino marfil, esquinas suaves, sombra
+   de estudio. Todo más lento y sereno al aparecer.
+   ========================================================= */
+:root {
+  --onix-suave: #2B2523;
+  --onix-tinta: #4A403B;
+  --vino-tinta: #85202E;
+  /* tejido: urdimbre y trama finas, como lino visto de cerca */
+  --tejido: repeating-linear-gradient(0deg, rgb(110 74 36 / .045) 0 1px, rgb(110 74 36 / 0) 1px 3px),
+            repeating-linear-gradient(90deg, rgb(110 74 36 / .035) 0 1px, rgb(110 74 36 / 0) 1px 3px);
+  --tile-bg: #F7F2EA;
+  --tile-sombra: inset 0 1px 0 rgb(255 255 255 / .8), 0 26px 50px -34px rgb(43 37 35 / .5), 0 2px 6px -2px rgb(43 37 35 / .08);
+}
+
+/* ---------- Portada ---------- */
+.portada { color: var(--onix-suave); background: #F0E2CA; }
+.portada .seda-grano { filter: sepia(.5); }
+.portada::after { background: radial-gradient(58% 68% at 50% 48%, rgb(248 238 220 / .5), rgb(248 238 220 / 0) 74%); }
+.portada__fondo::before { background-image: var(--tejido); background-size: auto; mix-blend-mode: multiply; opacity: 1; }
+.portada .seda-grano { opacity: .05; mix-blend-mode: multiply; }
+html.en-portada .site-header, html.en-portada .site-header .brand, html.en-portada .site-header .chat-btn svg { color: var(--onix-suave); }
+html.en-portada .gear-btn:hover, html.en-portada .back-btn:hover, html.en-portada .chat-btn:hover, html.en-portada .chat-btn:hover svg { color: var(--vino-tinta); }
+.portada__sello, .portada__eyebrow { color: #7A6C61; }
+.portada__bolsa { color: var(--onix-suave); }
+.portada__eyebrow::before, .portada__eyebrow::after { background: var(--vino-tinta); }
+.portada__title { color: var(--onix-suave); }
+.portada__title span { color: var(--vino-tinta); }
+.portada__txt p { color: rgb(43 37 35 / .78); font-weight: 400; }
+.portada__txt .portada__lead { color: var(--onix-suave); }
+.portada__txt strong { color: #1F1A19; }
+.portada__txt .portada__thanks { color: var(--vino-tinta); }
+.portada__cta { color: var(--onix-suave); }
+.portada__cta-txt { text-shadow: 0 1px 14px rgb(250 245 236 / .95); }
+.portada__cta:hover .portada__cta-txt { color: var(--vino-tinta); text-shadow: 0 1px 14px rgb(250 245 236 / .95); }
+.portada__riel { background: linear-gradient(rgb(43 37 35 / .42), rgb(43 37 35 / 0)); }
+.portada__riel::after { background: var(--vino-tinta); }
+@media (max-width: 760px) {
+  .portada::after { background: linear-gradient(180deg, rgb(250 245 236 / .15), rgb(250 245 236 / .6) 45%, rgb(250 245 236 / .2)); }
+}
+/* el video de entrada se funde hacia la luz, no hacia la sombra */
+.intro.is-blend video { filter: blur(10px) brightness(1.2) saturate(.85); }
+
+/* ---------- Fondo de toda la tienda: la misma seda, con tejido ---------- */
+html.d-portada:not([data-modo="noche"]):not([data-seda]) .fondo-seda::before { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background-image: var(--tejido); mix-blend-mode: multiply; opacity: .8; }
+html.d-portada:not([data-modo="noche"]):not([data-seda]) { background: #EFE6D8; }
+/* texto de la tienda en ónix suave (no negro puro) */
+html.d-portada:not([data-modo="noche"]):not([data-seda]) body { --ink: var(--onix-suave); color: var(--onix-suave); }
+
+/* ---------- Aparición al hacer scroll: más lenta y serena ---------- */
+html.d-portada .ap { transform: translateY(40px);
+  transition: opacity 1.6s var(--e-quint), transform 1.9s var(--e-quint); transition-delay: var(--ap-d, 0ms); }
+html.d-portada .pcard.ap, html.d-portada .pcard.ap.is-vis { transform: none; transition: none; }
+html.d-portada .pcard.ap.is-vis .pcard__media { transition: clip-path 1.8s var(--e-io) var(--ap-d, 0ms), box-shadow .5s var(--e-out), transform .5s var(--e-out); }
+html.d-portada .pcard.ap.is-vis .pcard__media img { transition: transform 2.6s var(--e-quint) var(--ap-d, 0ms); }
+html.d-portada .pcard.ap.is-vis :is(.pcard__info, .pcard__sub, .btn, .pcard__wish) {
+  transition: opacity 1.2s var(--e-quint) calc(var(--ap-d, 0ms) + .7s), transform 1.4s var(--e-quint) calc(var(--ap-d, 0ms) + .7s); }
+.portada.is-in .portada__txt > * { animation-duration: 1.5s; animation-delay: calc(.35s + var(--d, 0) * .16s); }
+
+/* ---------- Aires del panel: tarjetas de lino marfil ---------- */
+html.d-portada:not([data-modo="noche"]) main :is(.panel, .method, .me, .me__stats, .order, .summary, .notice, .searchbox, .empty, .cat-grupo__vacio, .legal__body, .pay-layout > aside, .cart-layout > aside, .lcel__side) {
+  background-color: var(--tile-bg);
+  background-image: linear-gradient(160deg, rgb(255 255 255 / .75), rgb(255 255 255 / .1) 42%, rgb(255 255 255 / .35) 64%, rgb(255 255 255 / .08) 82%), var(--lino-suave);
+  background-size: 100% 100%, 200px 200px; background-blend-mode: normal, multiply;
+  border: 1px solid rgb(255 255 255 / .65) !important; border-radius: 20px !important; box-shadow: var(--tile-sombra); }
+html.d-portada:not([data-modo="noche"]) main .legal__body { padding: clamp(22px, 4vw, 48px); }
+html.d-portada:not([data-modo="noche"]) main .lcel__side { padding: 22px 24px; }
+html.d-portada:not([data-modo="noche"]) main .searchbox { border-radius: 999px !important; }
+@media (hover: hover) and (pointer: fine) {
+  html.d-portada:not([data-modo="noche"]) main :is(.method, .order) { transition: transform .45s var(--e-quint), box-shadow .45s var(--e-quint); }
+  html.d-portada:not([data-modo="noche"]) main :is(.method, .order):hover { transform: translateY(-2px);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / .8), 0 34px 60px -34px rgb(43 37 35 / .55), 0 0 0 1px rgb(133 32 46 / .22); }
+}
+/* pestañas del catálogo: barra de lino como los filtros del panel */
+html.d-portada:not([data-modo="noche"]) .cat-tabs { display: inline-flex; padding: 6px; gap: 4px; border-radius: 999px; background-color: var(--tile-bg);
+  background-image: var(--lino-suave); background-size: 200px 200px; box-shadow: var(--tile-sombra); border: 1px solid rgb(255 255 255 / .65); }
+html.d-portada:not([data-modo="noche"]) .cat-tab { border-color: transparent; background-color: transparent; }
+html.d-portada:not([data-modo="noche"]) .cat-tab.is-on { color: #F6F4F0; box-shadow: 0 10px 22px -14px rgb(107 20 32 / .9); }
+/* encabezados de sección: kicker con regla vino, titular editorial */
+html.d-portada .cat-grupo__head { border-bottom-color: rgb(43 37 35 / .1); padding-bottom: 16px; margin-bottom: 24px; }
+html.d-portada .cat-grupo__head::after { width: 72px; background: var(--vino-tinta); }
+html.d-portada .cat-grupo__t .serif { color: var(--vino-tinta); }
+/* tarjetas de prenda: marco suave como las del panel */
+html.d-portada .pcard__media { border-radius: 18px; box-shadow: 0 26px 48px -30px rgb(43 37 35 / .55), 0 2px 8px -4px rgb(43 37 35 / .12); }
+html.d-portada .pcard--soon .pcard__media { border-radius: 18px; }
+html.d-portada .pcard__info { padding-top: 14px; }
+/* SF Club y pie: terciopelo vino como el saludo del panel */
+html.d-portada .club { border-radius: 24px; box-shadow: inset 0 1px 0 rgb(255 255 255 / .12), 0 34px 60px -32px rgb(42 5 9 / .75); border: 1px solid rgb(231 160 168 / .18); }
+html.d-portada .site-footer { border-radius: 28px 28px 0 0; }
+/* formularios: campos de lino claro */
+html.d-portada:not([data-modo="noche"]) main :is(input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea) {
+  background-color: rgb(255 253 249 / .85); border-color: rgb(43 37 35 / .14); }
+html.d-portada:not([data-modo="noche"]) main :is(input, select, textarea):focus { border-color: var(--vino-tinta); box-shadow: 0 0 0 4px rgb(133 32 46 / .1); outline: none; }
+@media (prefers-reduced-motion: reduce) { .portada.is-in .portada__txt > * { animation-duration: .01s; } }
+/* SF Club: botón marfil limpio sobre el terciopelo (antes arena + textura vino = turbio) */
+html.d-portada body .club .btn--accent { background-color: #F7F0E4; background-image: linear-gradient(180deg, rgb(255 255 255 / .6), rgb(255 255 255 / 0) 60%), var(--lino-suave) !important; background-size: 100% 100%, 200px 200px !important;
+  color: #6B1420; border-color: rgb(255 255 255 / .5); box-shadow: 0 14px 28px -16px rgb(20 2 5 / .8), inset 0 1px 0 rgb(255 255 255 / .8); }
+@media (max-width: 760px) { .portada__fondo::before { opacity: .7; } html.d-portada .cat-tabs { display: flex; width: fit-content; max-width: 100%; } }
+
+/* =========================================================
+   LUJO 2 (dic-2026): botones como el panel, hilo de costura, cinta editorial,
+   luz en las tarjetas y la tela que responde a la mano (seda.js).
+   ========================================================= */
+
+/* ---------- Botones: terciopelo vino y lino marfil ---------- */
+html.d-portada body :is(main, .modal, .settings, .wa-ask, .cookie-banner) .btn { border-radius: 14px; }
+html.d-portada body :is(main, .modal, .settings, .wa-ask, .cookie-banner) .btn--sm { border-radius: 12px; }
+html.d-portada body .btn.btn--accent {
+  background-color: #6B1420; border-color: rgb(255 255 255 / .1); color: #F7EFE6;
+  background-image: linear-gradient(180deg, rgb(255 255 255 / .16), rgb(255 255 255 / 0) 46%, rgb(20 2 5 / .24)),
+    radial-gradient(120% 140% at 18% -25%, rgb(196 70 86 / .6), rgb(196 70 86 / 0) 60%), var(--sarga), var(--lino);
+  background-size: 100% 100%, 100% 100%, auto, 200px 200px;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .22), inset 0 -1px 0 rgb(0 0 0 / .25), inset 0 0 0 1px rgb(231 160 168 / .14),
+    0 16px 30px -16px rgb(107 20 32 / .85), 0 3px 8px -4px rgb(107 20 32 / .35);
+  transition: transform .5s var(--e-quint), box-shadow .5s var(--e-quint), color .4s var(--e-out), border-color .4s var(--e-out); }
+html.d-portada:not([data-modo="noche"]) body :is(main, .modal, .settings, .wa-ask, .cookie-banner) .btn.btn--ghost {
+  background-color: rgb(255 252 246 / .74); border-color: rgb(43 37 35 / .16); color: var(--onix-suave);
+  background-image: linear-gradient(180deg, rgb(255 255 255 / .75), rgb(255 255 255 / 0) 62%), var(--lino-suave);
+  background-size: 100% 100%, 200px 200px;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .95), 0 12px 24px -18px rgb(43 37 35 / .55), 0 1px 2px rgb(43 37 35 / .06);
+  transition: transform .5s var(--e-quint), box-shadow .5s var(--e-quint), color .45s var(--e-out), border-color .45s var(--e-out); }
+html.d-portada body .club .btn.btn--accent { color: #6B1420; }
+@media (hover: hover) and (pointer: fine) {
+  /* el relleno que sube: vino profundo en el principal, vino en el de lino */
+  html.d-portada body :is(main, .modal, .settings, .wa-ask) .btn.btn--accent::before { background-color: #4A0B14; background-image: var(--tex-vino); background-size: var(--tex-size); }
+  html.d-portada body .club .btn.btn--accent::before { background-color: #2B2523; background-image: var(--tex-onix); }
+  html.d-portada body .club .btn.btn--accent:hover { color: #F7EFE6; }
+  /* brillo de satén que cruza el botón al pasar */
+  html.d-portada body :is(main, .modal, .settings, .wa-ask) .btn:is(.btn--accent, .btn--ghost)::after {
+    content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; border-radius: inherit;
+    background: linear-gradient(105deg, transparent 36%, rgb(255 238 222 / .34) 50%, transparent 64%); transform: translateX(-130%); }
+  html.d-portada body :is(main, .modal, .settings, .wa-ask) .btn:is(.btn--accent, .btn--ghost):hover::after { transform: translateX(130%); transition: transform 1.15s var(--e-quint) .06s; }
+  html.d-portada body :is(main, .modal, .settings, .wa-ask) .btn.btn--accent:hover { transform: translateY(-2px);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / .2), inset 0 0 0 1px rgb(231 160 168 / .22), 0 24px 40px -18px rgb(107 20 32 / .9), 0 0 0 5px rgb(107 20 32 / .08); }
+  html.d-portada:not([data-modo="noche"]) body :is(main, .modal, .settings, .wa-ask) .btn.btn--ghost:hover { transform: translateY(-2px); color: #F7EFE6; border-color: #6B1420;
+    box-shadow: 0 20px 34px -18px rgb(107 20 32 / .7); }
+  html.d-portada body :is(main, .modal, .settings, .wa-ask) .btn:is(.btn--accent, .btn--ghost):active { transform: translateY(0) scale(.97); transition-duration: .16s; }
+}
+/* tallas, chips e íconos: fichas de lino */
+html.d-portada:not([data-modo="noche"]) main :is(.size, .chip):not(.is-on):not([aria-pressed="true"]):not([aria-checked="true"]):not(:disabled) {
+  background-color: rgb(255 252 246 / .72); background-image: linear-gradient(180deg, rgb(255 255 255 / .75), rgb(255 255 255 / 0) 62%), var(--lino-suave);
+  background-size: 100% 100%, 200px 200px; border-color: rgb(43 37 35 / .14); color: var(--onix-suave);
+  box-shadow: inset 0 1px 0 #fff, 0 8px 16px -12px rgb(43 37 35 / .45); }
+html.d-portada:not([data-modo="noche"]) main :is(.size, .chip):is(.is-on, [aria-pressed="true"], [aria-checked="true"]) { box-shadow: inset 0 1px 0 rgb(255 255 255 / .2), 0 10px 20px -12px rgb(107 20 32 / .8); }
+html.d-portada:not([data-modo="noche"]) :is(.pcard__wish, .pdp__actions .icon-btn) {
+  background-color: rgb(255 252 246 / .86); border: 1px solid rgb(255 255 255 / .7); color: var(--onix-suave);
+  box-shadow: inset 0 1px 0 #fff, 0 10px 22px -14px rgb(43 37 35 / .6); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+html.d-portada .pcard__wish.is-on { color: #85202E; }
+
+/* ---------- Portada: la tela llega y un hilo vino se cose solo ---------- */
+.portada.is-in .portada__fondo { animation: telaLlega 2.6s var(--e-quint) both; }
+@keyframes telaLlega { from { transform: scale(1.12); opacity: .4; } to { transform: none; opacity: 1; } }
+.portada__hilo { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
+.hilo__p, .hilo__sombra { fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-dasharray: 12 9; }
+.hilo__p { stroke: #85202E; opacity: .62; }
+.hilo__sombra { stroke: rgb(43 37 35 / .16); }
+.hilo__m { fill: none; stroke: #fff; stroke-width: 16; stroke-dasharray: 1; stroke-dashoffset: 1; }
+.portada.is-in .hilo__m { animation: hiloCose 4.6s cubic-bezier(.65, 0, .35, 1) .9s forwards; }
+.portada.is-in :is(.hilo__p, .hilo__sombra) { animation: hiloCorre 26s linear 5.5s infinite; }
+@keyframes hiloCose { to { stroke-dashoffset: 0; } }
+@keyframes hiloCorre { to { stroke-dashoffset: -210; } }
+@media (max-width: 760px) { .hilo__p, .hilo__sombra { stroke-width: 3; } .hilo__p { opacity: .45; } }
+
+/* ---------- Cinta editorial que corre despacio antes del catálogo ---------- */
+.cinta { position: relative; overflow: hidden; margin: clamp(4px, 1.5vw, 14px) 0 clamp(20px, 3vw, 36px); padding: clamp(14px, 2vw, 22px) 0;
+  border-block: 1px solid rgb(43 37 35 / .1);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent); mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent); }
+.cinta__pista { display: flex; width: max-content; animation: cintaCorre 55s linear infinite; }
+.cinta__pista > div { display: flex; align-items: center; gap: clamp(22px, 3vw, 46px); padding-right: clamp(22px, 3vw, 46px); }
+.cinta span { font-family: var(--f-display); font-style: italic; font-weight: 400; font-size: clamp(26px, 3.4vw, 50px); line-height: 1.05; letter-spacing: -.015em; white-space: nowrap; color: var(--onix-suave); }
+.cinta span:nth-of-type(even) { color: transparent; -webkit-text-stroke: 1px rgb(43 37 35 / .5); }
+.cinta i { flex: none; width: 8px; height: 8px; background: #85202E; transform: rotate(45deg); box-shadow: 0 0 0 4px rgb(133 32 46 / .1); }
+@media (hover: hover) and (pointer: fine) { .cinta:hover .cinta__pista { animation-play-state: paused; } }
+@keyframes cintaCorre { to { transform: translateX(-50%); } }
+html[data-modo="noche"] .cinta span { color: var(--ink); }
+html[data-modo="noche"] .cinta span:nth-of-type(even) { -webkit-text-stroke-color: rgb(239 233 223 / .5); }
+html[data-modo="noche"] .cinta { border-color: rgb(239 233 223 / .12); }
+.view--inicio.catalogo-in .cinta { animation: cintaEntra 1.6s var(--e-quint) .2s both; }
+@keyframes cintaEntra { from { opacity: 0; transform: translateY(24px); } }
+
+/* ---------- Tarjetas: se inclinan apenas hacia el mouse y una luz de satén las recorre ---------- */
+@media (hover: hover) and (pointer: fine) {
+  html.d-portada .pcard:hover .pcard__media.is-luz { transform: perspective(1100px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(-5px);
+    box-shadow: 0 40px 60px -34px rgb(43 37 35 / .6), 0 4px 12px -6px rgb(43 37 35 / .18); }
+  html.d-portada .pcard:not(.pcard--soon) .pcard__media::after { content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none; border-radius: inherit; opacity: 0;
+    background: radial-gradient(45% 38% at var(--mx, 50%) var(--my, 30%), rgb(255 246 232 / .55), rgb(255 246 232 / 0) 72%); mix-blend-mode: soft-light; transition: opacity .7s var(--e-out); }
+  html.d-portada .pcard:not(.pcard--soon) .pcard__media.is-luz::after { opacity: 1; }
+}
+
+/* ---------- Títulos de sección: la regla vino se dibuja al aparecer ---------- */
+html.d-portada .cat-grupo__head.ap::after { transform: scaleX(0); transform-origin: 0 50%; }
+html.d-portada .cat-grupo__head.ap.is-vis::after { transform: none; transition: transform 1.2s var(--e-io) calc(var(--ap-d, 0ms) + .3s); }
+
+/* ---------- Menos movimiento ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .cinta__pista, .portada.is-in .portada__fondo, .portada.is-in :is(.hilo__p, .hilo__sombra) { animation: none !important; }
+  .hilo__m { stroke-dashoffset: 0 !important; animation: none !important; }
+}
+html.reduce-motion .cinta__pista, html.reduce-motion .portada.is-in .portada__fondo, html.reduce-motion .portada :is(.hilo__p, .hilo__sombra) { animation: none !important; }
+html.reduce-motion .hilo__m { stroke-dashoffset: 0 !important; animation: none !important; }
+.portada.is-in .hilo__m--2 { animation-delay: 1.6s; }
+@media (max-width: 760px) { .portada__hilo { opacity: .55; } }
+/* Miniaturas de la ficha: una sola fila en una barra de lino translúcida (nunca se apilan sobre la foto) */
+html.d-portada .pdp__thumbs { flex-wrap: nowrap; gap: 6px; max-width: calc(100% - 28px); overflow-x: auto; scrollbar-width: none; padding: 5px; border-radius: 14px;
+  background: rgb(255 252 246 / .5); border: 1px solid rgb(255 255 255 / .6); -webkit-backdrop-filter: blur(10px) saturate(1.2); backdrop-filter: blur(10px) saturate(1.2);
+  box-shadow: 0 14px 28px -18px rgb(43 37 35 / .6); }
+html.d-portada .pdp__thumbs::-webkit-scrollbar { display: none; }
+html.d-portada .pdp__thumbs button { flex: none; width: 38px; height: 48px; border-radius: 9px; opacity: .7; }
+html.d-portada .pdp__thumbs button.is-on { opacity: 1; border-color: #85202E; box-shadow: 0 0 0 1px #85202E; }
+@media (max-width: 760px) { html.d-portada .cat-tabs { flex-wrap: nowrap; gap: 2px; padding: 4px; max-width: 100%; overflow-x: auto; scrollbar-width: none; } html.d-portada .cat-tab { flex: none; height: 36px; padding: 0 9px; gap: 5px; letter-spacing: .1em; font-size: 10.5px; } }
+
+/* =========================================================
+   LUJO 3 (dic-2026): más vino y ónix, botones cosidos, telón al aparecer.
+   ========================================================= */
+:root {
+  --terciopelo-vino: radial-gradient(130% 160% at 20% -30%, rgb(206 84 102 / .55), rgb(206 84 102 / 0) 55%),
+    linear-gradient(180deg, rgb(255 255 255 / .1), rgb(255 255 255 / 0) 45%, rgb(18 2 5 / .35)), var(--sarga), var(--lino);
+  --terciopelo-onix: radial-gradient(130% 160% at 20% -30%, rgb(217 195 174 / .3), rgb(217 195 174 / 0) 55%),
+    linear-gradient(180deg, rgb(255 255 255 / .07), rgb(255 255 255 / 0) 45%, rgb(0 0 0 / .4)), var(--sarga), var(--lino);
+  --terciopelo-size: 220% 220%, 100% 100%, auto, 200px 200px;
+}
+
+/* ---------- Botones: terciopelo con costura, como una etiqueta cosida a mano ---------- */
+html.d-portada body :is(main, .modal, .settings, .wa-ask, .cookie-banner) .btn:is(.btn--accent, .btn--ghost) {
+  isolation: isolate; overflow: hidden; border-radius: 14px; font-weight: 600;
+  background-size: var(--terciopelo-size) !important; background-position: 0% 0%, 0 0, 0 0, 0 0 !important;
+  transition: transform .55s var(--e-quint), box-shadow .55s var(--e-quint), background-position 1.1s var(--e-quint), color .4s var(--e-out), border-color .4s var(--e-out); }
+html.d-portada body :is(main, .modal, .settings, .wa-ask, .cookie-banner) .btn.btn--accent {
+  background-color: #6B1420 !important; background-image: var(--terciopelo-vino) !important; color: #F8EEE4 !important; border: 1px solid #4A0B14 !important;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .2), inset 0 -2px 0 rgb(0 0 0 / .22), 0 18px 32px -16px rgb(107 20 32 / .9), 0 4px 10px -6px rgb(42 5 9 / .6); }
+html.d-portada body :is(main, .modal, .settings, .wa-ask, .cookie-banner) .btn.btn--ghost {
+  background-color: #2B2523 !important; background-image: var(--terciopelo-onix) !important; color: #F3EBDD !important; border: 1px solid #141110 !important;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .12), inset 0 -2px 0 rgb(0 0 0 / .3), 0 16px 30px -16px rgb(20 18 18 / .85), 0 4px 10px -6px rgb(0 0 0 / .4); }
+/* la costura: punteada, por dentro del borde */
+html.d-portada body :is(main, .modal, .settings, .wa-ask, .cookie-banner) .btn:is(.btn--accent, .btn--ghost)::before {
+  content: '' !important; position: absolute !important; inset: 4px !important; z-index: -1 !important; pointer-events: none;
+  border-radius: 10px !important; border: 1px dashed rgb(243 201 206 / .42) !important;
+  background: none !important; background-image: none !important; transform: none !important; transition: border-color .45s var(--e-out), inset .45s var(--e-quint) !important; }
+html.d-portada body :is(main, .modal, .settings, .wa-ask, .cookie-banner) .btn.btn--ghost::before { border-color: rgb(217 195 174 / .38) !important; }
+html.d-portada body :is(main, .modal, .settings, .wa-ask, .cookie-banner) .btn--sm:is(.btn--accent, .btn--ghost)::before { inset: 3px !important; border-radius: 9px !important; }
+/* SF Club: marfil con costura vino sobre el terciopelo */
+html.d-portada body .club .btn.btn--accent { background-color: #F7F0E4 !important; background-image: linear-gradient(180deg, rgb(255 255 255 / .7), rgb(255 255 255 / 0) 60%), var(--lino-suave) !important;
+  background-size: 100% 100%, 200px 200px !important; color: #6B1420 !important; border-color: rgb(255 255 255 / .6) !important; }
+html.d-portada body .club .btn.btn--accent::before { border-color: rgb(107 20 32 / .4) !important; }
+@media (hover: hover) and (pointer: fine) {
+  html.d-portada body :is(main, .modal, .settings, .wa-ask, .cookie-banner) .btn:is(.btn--accent, .btn--ghost):hover {
+    transform: translateY(-3px); background-position: 100% 100%, 0 0, 0 0, 0 0 !important; }
+  html.d-portada body :is(main, .modal, .settings, .wa-ask, .cookie-banner) .btn.btn--accent:hover {
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / .22), inset 0 -2px 0 rgb(0 0 0 / .22), 0 28px 44px -18px rgb(107 20 32 / .95), 0 0 0 6px rgb(107 20 32 / .1); }
+  html.d-portada body :is(main, .modal, .settings, .wa-ask, .cookie-banner) .btn.btn--ghost:hover {
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / .14), 0 26px 42px -18px rgb(20 18 18 / .9), 0 0 0 6px rgb(107 20 32 / .12); }
+  html.d-portada body :is(main, .modal, .settings, .wa-ask, .cookie-banner) .btn:is(.btn--accent, .btn--ghost):hover::before { inset: 5px !important; border-color: rgb(255 222 226 / .75) !important; }
+  html.d-portada body .club .btn.btn--accent:hover::before { border-color: rgb(107 20 32 / .7) !important; }
+  html.d-portada body :is(main, .modal, .settings, .wa-ask, .cookie-banner) .btn:is(.btn--accent, .btn--ghost):active { transform: translateY(-1px) scale(.97); transition-duration: .14s; }
+}
+
+/* ---------- Tallas y chips: ónix suave; la elegida, terciopelo vino ---------- */
+html.d-portada:not([data-modo="noche"]) main :is(.size, .chip):not(.is-on):not([aria-pressed="true"]):not([aria-checked="true"]):not(:disabled) {
+  background-color: #F7F0E4; color: #2B2523; border: 1px solid rgb(43 37 35 / .28); }
+html.d-portada:not([data-modo="noche"]) main :is(.size, .chip):is(.is-on, [aria-pressed="true"], [aria-checked="true"]) {
+  background-color: #6B1420 !important; background-image: var(--terciopelo-vino) !important; background-size: var(--terciopelo-size) !important; color: #F8EEE4 !important; border-color: #4A0B14 !important; }
+@media (hover: hover) and (pointer: fine) {
+  html.d-portada:not([data-modo="noche"]) main :is(.size, .chip):not(.is-on):not([aria-pressed="true"]):not(:disabled):hover { border-color: #6B1420; color: #6B1420; transform: translateY(-1px); }
+}
+
+/* ---------- Más ónix y vino en la tienda ---------- */
+/* barra de abajo: terciopelo ónix con el activo en vino (como el panel) */
+html.d-portada:not([data-modo="noche"]) .dock, html.d-portada:not([data-modo="noche"]) .dock-handle {
+  background-color: #231E1C !important; background-image: var(--terciopelo-onix) !important; background-size: 220% 220%, 100% 100%, auto, 200px 200px !important;
+  border: 1px solid rgb(217 195 174 / .18) !important;
+  box-shadow: inset 0 0 0 3px #231E1C, inset 0 0 0 4px rgb(217 195 174 / .12), inset 0 1px 0 4px rgb(255 255 255 / .06), 0 22px 40px -18px rgb(0 0 0 / .75), 0 4px 12px rgb(0 0 0 / .18) !important; }
+html.d-portada:not([data-modo="noche"]) .dock__item { color: rgb(243 235 221 / .62); }
+html.d-portada:not([data-modo="noche"]) .dock__item:hover, html.d-portada:not([data-modo="noche"]) .dock__item.is-on { color: #F8EEE4; }
+html.d-portada:not([data-modo="noche"]) .dock__pill { background: #6B1420; background-image: var(--terciopelo-vino); background-size: var(--terciopelo-size);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .2), 0 8px 18px -8px rgb(107 20 32 / .9); }
+html.d-portada:not([data-modo="noche"]) .dock__pill::after { background: #F3C9CE; }
+html.d-portada:not([data-modo="noche"]) .dock-handle { color: #F3C9CE !important; }
+/* pestañas del catálogo: barra ónix, la elegida en vino */
+html.d-portada:not([data-modo="noche"]) .cat-tabs { background-color: #231E1C; background-image: var(--terciopelo-onix); background-size: var(--terciopelo-size);
+  border: 1px solid rgb(217 195 174 / .16); box-shadow: inset 0 1px 0 rgb(255 255 255 / .07), 0 20px 36px -20px rgb(0 0 0 / .7); }
+html.d-portada:not([data-modo="noche"]) .cat-tab { color: rgb(243 235 221 / .72); }
+html.d-portada:not([data-modo="noche"]) .cat-tab:hover { color: #F8EEE4; }
+html.d-portada:not([data-modo="noche"]) .cat-tab small { background: rgb(243 201 206 / .14); color: #F3C9CE; }
+/* cinta editorial: franja ónix con letras crema y rombos vino */
+.cinta { background-color: #231E1C; background-image: var(--terciopelo-onix); background-size: var(--terciopelo-size); border: 0; border-radius: 18px;
+  -webkit-mask-image: none; mask-image: none; box-shadow: inset 0 1px 0 rgb(255 255 255 / .07), 0 26px 46px -26px rgb(0 0 0 / .7); }
+.cinta::before, .cinta::after { content: ''; position: absolute; top: 0; bottom: 0; width: 12%; z-index: 1; pointer-events: none; }
+.cinta::before { left: 0; background: linear-gradient(90deg, #231E1C, transparent); }
+.cinta::after { right: 0; background: linear-gradient(-90deg, #231E1C, transparent); }
+.cinta span { color: #F3EBDD; }
+.cinta span:nth-of-type(even) { color: transparent; -webkit-text-stroke: 1px rgb(243 201 206 / .7); }
+.cinta i { background: #A3384A; box-shadow: 0 0 0 4px rgb(163 56 74 / .18), 0 0 14px rgb(163 56 74 / .5); }
+/* títulos de cada página (Carrito, Perfil, Pagos…): banda de terciopelo vino, como el saludo del panel */
+html.d-portada:not([data-modo="noche"]) main .view-head { position: relative; padding: clamp(22px, 3.2vw, 34px) clamp(22px, 3.2vw, 36px); border-radius: 22px; overflow: hidden; color: #F8EEE4;
+  background-color: #6B1420; background-image: var(--terciopelo-vino); background-size: var(--terciopelo-size); border: 1px solid rgb(231 160 168 / .18);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .12), 0 30px 54px -30px rgb(42 5 9 / .85); }
+html.d-portada:not([data-modo="noche"]) main .view-head::after { content: ''; position: absolute; inset: 7px; border-radius: 16px; border: 1px dashed rgb(243 201 206 / .28); pointer-events: none; }
+html.d-portada:not([data-modo="noche"]) main .view-head :is(h1, .display) { color: #F8EEE4; }
+html.d-portada:not([data-modo="noche"]) main .view-head :is(.muted, p) { color: rgb(243 222 214 / .82); }
+html.d-portada:not([data-modo="noche"]) main .view-head .serif { color: #F3C9CE; }
+/* pie: terciopelo ónix con regla vino (el vino queda para el SF Club) */
+html.d-portada .site-footer { background-color: #1E1A19; background-image: radial-gradient(90% 120% at 18% -10%, rgb(107 20 32 / .55), rgb(107 20 32 / 0) 60%), var(--terciopelo-onix);
+  background-size: 100% 100%, 220% 220%, 100% 100%, auto, 200px 200px; border-top: 1px solid rgb(217 195 174 / .14); }
+/* "Ver catálogo" de la portada: etiqueta ónix cosida */
+.portada__cta-txt { padding: 14px 24px 14px calc(24px + .34em); margin-right: 0; border-radius: 14px; color: #F3EBDD; text-shadow: none;
+  background-color: #2B2523; background-image: var(--terciopelo-onix); background-size: var(--terciopelo-size); position: relative;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .12), 0 18px 34px -16px rgb(0 0 0 / .7); transition: background-color .5s var(--e-out), transform .5s var(--e-quint), box-shadow .5s var(--e-quint); }
+.portada__cta-txt::before { content: ''; position: absolute; inset: 4px; border-radius: 10px; border: 1px dashed rgb(217 195 174 / .4); pointer-events: none; }
+.portada__cta:hover .portada__cta-txt { color: #F8EEE4; text-shadow: none; background-color: #6B1420; background-image: var(--terciopelo-vino); transform: translateY(-2px);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .18), 0 24px 40px -16px rgb(107 20 32 / .9); }
+
+/* ---------- Prendas: un telón de terciopelo vino sube y se abre sobre la foto ---------- */
+html.d-portada .pcard:not(.pcard--soon).ap .pcard__media::before { content: ''; position: absolute; inset: 0; z-index: 3; pointer-events: none;
+  background-color: #6B1420; background-image: var(--terciopelo-vino); background-size: var(--terciopelo-size); transform-origin: 50% 0; }
+html.d-portada .pcard:not(.pcard--soon).ap.is-vis .pcard__media::before { transform: scaleY(0); transition: transform 1.25s var(--e-io) calc(var(--ap-d, 0ms) + 1.05s); }
+@media (prefers-reduced-motion: reduce) { html.d-portada .pcard.ap .pcard__media::before { display: none; } }
+html.reduce-motion.d-portada .pcard.ap .pcard__media::before { display: none; }
+html.d-portada:not([data-modo="noche"]) main .view-head { margin-bottom: clamp(16px, 2.4vw, 26px); }
+
+/* =========================================================
+   MODERNO (dic-2026): catálogo único A–Z con filtro, más ancho y sin huecos;
+   botones limpios en píldora (sin texturas ni costuras).
+   ========================================================= */
+.cinta { display: none !important; }
+
+/* ---------- Más espacio para el catálogo ---------- */
+html.d-portada body[data-page="home"] > main.container { max-width: 1520px; padding-left: clamp(14px, 3.2vw, 56px); padding-right: clamp(14px, 3.2vw, 56px); }
+html.d-portada .view--inicio .catalog { padding-top: clamp(10px, 2vw, 28px); }
+html.d-portada .catalog__grid--todo { grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 320px)); justify-content: center;
+  gap: clamp(30px, 3.4vw, 52px) clamp(16px, 2.2vw, 32px); margin-top: clamp(18px, 2.4vw, 30px); }
+@media (max-width: 640px) { html.d-portada .catalog__grid--todo { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px 12px; } }
+html.d-portada .catalog__grid--todo > .pcard[hidden] { display: none; }
+.pcard--filtro { animation: filtroEntra .75s var(--e-quint) calc(var(--fi, 0) * 55ms) both; }
+@keyframes filtroEntra { from { opacity: 0; transform: translateY(16px) scale(.985); } }
+.cat-nada { margin: 26px auto 0; max-width: 520px; text-align: center; font-family: var(--f-serif); font-style: italic; font-size: 19px; color: var(--ink-soft); }
+.cat-nada[hidden] { display: none; }
+
+/* ---------- Filtro: botón "Filtros" con menú desplegable ---------- */
+.catalog { position: relative; }
+.cat-barra { position: relative; z-index: 30; display: flex; margin: 2px 0 6px; }
+.cat-btn { display: inline-flex; align-items: center; gap: 10px; height: 48px; padding: 0 18px 0 16px; border-radius: 999px; cursor: pointer;
+  font-size: 12px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: #2B2523;
+  background: rgb(255 252 246 / .7); border: 1px solid rgb(43 37 35 / .18); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  transition: background-color .35s var(--e-out), color .35s var(--e-out), border-color .35s var(--e-out), transform .16s var(--e-out), box-shadow .35s var(--e-out);
+  -webkit-tap-highlight-color: transparent; }
+.cat-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; flex: none; }
+.cat-btn__flecha { width: 15px !important; height: 15px !important; transition: transform .35s var(--e-out); }
+.cat-btn__sel { font-style: normal; letter-spacing: .08em; padding: 4px 10px; border-radius: 999px; background: #6B1420; color: #F6F0E6; font-size: 10.5px; }
+.cat-btn__sel[hidden] { display: none; }
+.cat-btn:active { transform: scale(.97); }
+@media (hover: hover) and (pointer: fine) { .cat-btn:hover { border-color: #2B2523; background: rgb(255 252 246 / .95); } }
+.cat-barra.is-open .cat-btn { background: #2B2523; color: #F6F0E6; border-color: #2B2523; box-shadow: 0 16px 30px -18px rgb(20 18 18 / .85); }
+.cat-barra.is-open .cat-btn__flecha { transform: rotate(180deg); }
+
+.cat-menu { position: absolute; top: calc(100% + 10px); left: 0; width: min(300px, 100%); padding: 8px; border-radius: 22px;
+  background: rgb(253 249 242 / .94); border: 1px solid rgb(43 37 35 / .1); -webkit-backdrop-filter: blur(18px) saturate(1.1); backdrop-filter: blur(18px) saturate(1.1);
+  box-shadow: 0 30px 60px -28px rgb(30 12 14 / .45), 0 2px 6px rgb(30 12 14 / .06);
+  transform-origin: top left; opacity: 0; visibility: hidden; transform: translateY(-6px) scale(.97);
+  transition: opacity .22s var(--e-out), transform .26s var(--e-out), visibility 0s .26s; }
+.cat-barra.is-open .cat-menu { opacity: 1; visibility: visible; transform: none; transition: opacity .22s var(--e-out), transform .26s var(--e-out), visibility 0s; }
+.cat-op { width: 100%; display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 14px; border-radius: 15px; cursor: pointer; text-align: left;
+  font-size: 13px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: #2B2523; background: transparent; border: 0;
+  transition: background-color .25s var(--e-out), color .25s var(--e-out), transform .16s var(--e-out); -webkit-tap-highlight-color: transparent; }
+.cat-op span { flex: 1; }
+.cat-op small { min-width: 24px; height: 22px; padding: 0 7px; display: inline-grid; place-items: center; border-radius: 999px; font-size: 10.5px; letter-spacing: 0; background: rgb(43 37 35 / .07); color: #6B1420; }
+.cat-op__ok { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: 0; transform: scale(.8); transition: opacity .25s var(--e-out), transform .25s var(--e-out); }
+.cat-op + .cat-op { margin-top: 2px; }
+.cat-op.is-on { background: #2B2523; color: #F6F0E6; }
+.cat-op.is-on small { background: #6B1420; color: #F6F0E6; }
+.cat-op.is-on .cat-op__ok { opacity: 1; transform: none; }
+.cat-op:active { transform: scale(.98); }
+.cat-op:focus-visible, .cat-btn:focus-visible { outline: 2px solid #6B1420; outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { .cat-op:not(.is-on):hover { background: rgb(43 37 35 / .06); } }
+@media (max-width: 640px) { .cat-menu { width: 100%; } }
+html[data-modo="noche"] .cat-btn { background: rgb(239 233 223 / .06); color: #EFE9DF; border-color: rgb(239 233 223 / .18); }
+html[data-modo="noche"] .cat-barra.is-open .cat-btn { background: #EFE9DF; color: #141212; }
+html[data-modo="noche"] .cat-menu { background: rgb(24 20 20 / .94); border-color: rgb(239 233 223 / .1); }
+html[data-modo="noche"] .cat-op { color: #EFE9DF; }
+html[data-modo="noche"] .cat-op.is-on { background: #EFE9DF; color: #141212; }
+@media (prefers-reduced-motion: reduce) { .cat-menu, .cat-btn__flecha { transition: none !important; } }
+
+/* ---------- Botones modernos: píldora limpia, color sólido, movimiento preciso ---------- */
+html.d-portada body :is(main, .modal, .settings, .wa-ask, .cookie-banner) .btn:is(.btn--accent, .btn--ghost) {
+  border-radius: 999px !important; height: 50px; padding: 0 30px; gap: 12px; font-size: 11.5px; letter-spacing: .18em; font-weight: 600;
+  background-image: none !important; overflow: hidden; isolation: isolate;
+  transition: transform .45s var(--e-quint), box-shadow .45s var(--e-quint), background-color .45s var(--e-out), color .45s var(--e-out), border-color .45s var(--e-out) !important; }
+html.d-portada body :is(main, .modal, .settings, .wa-ask, .cookie-banner) .btn--sm:is(.btn--accent, .btn--ghost) { height: 40px; padding: 0 20px; font-size: 10.5px; }
+html.d-portada body :is(main, .modal, .settings, .wa-ask, .cookie-banner) .btn.btn--accent {
+  background-color: #6B1420 !important; color: #FBF5EE !important; border: 0 !important;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .16), 0 12px 24px -14px rgb(107 20 32 / .8) !important; }
+html.d-portada body :is(main, .modal, .settings, .wa-ask, .cookie-banner) .btn.btn--ghost {
+  background-color: transparent !important; color: #2B2523 !important; border: 1px solid rgb(43 37 35 / .32) !important; box-shadow: none !important; }
+/* sin costura ni texturas */
+html.d-portada body :is(main, .modal, .settings, .wa-ask, .cookie-banner) .btn:is(.btn--accent, .btn--ghost)::before {
+  content: '' !important; position: absolute !important; inset: 0 !important; z-index: -1 !important; border: 0 !important; border-radius: inherit !important;
+  background: #2B2523 !important; background-image: none !important; transform: translateY(101%) !important; transition: transform .55s var(--e-quint) !important; }
+html.d-portada body :is(main, .modal, .settings, .wa-ask, .cookie-banner) .btn.btn--accent::before { background: #4E0C15 !important; }
+html.d-portada body :is(main, .modal, .settings, .wa-ask, .cookie-banner) .btn:is(.btn--accent, .btn--ghost)::after { content: none !important; }
+html.d-portada body :is(main, .modal, .settings, .wa-ask, .cookie-banner) .btn:is(.btn--accent, .btn--ghost) svg { width: 16px; height: 16px; transition: transform .45s var(--e-quint); }
+@media (hover: hover) and (pointer: fine) {
+  html.d-portada body :is(main, .modal, .settings, .wa-ask, .cookie-banner) .btn:is(.btn--accent, .btn--ghost):hover { transform: translateY(-2px); }
+  html.d-portada body :is(main, .modal, .settings, .wa-ask, .cookie-banner) .btn:is(.btn--accent, .btn--ghost):hover::before { transform: translateY(0) !important; }
+  html.d-portada body :is(main, .modal, .settings, .wa-ask, .cookie-banner) .btn.btn--accent:hover { box-shadow: inset 0 1px 0 rgb(255 255 255 / .14), 0 20px 34px -16px rgb(107 20 32 / .9) !important; }
+  html.d-portada body :is(main, .modal, .settings, .wa-ask, .cookie-banner) .btn.btn--ghost:hover { color: #FBF5EE !important; border-color: #2B2523 !important; box-shadow: 0 18px 30px -16px rgb(20 18 18 / .7) !important; }
+  html.d-portada body :is(main, .modal, .settings, .wa-ask, .cookie-banner) .btn:is(.btn--accent, .btn--ghost):hover svg:last-child { transform: translateX(4px); }
+}
+html.d-portada body :is(main, .modal, .settings, .wa-ask, .cookie-banner) .btn:is(.btn--accent, .btn--ghost):active { transform: scale(.97); transition-duration: .14s !important; }
+/* SF Club: píldora marfil con letra vino */
+html.d-portada body .club .btn.btn--accent { background-color: #F7F0E4 !important; background-image: none !important; color: #6B1420 !important; box-shadow: 0 14px 28px -16px rgb(20 2 5 / .8) !important; }
+html.d-portada body .club .btn.btn--accent::before { background: #2B2523 !important; }
+@media (hover: hover) and (pointer: fine) { html.d-portada body .club .btn.btn--accent:hover { color: #FBF5EE !important; } }
+/* modo noche: el de contorno en marfil */
+html.d-portada[data-modo="noche"] body :is(main, .modal, .settings, .wa-ask, .cookie-banner) .btn.btn--ghost { color: #EFE9DF !important; border-color: rgb(239 233 223 / .3) !important; }
+/* tallas: píldoras; la elegida en ónix */
+html.d-portada:not([data-modo="noche"]) main .size { border-radius: 999px !important; background-image: none !important; box-shadow: none !important; }
+html.d-portada:not([data-modo="noche"]) main .size:not(.is-on):not([aria-pressed="true"]):not([aria-checked="true"]):not(:disabled) { background-color: rgb(255 252 246 / .6) !important; border: 1px solid rgb(43 37 35 / .22) !important; color: #2B2523 !important; }
+html.d-portada:not([data-modo="noche"]) main .size:is(.is-on, [aria-pressed="true"], [aria-checked="true"]) { background-color: #2B2523 !important; color: #FBF5EE !important; border-color: #2B2523 !important; }
+html.d-portada:not([data-modo="noche"]) main .chip { border-radius: 999px !important; background-image: none !important; }
+html.d-portada:not([data-modo="noche"]) main .chip:is(.is-on, [aria-pressed="true"]) { background-color: #2B2523 !important; color: #FBF5EE !important; border-color: #2B2523 !important; }
+/* "Ver catálogo" de la portada: píldora ónix limpia */
+.portada__cta-txt { border-radius: 999px; padding: 15px 30px 15px calc(30px + .34em); background-image: none; background-color: #2B2523; box-shadow: 0 16px 30px -16px rgb(0 0 0 / .7); }
+.portada__cta-txt::before { content: none; }
+.portada__cta:hover .portada__cta-txt { background-image: none; background-color: #6B1420; }
+/* banda de títulos de página: sin costura */
+html.d-portada:not([data-modo="noche"]) main .view-head::after { content: none; }

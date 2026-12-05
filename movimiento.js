@@ -22,7 +22,7 @@ window.SF = window.SF || {};
   let lenis = null;
   if (window.Lenis && fino) {
     const LIBRES = '.modal, .chat-panel, .settings, .sheet, .drawer, .cookie-banner, .wa-ask, .complete-ask, [data-scrim], [data-lenis-prevent]';
-    lenis = new Lenis({ lerp: .09, wheelMultiplier: .95, allowNestedScroll: true, prevent: (n) => !!n.matches?.(LIBRES) });
+    lenis = new Lenis({ lerp: .07, wheelMultiplier: .9, allowNestedScroll: true, prevent: (n) => !!n.matches?.(LIBRES) });
     SF.lenis = lenis;
     gsap.ticker.add((t) => lenis.raf(t * 1000));
     gsap.ticker.lagSmoothing(0);
@@ -44,7 +44,7 @@ window.SF = window.SF || {};
   }
   // Ir a un punto de la página (lo usan home.js, product.js y checkout.js)
   SF.irA = (dest, { suave = true, offset = 0 } = {}) => {
-    if (lenis && !root.classList.contains('lenis-stopped')) { lenis.scrollTo(dest, { offset, immediate: !suave, force: true, duration: suave ? 1.2 : 0 }); return; }
+    if (lenis && !root.classList.contains('lenis-stopped')) { lenis.scrollTo(dest, { offset, immediate: !suave, force: true, duration: suave ? 1.6 : 0 }); return; }
     const top = typeof dest === 'number' ? dest : dest.getBoundingClientRect().top + scrollY + offset;
     scrollTo({ top, behavior: suave ? 'smooth' : 'instant' });
   };
@@ -60,7 +60,7 @@ window.SF = window.SF || {};
       s.masks?.forEach(m => m.classList.add('ln-mask'));
       gsap.set(el, { opacity: 1 });
       return gsap.from(palabras ? s.words : s.lines, {
-        yPercent: 112, duration: palabras ? 1.25 : 1.15, ease: EASE, delay, stagger: palabras ? .07 : .09,
+        yPercent: 112, duration: palabras ? 1.7 : 1.6, ease: EASE, delay, stagger: palabras ? .1 : .14,
         onComplete: () => s.revert(),   // deja el HTML como estaba (accesible y adaptable)
       });
     }).catch(() => { el.style.opacity = ''; });
@@ -104,6 +104,26 @@ window.SF = window.SF || {};
     });
   };
   if (pio) { (lenis ? lenis.on('scroll', paralaje) : addEventListener('scroll', paralaje, { passive: true })); addEventListener('resize', paralaje, { passive: true }); }
+  /* ---------- Tarjetas: la foto se inclina apenas hacia el mouse y una luz la recorre ---------- */
+  if (fino) {
+    let act = null, raf2 = 0, tx = .5, ty = .5, cx = .5, cy = .5;
+    const pinta = () => {
+      raf2 = 0; if (!act) return;
+      cx += (tx - cx) * .14; cy += (ty - cy) * .14;   // con inercia, no pegado al puntero
+      act.style.setProperty('--mx', (cx * 100).toFixed(1) + '%'); act.style.setProperty('--my', (cy * 100).toFixed(1) + '%');
+      act.style.setProperty('--ry', ((cx - .5) * 5).toFixed(2) + 'deg'); act.style.setProperty('--rx', ((.5 - cy) * 4).toFixed(2) + 'deg');
+      if (Math.abs(tx - cx) + Math.abs(ty - cy) > .002) raf2 = requestAnimationFrame(pinta);
+    };
+    document.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse' || root.classList.contains('reduce-motion')) return;
+      const m = e.target.closest?.('.pcard:not(.pcard--soon) .pcard__media');
+      if (m !== act) { if (act) { act.classList.remove('is-luz'); ['--rx', '--ry'].forEach(v => act.style.removeProperty(v)); } act = m; if (m) { cx = tx; cy = ty; m.classList.add('is-luz'); } }
+      if (!m) return;
+      const r = m.getBoundingClientRect(); tx = (e.clientX - r.left) / r.width; ty = (e.clientY - r.top) / r.height;
+      if (!raf2) raf2 = requestAnimationFrame(pinta);
+    }, { passive: true });
+  }
+
   const marcarFotos = (n) => { if (!pio || n.nodeType !== 1) return; n.querySelectorAll?.('.pcard__media').forEach(m => { if (!m._px) { m._px = 1; pio.observe(m); } }); };
 
   const iniciar = () => {

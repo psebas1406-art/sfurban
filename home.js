@@ -23,6 +23,14 @@
     el.className = 'portada'; el.setAttribute('aria-label', 'Portada SF Urban'); el.hidden = true;
     el.innerHTML = `
       <div class="portada__fondo" aria-hidden="true"><canvas></canvas><span class="seda-grano"></span></div>
+      <svg class="portada__hilo" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs><mask id="hiloMask" maskUnits="userSpaceOnUse" x="-100" y="-100" width="1640" height="1100">
+          <path class="hilo__m" pathLength="1" d="M-40 90 C 150 140, 210 330, 120 480 S 70 760, 260 960"/><path class="hilo__m hilo__m--2" pathLength="1" d="M1490 -40 C 1300 110, 1390 300, 1320 440 S 1220 690, 1370 800 S 1450 900, 1520 960"/></mask></defs>
+        <g mask="url(#hiloMask)">
+          <path class="hilo__sombra" d="M-40 90 C 150 140, 210 330, 120 480 S 70 760, 260 960" transform="translate(1.5 2.5)"/><path class="hilo__p" d="M-40 90 C 150 140, 210 330, 120 480 S 70 760, 260 960"/>
+          <path class="hilo__sombra" d="M1490 -40 C 1300 110, 1390 300, 1320 440 S 1220 690, 1370 800 S 1450 900, 1520 960" transform="translate(1.5 2.5)"/><path class="hilo__p" d="M1490 -40 C 1300 110, 1390 300, 1320 440 S 1220 690, 1370 800 S 1450 900, 1520 960"/>
+        </g>
+      </svg>
       <div class="portada__txt">
         <div class="portada__sello" style="--d:0">
           <svg class="portada__bolsa" viewBox="-4 -2 54 66" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
@@ -132,6 +140,16 @@
   /* ---------------- Estado de Explorar ---------------- */
   const ex = { q: '', cat: 'all', size: 'all', sort: 'new', soon: true };
 
+  /* ---------------- Filtro del catálogo ---------------- */
+  const gen = (p) => p.gender || 'unisex';
+  const FILTROS = [
+    { id: 'todo', t: 'Todo', f: () => true },
+    { id: 'mujer', t: 'Mujer', f: p => gen(p) !== 'hombre' },
+    { id: 'hombre', t: 'Hombre', f: p => gen(p) !== 'mujer' && p.category !== 'vestidos' },
+    { id: 'vestidos', t: 'Vestidos', f: p => p.category === 'vestidos' },
+    { id: 'conjuntos', t: 'Conjuntos', f: p => p.category === 'conjuntos' },
+  ];
+  let catF = 'todo';
   /* ---------------- Vistas ---------------- */
   const views = {
     inicio() {
@@ -139,26 +157,29 @@
       const list = [...active()].sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0)).concat(soon());
       // Diseño nuevo: la historia va en la portada; aquí solo el catálogo (cada tarjeta con su turno de entrada)
       if (portada) {
-        // Tres secciones: Dama · Caballero · Conjuntos (las prendas unisex salen en Dama y en Caballero)
-        const g = (p) => p.gender || 'unisex';
-        const grupos = [
-          { id: 'dama', t: 'Dama', f: p => p.category !== 'conjuntos' && g(p) !== 'hombre' },
-          { id: 'caballero', t: 'Caballero', f: p => p.category !== 'conjuntos' && g(p) !== 'mujer' },
-          { id: 'conjuntos', t: 'Conjuntos', f: p => p.category === 'conjuntos' },
-        ].map(x => ({ ...x, items: list.filter(x.f) }));
-        const n = (x) => x.items.filter(p => p.status === 'active').length;
+        // Todas las prendas publicadas, en orden alfabético, con un filtro (Mujer · Hombre · Vestidos · Conjuntos)
+        const items = [...active()].sort((a, b) => a.name.localeCompare(b.name, 'es', { sensitivity: 'base' }));
+        const tags = (p) => FILTROS.filter(x => x.f(p)).map(x => x.id).join(' ');
+        const cuenta = (x) => items.filter(x.f).length;
+        if (!FILTROS.some(x => x.id === catF)) catF = 'todo';
+        const visibles = items.filter(FILTROS.find(x => x.id === catF).f).length;
         return `
       <section class="sec catalog" id="catalogo">
-        <div class="sec__head"><h2 class="sec__title">${hi(n => `Mira nuestro catálogo, ${n}`, 'Catálogo')}</h2><span class="muted">${active().length} ${active().length === 1 ? 'prenda disponible' : 'prendas disponibles'}</span></div>
-        <nav class="cat-tabs" aria-label="Secciones del catálogo">${grupos.map(x => `<button type="button" class="cat-tab" data-cat-jump="${x.id}">${x.t}<small>${n(x)}</small></button>`).join('')}</nav>
-        ${grupos.map(x => `
-        <section class="cat-grupo" id="cat-${x.id}" aria-labelledby="catT-${x.id}">
-          <div class="cat-grupo__head"><h3 class="cat-grupo__t" id="catT-${x.id}"><span class="serif">${x.t}</span></h3><span class="muted">${n(x) ? `${n(x)} ${n(x) === 1 ? 'disponible' : 'disponibles'}` : 'Muy pronto'}</span></div>
-          ${x.items.length ? `<div class="grid2 catalog__grid">${x.items.map(card).join('')}</div>`
-            : `<p class="cat-grupo__vacio">Muy pronto, nuevas prendas de ${x.t.toLowerCase()}.</p>`}
-        </section>`).join('')}
+        <div class="sec__head"><h2 class="sec__title">${hi(n => `Mira nuestro catálogo, ${n}`, 'Catálogo')}</h2><span class="muted" data-cat-count>${visibles} ${visibles === 1 ? 'prenda' : 'prendas'}</span></div>
+        <div class="cat-barra" data-cat-barra>
+          <button type="button" class="cat-btn" data-cat-abrir aria-expanded="false" aria-controls="catMenu">
+            <svg class="cat-btn__ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
+            <span>Filtros</span>
+            <em class="cat-btn__sel" data-cat-sel ${catF === 'todo' ? 'hidden' : ''}>${FILTROS.find(x => x.id === catF).t}</em>
+            <svg class="cat-btn__flecha" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <nav class="cat-menu" id="catMenu" data-cat-menu aria-label="Categorías del catálogo" inert>
+            ${FILTROS.map(x => `<button type="button" class="cat-op ${x.id === catF ? 'is-on' : ''}" data-cat-f="${x.id}" aria-pressed="${x.id === catF}"><span>${x.t}</span><small>${cuenta(x)}</small><svg class="cat-op__ok" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></button>`).join('')}
+          </nav>
+        </div>
+        ${items.length ? `<div class="grid2 catalog__grid catalog__grid--todo" data-cat-grid>${items.map(p => card(p).replace('<article class="pcard"', `<article data-f="${tags(p)}"${tags(p).split(' ').includes(catF) ? '' : ' hidden'} class="pcard"`)).join('')}</div>` : ''}
+        <p class="cat-nada" data-cat-nada ${visibles ? 'hidden' : ''}>Muy pronto tendremos prendas aquí. Mira las demás mientras tanto.</p>
       </section>
-
       <section class="sec club">
         <div>${SF.isoSVG}<h2 class="sec__title">SF <span class="serif">Club</span></h2><p class="muted">Acceso anticipado a cada drop, favoritos guardados y seguimiento de tus pedidos.</p></div>
         <button class="btn btn--accent" data-go="perfil">${SF.auth.user() ? 'Ir a mi perfil' : 'Unirme gratis'} ${icon.arrow}</button>
@@ -437,14 +458,43 @@
     });
   }, { passive: true });
 
-  // Catálogo: saltar a Dama / Caballero / Conjuntos
-  view.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-cat-jump]'); if (!b) return;
-    const sec = $('#cat-' + b.dataset.catJump, view); if (!sec) return;
-    SF.irA ? SF.irA(sec, { offset: -24 }) : scrollTo({ top: sec.getBoundingClientRect().top + scrollY - 24, behavior: reduced() ? 'auto' : 'smooth' });
-    SF.track?.('catalogo_seccion', { seccion: b.dataset.catJump });
+  // Catálogo: filtrar sin recargar (las prendas que quedan entran suave)
+  // Botón "Filtros": abre y cierra el menú de categorías
+  const menuCat = (abrir) => {
+    const barra = $('[data-cat-barra]', view); if (!barra) return;
+    const btn = $('[data-cat-abrir]', barra), menu = $('[data-cat-menu]', barra);
+    const on = abrir ?? !barra.classList.contains('is-open');
+    barra.classList.toggle('is-open', on);
+    btn.setAttribute('aria-expanded', on);
+    menu.inert = !on;
+    if (on) $('.cat-op.is-on', menu)?.focus({ preventScroll: true });
+  };
+  view.addEventListener('click', (e) => { if (e.target.closest('[data-cat-abrir]')) menuCat(); });
+  document.addEventListener('click', (e) => { if (!e.target.closest('[data-cat-barra]')) menuCat(false); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const barra = $('[data-cat-barra].is-open', view); if (!barra) return;
+    menuCat(false); $('[data-cat-abrir]', barra)?.focus();
   });
-  // "Ver catálogo": baja suave al catálogo (sin cambiar de vista)
+
+  view.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-cat-f]'); if (!b) return;
+    menuCat(false);
+    if (b.dataset.catF === catF) return;
+    catF = b.dataset.catF;
+    const sel = $('[data-cat-sel]', view);
+    if (sel) { sel.textContent = FILTROS.find(x => x.id === catF).t; sel.hidden = catF === 'todo'; }
+    $$('[data-cat-f]', view).forEach(x => { const on = x === b; x.classList.toggle('is-on', on); x.setAttribute('aria-pressed', on); });
+    let n = 0, i = 0;
+    $$('[data-cat-grid] > .pcard', view).forEach(c => {
+      const ok = c.dataset.f.split(' ').includes(catF);
+      c.hidden = !ok; c.classList.remove('pcard--filtro');
+      if (ok) { n++; c.style.setProperty('--fi', i++); void c.offsetWidth; c.classList.add('pcard--filtro'); }
+    });
+    const cnt = $('[data-cat-count]', view); if (cnt) cnt.textContent = `${n} ${n === 1 ? 'prenda' : 'prendas'}`;
+    const nada = $('[data-cat-nada]', view); if (nada) nada.hidden = !!n;
+    SF.track?.('catalogo_filtro', { filtro: catF });
+  });  // "Ver catálogo": baja suave al catálogo (sin cambiar de vista)
   view.addEventListener('click', (e) => {
     if (!e.target.closest('[data-to-catalog]')) return;
     e.preventDefault();

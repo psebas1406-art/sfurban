@@ -49,6 +49,7 @@ SF.categories = [
   { id: 'camisetas', label: 'Camisetas' },
   { id: 'pantalones', label: 'Pantalones' },
   { id: 'accesorios', label: 'Accesorios' },
+  { id: 'vestidos', label: 'Vestidos' },
 ];
 
 SF.getProduct = (idOrSlug) => SF.catalog.find(p => p.id === idOrSlug || p.slug === idOrSlug);
