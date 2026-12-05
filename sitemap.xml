@@ -3,6 +3,5 @@
   <url><loc>https://sfurban.vercel.app/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>
   <url><loc>https://sfurban.vercel.app/terminos.html</loc><changefreq>yearly</changefreq><priority>0.3</priority></url>
   <url><loc>https://sfurban.vercel.app/privacidad.html</loc><changefreq>yearly</changefreq><priority>0.3</priority></url>
-  <url><loc>https://sfurban.vercel.app/reembolsos.html</loc><changefreq>yearly</changefreq><priority>0.3</priority></url>
   <url><loc>https://sfurban.vercel.app/cookies.html</loc><changefreq>yearly</changefreq><priority>0.2</priority></url>
 </urlset>

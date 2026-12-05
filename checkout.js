@@ -59,12 +59,11 @@
           <div class="panel">
             <h2><i>3</i>${soloWompi ? 'Pago' : '¿Cómo quieres pagar?'}</h2>
             ${pagoUI}
-            <p class="legal-note" style="margin-top:10px">Si pagas con medios electrónicos, tienes derecho a la <a href="${SF.config.legal.docs.reembolsos}#reversion" target="_blank" rel="noopener">reversión del pago</a>.</p>
           </div>
           <div class="panel">
             <h2><i>4</i>Confirmación</h2>
-            <p class="notice notice--soft">Tienes <strong>5 días hábiles</strong> desde que recibes tu pedido para retractarte de la compra (Ley 1480 de 2011, art. 47), además de la garantía legal. No hacemos cambios ni devoluciones voluntarias. Detalles en <a href="${SF.config.legal.docs.reembolsos}" target="_blank" rel="noopener">Garantía y derechos de ley</a>.</p>
-            <div class="form" style="gap:10px;margin-top:12px">${SF.legalChecks()}</div>
+            <div class="form" style="gap:10px">${SF.legalChecks()}</div>
+            <p class="legal-note legal-note--mini">No hacemos cambios ni devoluciones voluntarias. Aplican solo los derechos de ley (retracto, garantía y reversión del pago): <a href="${SF.config.legal.docs.reembolsos}" target="_blank" rel="noopener">condiciones de compra</a>.</p>
           </div>
           <p class="form-error" data-error></p>
           <button class="btn btn--accent btn--block" type="submit" data-pay-btn>${soloWompi || SF.config.pagosEnLinea ? 'Ir a pagar' : 'Confirmar pedido'} · ${SF.money(t.total)}</button>

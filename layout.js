@@ -145,7 +145,7 @@
         <a href="${L.docs.terminos}">Términos y condiciones</a>
         <a href="${L.docs.privacidad}">Política de privacidad</a>
         <a href="${L.docs.cookies}">Política de cookies</a>
-        <a href="${L.docs.reembolsos}">Garantía y derechos de ley</a>
+        <a href="${L.docs.reembolsos}">Condiciones de compra</a>
         <button type="button" data-cookie-settings>Preferencias de cookies</button>
         ${SF.whatsappUrl() ? `<a href="${SF.whatsappUrl()}" target="_blank" rel="noopener" data-wa>WhatsApp</a>` : ''}
       </nav>
@@ -249,14 +249,13 @@
               <button class="mailpick__opt" data-mail-copy>Copiar correo</button></div>
           </div>
           <button class="set-row set-row--link" data-soon="Guía de tallas"><b>Guía de tallas</b>${icon.arrow}</button>
-          <a class="set-row set-row--link" href="${SF.config.legal.docs.reembolsos}"><b>Envíos y garantía</b>${icon.arrow}</a>
         </section>
         <section><h3>Privacidad</h3>
           <button class="set-row set-row--link set-row--danger" data-wipe><b>Borrar mis datos de este dispositivo</b>${icon.close}</button>
           <button class="set-row set-row--link" data-cookie-settings><b>Preferencias de cookies</b>${icon.arrow}</button>
           <a class="set-row set-row--link" href="${SF.config.legal.docs.privacidad}"><b>Política de privacidad</b>${icon.arrow}</a>
           <a class="set-row set-row--link" href="${SF.config.legal.docs.terminos}"><b>Términos y condiciones</b>${icon.arrow}</a>
-          <a class="set-row set-row--link" href="${SF.config.legal.docs.reembolsos}"><b>Garantía y derechos de ley</b>${icon.arrow}</a>
+          <a class="set-row set-row--link" href="${SF.config.legal.docs.reembolsos}"><b>Condiciones de compra</b>${icon.arrow}</a>
         </section>
         <p class="settings__foot">${SF.isoSVG}<span>SF Urban · v0.3</span></p>
       </div>`;
