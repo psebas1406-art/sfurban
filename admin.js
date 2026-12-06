@@ -101,9 +101,13 @@
   const ORDER_STATUS = { pending_payment: 'Pendiente de pago', paid: 'Pagado', shipped: 'Enviado', delivered: 'Entregado', cancelled: 'Cancelado', refunded: 'Reembolsado' };
 
   /* ---------------- Sesión (Supabase Auth) ---------------- */
+  // La sesión vive solo mientras la pestaña del panel esté abierta (sessionStorage):
+  // cada vez que alguien entra de nuevo al panel, se piden usuario y contraseña.
+  // Se borra la sesión vieja que antes quedaba guardada para siempre en el navegador.
   let session = null;
-  try { session = JSON.parse(localStorage.getItem(SESSION)); } catch {}
-  const saveSession = (s) => { session = s; try { s ? localStorage.setItem(SESSION, JSON.stringify(s)) : localStorage.removeItem(SESSION); } catch {} };
+  try { localStorage.removeItem(SESSION); } catch {}
+  try { session = JSON.parse(sessionStorage.getItem(SESSION)); } catch {}
+  const saveSession = (s) => { session = s; try { s ? sessionStorage.setItem(SESSION, JSON.stringify(s)) : sessionStorage.removeItem(SESSION); } catch {} };
 
   async function authCall(grant, body) {
     // Entrar con contraseña exige la verificación anti-bots (renovar la sesión no)
