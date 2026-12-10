@@ -940,7 +940,7 @@
     const pm = payMethod(o.payment_method);
     return `¡Hola${n ? ' ' + n : ''}! 👋 Te escribimos de SF Urban sobre tu pedido *${o.number}* (${(o.items || []).map(i => `${i.qty} × ${i.name}, talla ${i.size}${i.color ? `, color ${i.color}` : ''}`).join('; ')}) por *${money(o.total)}*. ${STATUS_LINE[o.status] || ''}${pm && o.status === 'pending_payment' ? ` Elegiste pagar con *${pm.label}*.` : ''} Cualquier duda, responde este mensaje. ¡Gracias por tu compra! 🖤`;
   }
-  const adminWaButtons = (o) => ADMIN_WA.map((n, i) => `<a class="btn btn--sm btn--wa" href="https://api.whatsapp.com/send?phone=${n}&text=${encodeURIComponent(adminOrderMessage(o))}" target="_blank" rel="noopener">Avisar a admin ${i + 1} · ${esc(fmtPhone(n))}</a>`).join('');
+  const adminWaButtons = (o) => ADMIN_WA.map((n, i) => `<a class="btn btn--sm btn--wa" href="https://api.whatsapp.com/send?phone=${n}&text=${encodeURIComponent(adminOrderMessage(o))}" target="_blank" rel="noopener">${ADMIN_WA.length > 1 ? `Avisar a admin ${i + 1}` : 'Avisar por WhatsApp'} · ${esc(fmtPhone(n))}</a>`).join('');
 
   /* =========================================================
      ENVÍO CON GUÍA DE RASTREO + CORREOS AUTOMÁTICOS

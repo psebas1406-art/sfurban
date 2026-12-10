@@ -23,7 +23,7 @@ SF.config = {
     lema: 'Clásico de corazón, urbano por naturaleza.',     // campañas y web (manual de marca)
     lemaCorto: 'Hecho para moverse con estilo.',             // etiquetas y redes
     email: 'sfurban.1814@gmail.com',     // correo de contacto (aparece en la web y en la política de privacidad)
-    whatsapp: '573125509318',                      // número para "Hablar por WhatsApp" (con indicativo, sin +), ej. 573001234567. Vacío = se oculta el botón
+    whatsapp: '573001494355',                    // número para "Hablar por WhatsApp" (con indicativo, sin +), ej. 573001234567. Vacío = se oculta el botón
     // Redes: vacío = sale "Próximamente" en el menú de bienvenida
     instagram: 'https://www.instagram.com/sfurban_store',
     tiktok: '',           // ej. 'https://www.tiktok.com/@sfurban'
@@ -55,8 +55,8 @@ SF.config = {
   //   true      = activo para todos (solo con llaves de PRODUCCIÓN en Render).
   pagosEnLinea: true,
 
-  // Celulares de los administradores: reciben el aviso de cada compra nueva (con indicativo, sin +)
-  adminWhatsapp: ['573125509318', '573003704630'], // +57 312 550 9318 · +57 300 370 4630
+  // Línea única de WhatsApp de SF Urban: recibe el aviso de cada compra nueva (con indicativo, sin +)
+  adminWhatsapp: ['573001494355'], // +57 300 149 4355
 
   // Base de datos (Supabase). La tienda lee de aquí el inventario que cambian en admin.html.
   // La "anon key" es PÚBLICA a propósito: solo permite lo que las reglas (RLS) dejan
@@ -76,7 +76,7 @@ SF.config = {
     documento: 'C.C. 1099342499',
     direccion: 'Piedecuesta',
     ciudad: 'Santander, Colombia',
-    telefono: '+57 312 550 9318 / +57 300 370 4630',
+    telefono: '+57 300 149 4355',
     // Cada documento tiene versión: si cambia el texto, se sube la versión y se pide aceptarlo de nuevo.
     versions: {
       terminos: 'T&C v1.3 · 2026-12-02',

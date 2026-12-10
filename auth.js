@@ -368,11 +368,11 @@
     /** Mensaje de ayuda mientras escribe el celular. */
     phoneHint(p) {
       const raw = String(p || '').normalize('NFKC').replace(/\D/g, '');
-      if (!raw) return { ok: false, text: 'Ej. 312 550 9318' };
+      if (!raw) return { ok: false, text: 'Ej. 300 123 4567' };
       const c = SF.auth.cleanPhone(p);
       if (c) return { ok: true, text: c.startsWith('57') && c.length === 12 ? `Listo: +57 ${c.slice(2, 5)} ${c.slice(5, 8)} ${c.slice(8)}` : `Listo: +${c}` };
       const n = raw.replace(/^0+/, '').replace(/^57(?=3)/, '').length;
-      return { ok: false, text: n < 10 ? `Faltan ${10 - n} dígito${10 - n === 1 ? '' : 's'} (son 10, ej. 312 550 9318)` : 'Revisa el número: tiene demasiados dígitos' };
+      return { ok: false, text: n < 10 ? `Faltan ${10 - n} dígito${10 - n === 1 ? '' : 's'} (son 10, ej. 300 123 4567)` : 'Revisa el número: tiene demasiados dígitos' };
     },
 
     /** Autorizar o retirar los avisos por WhatsApp (queda registrado). */
