@@ -78,6 +78,7 @@
       <div class="pdp__actions">
         ${SF.apartar ? `<button type="button" class="btn btn--accent btn--block pdp__reservar" data-apartar-pdp>${ICR} Reservar esta prenda</button>` : ''}
         <button class="icon-btn ${wish ? 'is-on' : ''}" data-wish="${p.id}" aria-pressed="${wish}" aria-label="Guardar en favoritos">${icon.heart}</button>
+        <button type="button" class="btn btn--ghost btn--block pdp__comprar pdp__carrito" data-add>Añadir al carrito ${icon.cart}</button>
         <button type="button" class="btn btn--ghost btn--block pdp__comprar pdp__pronto" disabled aria-disabled="true">Comprar · <span>Próximamente</span></button>
       </div>
       <p class="pdp__reservar-nota">Eliges talla y color y pagas ahí mismo con Wompi (tarjeta, PSE, Nequi, Daviplata o Bancolombia). <b>Si no pagas, la prenda no queda reservada.</b></p>`}
