@@ -164,6 +164,7 @@
       <button class="icon-btn pcard__wish ${w ? 'is-on' : ''}" data-wish="${p.id}" aria-pressed="${w}" aria-label="Guardar en favoritos">${icon.heart}</button>
       <div class="pcard__info"><a class="pcard__name" href="producto.html?id=${p.id}">${esc(p.name)}</a><span class="pcard__price">${SF.money(p.price)}</span></div>
       ${subCard(p)}
+      ${SF.apartar ? `<button type="button" class="pcard__apartar" data-apartar="${p.id}" aria-label="Apartar ${esc(p.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v16l-5-3.6L7 20z"/></svg>Apartar</button>` : ''}
     </article>`;
   };
   // Debajo de cada prenda: sus colores (puntos con el nombre al pasar) y las tallas

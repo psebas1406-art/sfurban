@@ -31,6 +31,7 @@
     pedidos: svg('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3z"/><path d="M9 8h6M9 12h6"/>'),
     clientes: svg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a5.5 5.5 0 0 1 3.5 6"/>'),
     consentimientos: svg('<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/>'),
+    reservas: svg('<path d="M7 4h10v16l-5-3.6L7 20z"/>'),
     compras: svg('<path d="M5 8h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8L5 8z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/>'),
     tienda: svg('<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>'),
     base: svg('<ellipse cx="12" cy="5.5" rx="7.5" ry="2.5"/><path d="M4.5 5.5v13c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5v-13"/><path d="M4.5 12c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5"/>'),
@@ -386,9 +387,9 @@
   }
 
   /* ---------------- Estado del panel ---------------- */
-  const TABS = [['resumen', 'Resumen'], ['compras', 'Compras'], ['ventas', 'Ventas'], ['inventario', 'Inventario'], ['clientes', 'Clientes'], ['consentimientos', 'Consentimientos']];
+  const TABS = [['resumen', 'Resumen'], ['compras', 'Compras'], ['reservas', 'Reservas'], ['ventas', 'Ventas'], ['inventario', 'Inventario'], ['clientes', 'Clientes'], ['consentimientos', 'Consentimientos']];
   // Pestañas de la barra de abajo en el celular (el resto queda en "Más")
-  const DOCK = ['resumen', 'compras', 'inventario', 'clientes'];
+  const DOCK = ['resumen', 'compras', 'reservas', 'inventario'];
   // #compras/ID-del-pedido abre esa compra (así llegan los avisos del celular)
   const fromHash = () => {
     const [t, id] = decodeURIComponent(location.hash.slice(1)).split('/');
@@ -397,9 +398,10 @@
   };
   const st = {
     tab: fromHash().tab || 'resumen',
-    products: [], categories: [], orders: [], consents: [], customers: [], admins: [], events: [], accounts: [], avisos: [],
+    products: [], categories: [], orders: [], consents: [], customers: [], admins: [], events: [], accounts: [], avisos: [], reservas: [],
     q: '', loaded: false, period: 'dia', metric: 'dinero', table: false,
     cf: { estado: 'todas', q: '', from: '', to: '', method: 'todos' }, // filtros del historial de compras
+    rf: { estado: 'activas', q: '' }, // filtros de las reservas (prendas apartadas)
   };
 
   async function start() {
@@ -418,7 +420,7 @@
 
   /* ---------- Estructura: menú lateral (computador), barra de abajo (celular), campana y botón + ---------- */
   const tabLabel = () => (TABS.find(t => t[0] === st.tab) || [, ''])[1];
-  const navBadge = (k) => k === 'compras' ? '<b class="nav-badge" data-buy-badge hidden></b>' : '';
+  const navBadge = (k) => k === 'compras' ? '<b class="nav-badge" data-buy-badge hidden></b>' : k === 'reservas' ? '<b class="nav-badge" data-res-badge hidden></b>' : '';
   function shell() {
     const saludo = (() => { const h = new Date().getHours(); return h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches'; })();
     app.innerHTML = `
@@ -515,7 +517,7 @@
     closeMenu();
     render();
     if (cambia) scrollTo({ top: 0 });
-    if (id) openOrder(id);
+    if (id) (k === 'reservas' ? openReserva : openOrder)(id);
   }
   // Trae todo una vez (y al tocar ↻). Los cálculos de estadísticas se hacen aquí mismo.
   async function load(force) {
@@ -546,6 +548,7 @@
       st.cuts = {};
       try { (await api('panel_cortes?select=categoria,desde')).forEach(c => { st.cuts[c.categoria] = c.desde; }); } catch {}
       applyCuts();
+      await loadReservas();
       await loadAvisos();
       // Lo que ya existe al abrir el panel NO se anuncia como compra nueva
       if (!st.loaded) markAnnounced(st.avisos);
@@ -554,7 +557,7 @@
       updateBuyBadge(); startOrderWatch();
       render();
       if (force) toast('Datos actualizados');
-      if (primera && fromHash().id) openOrder(fromHash().id);
+      if (primera && fromHash().id) (fromHash().tab === 'reservas' ? openReserva : openOrder)(fromHash().id);
     } catch (ex) { if (v) v.innerHTML = `<div class="empty">${esc(ex.message)}</div>`; }
   }
 
@@ -569,7 +572,7 @@
 
   function render() {
     const v = $('[data-view]'); if (!v || !st.loaded) return;
-    const views = { resumen, ventas, inventario: inventory, compras, clientes, consentimientos: consents };
+    const views = { resumen, ventas, inventario: inventory, compras, reservas: reservasView, clientes, consentimientos: consents };
     // Las piezas entran animadas al llegar a un apartado; si solo se repinta el mismo (buscador, filtros) no
     const nueva = st._apTab !== st.tab;
     if (SF.aparecer) { SF.aparecer.quieto = !nueva; setTimeout(() => { SF.aparecer.quieto = false; }); }
@@ -1575,6 +1578,7 @@
         const max = Math.max(0, ...st.avisos.map(a => +a.id || 0));
         try { nuevos = await api(`admin_avisos?select=*&id=gt.${max}&order=id.asc`); } catch { nuevos = []; }
         if (nuevos.length) st.avisos = [...nuevos.reverse(), ...st.avisos].slice(0, 120);
+        if (nuevos.some(a => a.tipo === 'reserva_nueva')) { await loadReservas(); changed = true; }
       } else st.avisos = synthAvisos();
       const toAnnounce = st.avisos.filter(a => !announced.has(avisoKey(a)) && new Date(a.created_at).getTime() > cut);
       if (changed || toAnnounce.length) { updateBuyBadge(); updateAvisoBadge(); if (!document.querySelector('.sheet')) render(); }
@@ -1593,7 +1597,8 @@
     if (document.hidden && !sub && 'Notification' in window && Notification.permission === 'granted') {
       const reg = await navigator.serviceWorker?.getRegistration('admin.html').catch(() => null);
       list.slice(-3).forEach(a => {
-        const opt = { body: a.cuerpo || '', tag: 'pedido-' + (a.order_id || a.id), icon: ICON_URL, data: { url: `admin.html#compras/${a.order_id || ''}` } };
+        const res = a.tipo === 'reserva_nueva';
+        const opt = { body: a.cuerpo || '', tag: (res ? 'reserva-' + (a.reserva_id || a.id) : 'pedido-' + (a.order_id || a.id)), icon: ICON_URL, data: { url: res ? `admin.html#reservas/${a.reserva_id || ''}` : `admin.html#compras/${a.order_id || ''}` } };
         try { reg ? reg.showNotification(a.titulo, opt) : new Notification(a.titulo, opt); } catch {}
       });
     }
@@ -1602,11 +1607,11 @@
   function ping(a) {
     const box = $('[data-pings]'); if (!box) return;
     const el = document.createElement('div');
-    el.className = 'ping ping--' + (a.tipo === 'pago_recibido' ? 'pago' : 'pedido');
+    el.className = 'ping ping--' + (a.tipo === 'pago_recibido' ? 'pago' : a.tipo === 'reserva_nueva' ? 'reserva' : 'pedido');
     el.setAttribute('role', 'status');
     el.innerHTML = `<span class="ping__ic">${a.tipo === 'pago_recibido' ? IC.check || IC.compras : IC.compras}</span>
       <span class="ping__txt"><b>${esc(a.titulo)}</b><span>${esc(a.cuerpo || '')}</span></span>
-      ${a.order_id ? `<button class="ping__go" data-ping-open="${esc(a.order_id)}">Ver compra</button>` : ''}
+      ${a.tipo === 'reserva_nueva' ? `<button class="ping__go" data-ping-res="${esc(a.reserva_id || '')}">Ver reserva</button>` : a.order_id ? `<button class="ping__go" data-ping-open="${esc(a.order_id)}">Ver compra</button>` : ''}
       <button class="ping__x" data-ping-x aria-label="Cerrar">${IC.close}</button><i class="ping__bar"></i>`;
     box.prepend(el);
     while (box.children.length > 3) box.lastElementChild.remove();
@@ -1615,6 +1620,8 @@
     el.addEventListener('pointerenter', () => { clearTimeout(t); el.classList.add('is-held'); });
     el.addEventListener('pointerleave', () => { el.classList.remove('is-held'); t = setTimeout(quitar, 5000); });
     el.addEventListener('click', (e) => {
+      const gr = e.target.closest('[data-ping-res]');
+      if (gr) { quitar(); markRead(st.avisos.filter(x => x.reserva_id === gr.dataset.pingRes)); goTab('reservas', gr.dataset.pingRes ? { id: gr.dataset.pingRes } : {}); return; }
       const go = e.target.closest('[data-ping-open]');
       if (go) { quitar(); markRead(st.avisos.filter(x => x.order_id === go.dataset.pingOpen)); goTab('compras', { id: go.dataset.pingOpen }); }
       else if (e.target.closest('[data-ping-x]')) quitar();
@@ -1684,7 +1691,7 @@
   const avisoFecha = (d) => { const t = new Date(d), hoy = day(new Date()); const k = Math.round((hoy - day(t)) / 864e5); return (k === 0 ? 'Hoy' : k === 1 ? 'Ayer' : fmtDay(t)) + ' · ' + t.toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' }); };
   function avisosList() {
     if (!st.avisos.length) return '<p class="noti__empty">Todavía no hay avisos. Cuando alguien compre, aparecerá aquí al instante.</p>';
-    return `<ul class="noti__list">${st.avisos.slice(0, 60).map(a => `<li><button class="noti__item ${isRead(a) ? '' : 'is-new'} noti__item--${a.tipo === 'pago_recibido' ? 'pago' : 'pedido'}" data-aviso-open="${esc(a.order_id || '')}">
+    return `<ul class="noti__list">${st.avisos.slice(0, 60).map(a => `<li><button class="noti__item ${isRead(a) ? '' : 'is-new'} noti__item--${a.tipo === 'pago_recibido' ? 'pago' : a.tipo === 'reserva_nueva' ? 'reserva' : 'pedido'}" ${a.tipo === 'reserva_nueva' ? `data-aviso-res="${esc(a.reserva_id || '')}"` : `data-aviso-open="${esc(a.order_id || '')}"`}>
       <span class="noti__dot" aria-hidden="true"></span>
       <span class="noti__txt"><b>${esc(a.titulo)}</b><span>${esc(a.cuerpo || '')}</span><time>${avisoFecha(a.created_at)}</time></span>
       ${IC.flecha}
@@ -1731,6 +1738,8 @@
     el.addEventListener('click', async (e) => {
       if (e.target.closest('[data-noti-close]')) return close();
       if (e.target.closest('[data-read-all]')) return markRead(st.avisos);
+      const rs = e.target.closest('[data-aviso-res]');
+      if (rs) { const id = rs.dataset.avisoRes; markRead(st.avisos.filter(a => a.reserva_id === id)); close(); goTab('reservas', id ? { id } : {}); return; }
       const it = e.target.closest('[data-aviso-open]');
       if (it) { const id = it.dataset.avisoOpen; markRead(st.avisos.filter(a => a.order_id === id)); close(); if (id) goTab('compras', { id }); else goTab('compras'); return; }
       const msg = $('[data-push-msg]', el), b = e.target.closest('[data-push-on], [data-push-off], [data-push-test]');
@@ -2247,6 +2256,7 @@
             <label class="field"><span>Para</span><select class="select" name="gender">${[['unisex', 'Unisex'], ['mujer', 'Mujer'], ['hombre', 'Hombre']].map(([k, l]) => `<option value="${k}" ${d.gender === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
           </div>
           <label class="field"><span>Descripción</span><textarea class="textarea" name="description" placeholder="Tela, corte, cómo queda…">${esc(d.description)}</textarea></label>
+          <label class="field"><span>Material y cuidado <span class="muted small">(opcional · vacío = no se muestra en la tienda)</span></span><textarea class="textarea" name="cuidado" maxlength="1000" placeholder="Ej. 95 % algodón, 5 % elastano. Lavar a mano en agua fría, no usar secadora.">${esc(d.cuidado || '')}</textarea></label>
           <label class="field"><span>Etiquetas (separadas por coma)</span><input class="input" name="badges" value="${esc((d.badges || []).join(', '))}" placeholder="Nuevo, Edición limitada"></label>
           <label class="check"><input type="checkbox" name="featured" ${d.featured ? 'checked' : ''}> Prenda destacada (sale primera en el catálogo del inicio)</label>
         </section>
@@ -2302,6 +2312,7 @@
       d.compare_at = f.compare_at.value === '' ? null : Math.round(+f.compare_at.value);
       d.drop_name = f.drop_name.value.trim(); d.gender = f.gender.value;
       d.description = f.description.value.trim();
+      d.cuidado = f.cuidado.value.trim();
       d.badges = f.badges.value.split(',').map(s => s.trim()).filter(Boolean);
       d.featured = f.featured.checked;
       const sizes = [], stock = {};
@@ -2412,7 +2423,7 @@
       if (d.compare_at && d.price && d.compare_at <= d.price) return toast('El precio anterior debe ser mayor que el precio actual', true);
       const row = {
         name: d.name, slug: d.slug, status: d.status, featured: d.featured, category: d.category, drop_name: d.drop_name, gender: d.gender,
-        price: d.price, compare_at: d.compare_at, description: d.description, badges: d.badges, colors: d.colors.filter(c => c.name),
+        price: d.price, compare_at: d.compare_at, description: d.description, cuidado: d.cuidado || '', badges: d.badges, colors: d.colors.filter(c => c.name),
         sizes: d.sizes, stock: d.stock, images: d.images, videos: d.videos, features: d.features.filter(f => f.title),
       };
       const b = $('[data-save]', el); b.disabled = true; b.innerHTML = '<span class="spin"></span> Guardando…';
@@ -2528,6 +2539,182 @@
     const row = e.target.closest('[data-order]'); if (row) { openOrder(row.dataset.order); return; }
     if (e.target.closest('[data-buy-csv]')) downloadOrdersCsv(filteredOrders());
   });
+
+  /* =========================================================
+     RESERVAS ("Apartar prenda" en la tienda)
+     Las prendas se hacen sobre pedido: cada reserva dice qué encargar al proveedor
+     (prenda, talla, color, cantidad y detalles) y a quién escribirle.
+     Tabla `reservas` (db/supabase-reservas.sql).
+     ========================================================= */
+  const RES_ESTADOS = [['nueva', 'Nueva'], ['encargada', 'Encargada al proveedor'], ['lista', 'Lista para entregar'], ['entregada', 'Entregada']];
+  const RES_LABEL = { nueva: 'Nueva', encargada: 'Encargada', lista: 'Lista', entregada: 'Entregada', cancelada: 'Cancelada' };
+  const RES_TONE = { nueva: 'warn', encargada: 'info', lista: 'ok', entregada: 'ok', cancelada: 'muted' };
+  const RF_ESTADOS = [
+    ['activas', 'Pendientes', (r) => ['nueva', 'encargada', 'lista'].includes(r.estado)],
+    ['nueva', 'Nuevas', (r) => r.estado === 'nueva'],
+    ['encargada', 'Encargadas', (r) => r.estado === 'encargada'],
+    ['lista', 'Listas', (r) => r.estado === 'lista'],
+    ['entregada', 'Entregadas', (r) => r.estado === 'entregada'],
+    ['cancelada', 'Canceladas', (r) => r.estado === 'cancelada'],
+    ['todas', 'Todas', () => true],
+  ];
+  async function loadReservas() {
+    try { st.reservas = await api('reservas?select=*&order=created_at.desc&limit=1000'); st.reservasOk = true; }
+    catch { st.reservas = []; st.reservasOk = false; }
+    updateResBadge();
+  }
+  function updateResBadge() {
+    const n = st.reservas.filter(r => r.estado === 'nueva').length;
+    $$('[data-res-badge]').forEach(b => { b.textContent = n > 99 ? '99+' : n; b.hidden = !n; });
+  }
+  const resChip = (r) => `<span class="paystate paystate--${RES_TONE[r.estado] || ''}">${esc(RES_LABEL[r.estado] || r.estado)}</span>`;
+  const resDetalle = (r) => [r.talla && 'Talla ' + r.talla, r.color && 'Color ' + r.color, r.cantidad > 1 && r.cantidad + ' unidades'].filter(Boolean).join(' · ');
+  const resFoto = (r) => r.foto || prodImg(r.product_id);
+  // Mensaje para el cliente por WhatsApp (lo pueden editar antes de enviarlo)
+  const resMensaje = (r) => {
+    const n = (r.nombre || '').split(' ')[0];
+    const det = [r.talla && `talla ${r.talla}`, r.color && `color ${r.color}`, r.cantidad > 1 && `${r.cantidad} unidades`].filter(Boolean).join(', ');
+    const base = `Hola${n ? ' ' + n : ''} 👋 Te escribimos de SF Urban por tu reserva ${r.numero}: *${r.producto}*${det ? ` (${det})` : ''}.`;
+    return {
+      nueva: `${base} ¡Gracias por apartarla! La prenda se hace sobre pedido: cuando confirmes el pago, el proveedor la despacha en 3 a 4 días hábiles y la transportadora tarda unos 3 días más (6 a 7 días hábiles en total). ¿Te enviamos los datos para pagar?`,
+      encargada: `${base} Ya la encargamos al proveedor. Te avisamos apenas salga hacia ti.`,
+      lista: `${base} ¡Ya está lista! Coordinemos la entrega.`,
+      entregada: `${base} ¡Gracias por tu compra! Esperamos que la disfrutes.`,
+      cancelada: `${base}`,
+    }[r.estado] || base;
+  };
+  function filteredReservas() {
+    const q = st.rf.q.trim().toLowerCase(), qd = st.rf.q.replace(/\D/g, '');
+    const est = (RF_ESTADOS.find(e => e[0] === st.rf.estado) || RF_ESTADOS[0])[2];
+    return st.reservas.filter(r => est(r) && (!q || [r.numero, r.nombre, r.email, r.producto, r.talla, r.color, r.nota].join(' ').toLowerCase().includes(q) || (qd.length >= 3 && String(r.telefono || '').includes(qd))));
+  }
+  function reservasView() {
+    if (!st.reservasOk) return `<div class="empty">Falta activar las reservas: ejecuta <code>db/supabase-reservas.sql</code> en Supabase.</div>`;
+    if (!st.reservas.length) return `<div class="empty">Aún no hay prendas apartadas. Cuando un cliente toque <b>Apartar</b> en la tienda, aparecerá aquí con la talla, el color y sus datos${st.avisosOk ? ', y te llegará un aviso' : ''}.</div>`;
+    const cuenta = (e) => st.reservas.filter(r => r.estado === e).length;
+    const unidades = (e) => st.reservas.filter(r => r.estado === e).reduce((s, r) => s + (+r.cantidad || 1), 0);
+    const list = filteredReservas();
+    const grupos = [];
+    list.forEach(r => { const k = day(r.created_at).getTime(); const g = grupos[grupos.length - 1]; if (g && g.k === k) g.r.push(r); else grupos.push({ k, r: [r] }); });
+    return `
+    <div class="kpis kpis--4">
+      ${kpi('Nuevas', cuenta('nueva'), `${unidades('nueva')} prenda${unidades('nueva') === 1 ? '' : 's'} por encargar`, cuenta('nueva') ? 'kpi--warn' : '')}
+      ${kpi('Encargadas', cuenta('encargada'), 'esperando al proveedor')}
+      ${kpi('Listas', cuenta('lista'), 'por entregar')}
+      ${kpi('Entregadas', cuenta('entregada'), 'en total')}
+    </div>
+    <div class="hc-tools">
+      <div class="hc-search">${IC.buscar}<input class="input" type="search" data-rf="q" value="${esc(st.rf.q)}" placeholder="Buscar por nombre, celular, prenda, color, talla o número…" aria-label="Buscar reservas"></div>
+      <div class="hc-chips" role="tablist" aria-label="Filtrar reservas">${RF_ESTADOS.map(([k, l, fn]) => `<button class="chipbtn ${st.rf.estado === k ? 'is-on' : ''}" data-rfe="${k}" role="tab" aria-selected="${st.rf.estado === k}">${l} <span>${st.reservas.filter(fn).length}</span></button>`).join('')}</div>
+    </div>
+    ${list.length ? `<div class="hc-list">${grupos.map(g => `
+      <section class="hc-day">
+        <h3 class="hc-day__t"><span>${esc(diaLargo(g.k))}</span><small>${g.r.length} reserva${g.r.length === 1 ? '' : 's'}</small></h3>
+        ${g.r.map(r => { const img = resFoto(r); return `<button class="hc-row ${r.estado === 'nueva' ? 'is-new' : ''} res-row" data-res="${esc(r.id)}">
+            <span class="hc-av">${img ? `<img src="${esc(SF.foto?.limpia ? SF.foto.limpia(img) : img)}" alt="" loading="lazy">` : esc(initials(r.nombre))}${r.cantidad > 1 ? `<i>${r.cantidad}</i>` : ''}</span>
+            <span class="hc-main"><b>${esc(r.producto)}${r.estado === 'nueva' ? '<em class="hc-new">Nueva</em>' : ''}</b>
+              <span class="res-tags">${r.talla ? `<span class="res-tag">Talla <b>${esc(r.talla)}</b></span>` : ''}${r.color ? `<span class="od-color">Color: <b>${esc(r.color)}</b></span>` : ''}${r.cantidad > 1 ? `<span class="res-tag"><b>${r.cantidad}</b> unidades</span>` : ''}</span>
+              <span class="hc-meta">${esc(r.nombre || 'Cliente')} · ${esc(fmtPhone(r.telefono))} · ${esc(r.numero)}${r.nota ? ' · “' + esc(r.nota.length > 60 ? r.nota.slice(0, 60) + '…' : r.nota) + '”' : ''}</span></span>
+            <span class="hc-side"><b>${r.precio ? money(r.precio * (r.cantidad || 1)) : ''}</b>${resChip(r)}<time>${hora(r.created_at)}</time></span>
+          </button>`; }).join('')}
+      </section>`).join('')}</div>` : '<div class="empty">No hay reservas con esos filtros.</div>'}`;
+  }
+  app.addEventListener('input', (e) => {
+    const k = e.target.dataset?.rf; if (!k || e.target.closest('.sheet')) return;
+    st.rf[k] = e.target.value; render();
+  });
+  app.addEventListener('click', (e) => {
+    if (e.target.closest('.sheet')) return;
+    const ch = e.target.closest('[data-rfe]'); if (ch) { st.rf.estado = ch.dataset.rfe; render(); return; }
+    const row = e.target.closest('[data-res]'); if (row) openReserva(row.dataset.res);
+  });
+
+  async function openReserva(id) {
+    let r = st.reservas.find(x => x.id === id);
+    if (!r) { try { [r] = await api(`reservas?select=*&id=eq.${encodeURIComponent(id)}`); } catch {} if (!r) return toast('No encontramos esa reserva.', true); st.reservas.unshift(r); }
+    $('.sheet--order')?.remove();
+    markRead(st.avisos.filter(a => a.reserva_id === r.id));
+    const el = document.createElement('div'); el.className = 'sheet sheet--order';
+    document.body.appendChild(el); document.body.style.overflow = 'hidden';
+    const onKey = (e) => { if (e.key === 'Escape' && !$('.ask')) close(); };
+    const close = () => { el.classList.add('is-out'); setTimeout(() => { el.remove(); if (!$('.sheet')) document.body.style.overflow = ''; }, 260); removeEventListener('keydown', onKey); if (fromHash().id) history.replaceState(null, '', '#' + st.tab); };
+    addEventListener('keydown', onKey);
+    history.replaceState(null, '', '#reservas/' + r.id);
+    const guardar = async (patch, msg) => {
+      try {
+        const [n] = await api(`reservas?id=eq.${encodeURIComponent(r.id)}`, { method: 'PATCH', body: { ...patch, updated_at: new Date().toISOString() }, prefer: 'return=representation' });
+        Object.assign(r, n || patch); updateResBadge(); draw(); render(); toast(msg);
+      } catch (ex) { toast(ex.message, true); }
+    };
+    const draw = () => {
+      const wa = waNumber(r.telefono), img = resFoto(r), cu = r.user_id ? st.customers.find(x => x.id === r.user_id) : null;
+      const idx = RES_ESTADOS.findIndex(x => x[0] === r.estado), cancelada = r.estado === 'cancelada';
+      const encargo = `${r.producto}\n${resDetalle(r) || '—'}${r.nota ? `\nDetalles del cliente: ${r.nota}` : ''}`;
+      el.innerHTML = `
+      <div class="sheet__panel sheet__panel--wide" role="dialog" aria-modal="true" aria-label="Reserva ${esc(r.numero)}">
+        <div class="sheet__head"><h2>Reserva ${esc(r.numero)}</h2><button class="btn btn--sm btn--ghost" data-close>Cerrar</button></div>
+        <div class="sheet__body od">
+          <section class="od-hero">
+            <div><span class="od-hero__k">${esc(date(r.created_at))}</span><b class="od-hero__total">${r.precio ? money(r.precio * (r.cantidad || 1)) : esc(r.producto)}</b>
+              <div class="od-hero__chips">${resChip(r)}<span class="paymethod">Sobre pedido</span></div></div>
+            <div class="od-hero__acts">
+              ${wa ? `<a class="btn btn--wa" href="https://api.whatsapp.com/send?phone=${wa}&text=${encodeURIComponent(resMensaje(r))}" target="_blank" rel="noopener">${IC.chat} Escribir al cliente</a>` : ''}
+              <button class="btn btn--ghost" data-res-copy>${IC.copiar} Copiar encargo</button>
+            </div>
+          </section>
+
+          ${cancelada ? `<p class="od-anulada">Esta reserva está <b>cancelada</b>. <button class="linkbtn" data-res-set="nueva">Volver a "Nueva"</button></p>` : `
+          <ol class="od-steps" aria-label="Estado de la reserva">
+            ${RES_ESTADOS.map(([k, l], i) => `<li class="${i < idx ? 'is-done' : i === idx ? 'is-now' : ''}"><button data-res-set="${k}" ${i === idx ? 'aria-current="step" disabled' : ''}><i>${i < idx ? '✓' : i + 1}</i><span>${l}</span></button></li>`).join('')}
+          </ol>
+          <p class="muted small od-hint">Toca un paso para cambiar el estado. <b>Encargada</b>: ya la pediste al proveedor (3 a 4 días hábiles). <b>Lista</b>: ya la tienes para enviar o entregar.</p>`}
+
+          <section class="group od-items">
+            <h3>Qué encargar</h3>
+            <ul><li>
+              <span class="od-thumb">${img ? `<img src="${esc(SF.foto?.limpia ? SF.foto.limpia(img) : img)}" alt="" loading="lazy">` : ''}</span>
+              <span class="od-item"><b>${esc(r.producto)}</b><small>${r.talla ? 'Talla ' + esc(r.talla) + ' · ' : ''}${esc(r.cantidad || 1)} × ${r.precio ? money(r.precio) : '—'}</small>${r.color ? `<span class="od-color">Color: <b>${esc(r.color)}</b></span>` : ''}</span>
+              <b>${r.precio ? money(r.precio * (r.cantidad || 1)) : ''}</b></li></ul>
+            ${r.nota ? `<p class="od-note"><b>Detalles del cliente:</b> ${esc(r.nota)}</p>` : '<p class="muted small" style="margin:0">El cliente no escribió detalles.</p>'}
+          </section>
+
+          <div class="od-grid">
+            <section class="group od-client">
+              <h3>Cliente</h3>
+              <div class="od-person">
+                <span class="od-person__av">${cu?.avatar_url ? `<img src="${esc(cu.avatar_url)}" alt="">` : esc(initials(r.nombre))}</span>
+                <div><b>${esc(r.nombre || 'Cliente')}</b><span class="muted small">${cu ? `Cliente desde ${new Date(cu.created_at).toLocaleDateString('es-CO', { month: 'long', year: 'numeric' })}` : 'Con cuenta en la tienda'}</span></div>
+              </div>
+              <ul class="od-contact">
+                <li>${IC.tel}<a href="tel:+${esc(r.telefono)}">${esc(fmtPhone(r.telefono))}</a></li>
+                <li>${IC.correo}${r.email ? `<a href="mailto:${esc(r.email)}">${esc(r.email)}</a>` : '<span class="muted">Sin correo</span>'}</li>
+              </ul>
+              ${cu ? `<button class="btn btn--sm" data-customer-open="${esc(cu.id)}">Ver ficha completa del cliente ${IC.flecha}</button>` : ''}
+            </section>
+            <section class="group">
+              <h3>Notas internas</h3>
+              <textarea class="textarea" data-res-nota maxlength="500" placeholder="Ej. Pedida al proveedor el 12/12, llega el 16/12. Pagó por Nequi.">${esc(r.nota_admin || '')}</textarea>
+              <div class="od-row"><button class="btn btn--sm" data-res-nota-save>Guardar nota</button>${cancelada ? '' : '<button class="btn btn--sm btn--ghost" data-res-set="cancelada">Cancelar reserva</button>'}</div>
+              <p class="muted small" style="margin:0">Solo la ven ustedes en el panel.</p>
+            </section>
+          </div>
+        </div>
+      </div>`;
+      $('[data-res-copy]', el).onclick = () => { navigator.clipboard?.writeText(`${encargo}\nCliente: ${r.nombre || ''} · ${fmtPhone(r.telefono)}\nReserva ${r.numero}`).then(() => toast('Encargo copiado'), () => toast('No se pudo copiar', true)); };
+    };
+    draw();
+    el.addEventListener('click', async (e) => {
+      if (e.target.closest('[data-close]') || e.target === el) return close();
+      const s = e.target.closest('[data-res-set]');
+      if (s) {
+        const k = s.dataset.resSet;
+        if (k === 'cancelada' && !confirm('¿Cancelar esta reserva? Puedes volver a activarla después.')) return;
+        return guardar({ estado: k }, k === 'cancelada' ? 'Reserva cancelada' : `Reserva: ${RES_LABEL[k]}`);
+      }
+      if (e.target.closest('[data-res-nota-save]')) return guardar({ nota_admin: $('[data-res-nota]', el).value.trim() || null }, 'Nota guardada');
+      const cu = e.target.closest('[data-customer-open]'); if (cu && typeof openCustomer === 'function') { close(); openCustomer(cu.dataset.customerOpen); }
+    });
+  }
 
   /* ---------- Ficha de una compra ---------- */
   async function openOrder(id) {

@@ -72,15 +72,16 @@
         <button class="icon-btn ${wish ? 'is-on' : ''}" data-wish="${p.id}" aria-pressed="${wish}" aria-label="Guardar en favoritos">${icon.heart}</button>
         <button class="btn btn--ghost btn--block pdp__comprar" data-comprar>Comprar ahora</button>
       </div>
+      ${SF.apartar ? '<button type="button" class="apartar-link" data-apartar-pdp>Apartar esta prenda</button>' : ''}
 
       <div class="perks">
-        <div><b>Envío</b>Gratis desde ${SF.money(SF.config.shipping.freeFrom)}</div>
+        <div><b>Envío</b>Llega en 6 a 7 días hábiles · gratis desde ${SF.money(SF.config.shipping.freeFrom)}</div>
         <div><b>Pago seguro</b>${SF.config.pagosEnLinea ? 'En línea con Wompi o contra entrega' : 'Muy pronto en línea'}</div>
       </div>
 
       <details class="acc" open><summary>Detalles</summary><ul>${(p.features || []).map(f => `<li><strong>${esc(f.title)}:</strong> ${esc(f.text)}</li>`).join('')}</ul></details>
-      <details class="acc"><summary>Material y cuidado</summary><p class="muted">Tela tipo nylon/poliéster con forro. Lavar a mano o en ciclo delicado, agua fría, no usar secadora. <em>(Texto de ejemplo — actualizar con la ficha real.)</em></p></details>
-      <details class="acc"><summary>Envíos</summary><p class="muted">Despacho en 1 a 3 días hábiles a todo Colombia. Revisa bien las medidas antes de comprar: no hacemos cambios por talla.</p></details>
+      ${p.cuidado ? `<details class="acc"><summary>Material y cuidado</summary><p class="muted">${esc(p.cuidado).replace(/\n/g, '<br>')}</p></details>` : ''}
+      <details class="acc"><summary>Envíos</summary><p class="muted">Esta prenda se hace <b>sobre pedido</b>: nuestro proveedor la despacha en 3 a 4 días hábiles y la transportadora tarda unos 3 días más. En total te llega en <b>6 a 7 días hábiles</b>, a todo Colombia. Revisa bien las medidas antes de comprar: no hacemos cambios por talla.</p></details>
     </div>
   </div>
   `;
@@ -129,6 +130,9 @@
     catch (ex) { SF.toast(ex.message, 'err'); }
   }));
 
+  // Apartar: abre la ventana de reserva con la talla y el color que ya eligió
+  $('[data-apartar-pdp]')?.addEventListener('click', () => SF.apartar(p.id, { size, color }));
+
   // Zoom que sigue al cursor
   const g = $('[data-zoom]'), img = $(':scope > img', g), video = $('.pdp__video', g);
   $$('[data-thumb]').forEach(b => b.addEventListener('click', (e) => {
@@ -172,4 +176,6 @@
 
   show();
   addEventListener('sf:catalog', show);
+  // Anuncio al entrar a la ficha: la prenda se hace sobre pedido (se cierra con la X)
+  if (SF.getProduct(id)?.status === 'active') SF.anuncioPedido?.();
 })();

@@ -421,3 +421,12 @@ html.d-portada .wrap .hc-chips .chipbtn.is-on { background: var(--marfil) !impor
 /* Color elegido por el cliente: bien visible para despachar la prenda correcta */
 .od-color { justify-self: start; margin-top: 4px; display: inline-flex; gap: 4px; align-items: center; padding: 3px 10px; border-radius: 999px; background: #6B1420; color: #F6F0E6; font-size: 12px; letter-spacing: .02em; }
 .od-color b { font-weight: 700; }
+
+/* ---------- Reservas ("Apartar prenda") ---------- */
+.paystate--info { color: #6B1420; border-color: rgba(107,20,32,.4); background: rgba(107,20,32,.07); }
+.hc-main > span.res-tags { display: flex; flex-wrap: wrap; gap: 6px; white-space: normal; overflow: visible; margin: 2px 0; }
+.res-tags .od-color { margin-top: 0; }
+.res-tag { display: inline-flex; gap: 4px; align-items: center; padding: 3px 10px; border-radius: 999px; background: rgba(22,18,17,.07); color: #2A211D; font-size: 12px; }
+.res-tag b { font-weight: 700; }
+.noti__item--reserva .noti__txt b { color: #6B1420; }
+.ping--reserva .ping__ic { background: #6B1420; color: #F6F0E6; }
