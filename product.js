@@ -85,7 +85,7 @@
 
       <div class="perks">
         <div><b>Envío</b>Llega en 6 a 7 días hábiles · ${(() => { const z = SF.envio.delCliente(), r = SF.envio.rango(); const costo = z.region ? `a ${esc([z.city, z.region].filter(Boolean).join(', '))}: ${SF.money(SF.envio.zona(z.region, z.city).valor)}` : (r.min === r.max ? SF.money(r.min) : `según tu ciudad, desde ${SF.money(r.min)}`); return costo + (r.gratisDesde ? ` · gratis desde ${SF.money(r.gratisDesde)}` : ''); })()}</div>
-        <div><b>Pago seguro</b>${SF.config.pagosEnLinea ? 'En línea con Wompi o contra entrega' : 'Muy pronto en línea'}</div>
+        <div><b>Pago seguro</b>${SF.config.pagosEnLinea ? (SF.ajustes?.pagos?.contraentrega ? 'En línea con Wompi o contra entrega' : 'En línea con Wompi: tarjeta, PSE, Nequi o Bancolombia') : 'Muy pronto en línea'}</div>
       </div>
 
       <details class="acc" open><summary>Detalles</summary><ul>${(p.features || []).map(f => `<li><strong>${esc(f.title)}:</strong> ${esc(f.text)}</li>`).join('')}</ul></details>

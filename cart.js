@@ -41,7 +41,9 @@
       color = colorDe(p, color);
       const items = SF.cart.items();
       const line = items.find(i => misma(i, productId, size, color));
-      const max = (p.stock && p.stock[size]) || 10;
+      const max = SF.cart.maxQty(productId, size);
+      if (!max) throw new Error(`No hay disponibles en talla ${size}.`);
+      if (line && line.qty >= max) throw new Error(`Ya tienes en tu carrito todas las disponibles en talla ${size} (${max}).`);
       if (line) line.qty = Math.min(max, line.qty + qty); else items.push({ productId, size, color, qty: Math.min(max, qty) });
       SF.cart.save(items);
       SF.track('add_to_cart', { productId, size, color, qty });
@@ -51,9 +53,16 @@
       let items = SF.cart.items();
       const line = items.find(i => misma(i, productId, size, color));
       if (!line) return;
-      if (qty <= 0) items = items.filter(i => i !== line); else line.qty = qty;
+      if (qty <= 0) items = items.filter(i => i !== line);
+      else {
+        // Nunca más de lo que hay en stock en esa talla (ni más de 20, el tope de la base de datos)
+        const max = SF.cart.maxQty(productId, size);
+        if (qty > max) { SF.toast?.(max ? `Solo hay ${max} disponible${max === 1 ? '' : 's'} en talla ${size}` : 'Esta talla ya no está disponible', 'info'); qty = max; }
+        if (qty <= 0) items = items.filter(i => i !== line); else line.qty = qty;
+      }
       SF.cart.save(items);
     },
+    maxQty(productId, size) { const p = SF.getProduct(productId); const s = p?.stock ? Number(p.stock[size]) : NaN; return Math.min(20, Number.isFinite(s) ? Math.max(0, s) : 10); },
     // Elegir o cambiar el color de una línea que ya está en el carrito (se une con otra igual si existe)
     setColor(productId, size, oldColor, newColor) {
       const p = SF.getProduct(productId); newColor = p ? colorDe(p, newColor) : '';

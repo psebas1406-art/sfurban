@@ -105,8 +105,9 @@
       if (!j.enabled) return box('<span class="paygo__mark">i</span>', 'Pagos en línea', 'Pagos en línea <span class="serif">no disponibles</span>', 'Por ahora coordina el pago con nosotros por WhatsApp.', `${help}${homeBtn}`);
       show(j);
     } catch (e) {
-      if (tries < 20) { tries++; clearTimeout(timer); timer = setTimeout(load, 6000); }
-      box(spin, `Pedido ${esc(number)}`, 'Conectando…', `${esc(e.message)} Reintentando…`, help);
+      // Tras varios intentos se deja de reintentar y se dice claro qué hacer (antes quedaba girando para siempre)
+      if (tries < 20) { tries++; clearTimeout(timer); timer = setTimeout(load, 6000); return box(spin, `Pedido ${esc(number)}`, 'Conectando…', `${esc(e.message)} Reintentando…`, help); }
+      box('<span class="paygo__mark">!</span>', `Pedido ${esc(number)}`, 'No pudimos <span class="serif">confirmarlo</span>', `${esc(e.message)} Si ya pagaste, no pagues otra vez: escríbenos con tu número de pedido y lo revisamos.`, `${help}${homeBtn}`);
     }
   }
 
@@ -162,8 +163,8 @@
           ? 'Tu banco aún no confirma el pago. Si ya pagaste, no pagues otra vez: apenas Wompi nos confirme, tu reserva queda hecha y te avisamos.'
           : 'Esperando la confirmación de Wompi. Con PSE o Nequi puede tardar unos minutos. No cierres ni vuelvas a pagar.', tries >= 20 ? `${resBtn}${ayuda}` : '');
       } catch (e) {
-        if (tries < 20) { tries++; clearTimeout(timer); timer = setTimeout(cargar, 6000); }
-        box(spin, `Reserva ${esc(reserva)}`, 'Conectando…', `${esc(e.message)} Reintentando…`, ayuda);
+        if (tries < 20) { tries++; clearTimeout(timer); timer = setTimeout(cargar, 6000); return box(spin, `Reserva ${esc(reserva)}`, 'Conectando…', `${esc(e.message)} Reintentando…`, ayuda); }
+        box('<span class="paygo__mark">!</span>', `Reserva ${esc(reserva)}`, 'No pudimos <span class="serif">confirmarla</span>', `${esc(e.message)} Si ya pagaste, no pagues otra vez: revisa tu perfil (Reservas) o escríbenos.`, `${resBtn}${ayuda}`);
       }
     };
     if (!/^R-\d{6}-[A-Z0-9]{4}$/.test(reserva) || !validTx) box('<span class="paygo__mark">!</span>', 'Pago', 'No encontramos <span class="serif">esa reserva</span>', 'El enlace no es válido. Revisa tus reservas en tu perfil o escríbenos.', `${resBtn}${homeBtn}`);

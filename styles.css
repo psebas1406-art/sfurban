@@ -1957,3 +1957,5 @@ div.apr__total .is-total b { font-size: 17px; }
 .envio-nota { margin: 0; font-size: 12px; line-height: 1.5; color: var(--ink-soft, var(--sp)); }
 .envio-nota:empty { display: none; }
 .sum-row small { font-size: 11.5px; font-weight: 400; color: var(--ink-soft, inherit); }
+
+.qty button:disabled { opacity: .3; cursor: not-allowed; }

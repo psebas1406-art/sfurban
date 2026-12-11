@@ -383,7 +383,7 @@
                 <a href="producto.html?id=${l.productId}" class="cart-line__name">${esc(l.product.name)}</a>
                 <span class="muted">Talla ${esc(l.size)}</span>
                 ${lineColor(l)}
-                <div class="qty" data-line="${SF.cart.lineKey(l)}"><button data-q="-1" aria-label="Menos">−</button><span>${l.qty}</span><button data-q="1" aria-label="Más">+</button></div>
+                <div class="qty" data-line="${SF.cart.lineKey(l)}"><button data-q="-1" aria-label="Menos">−</button><span>${l.qty}</span>${l.qty >= SF.cart.maxQty(l.productId, l.size) ? `<button data-q="1" aria-label="Más" disabled title="Ya no hay más disponibles en esta talla">+</button>` : '<button data-q="1" aria-label="Más">+</button>'}</div>
               </div>
               <div class="cart-line__end"><strong>${SF.money(l.lineTotal)}</strong><button class="link-btn" data-rm="${SF.cart.lineKey(l)}">Quitar</button></div>
             </div>`).join('')}
@@ -438,8 +438,7 @@
           <h2 class="display h-s">Únete al <span class="serif">club</span></h2>
           <p class="muted">Guarda favoritos, sigue tus pedidos y entérate primero de cada drop.</p>
           <div class="welcome__cta"><button class="btn btn--accent" data-auth="register">Crear cuenta</button><button class="btn btn--ghost" data-auth="login">Iniciar sesión</button></div>
-          <ul class="perks-list"><li>${icon.box} Seguimiento de pedidos</li><li>${icon.heart} Favoritos en todos tus dispositivos*</li><li>${icon.truck} Direcciones guardadas</li></ul>
-          <small class="muted">*Cuando conectemos la base de datos.</small>
+          <ul class="perks-list"><li>${icon.box} Seguimiento de pedidos</li><li>${icon.heart} Tus favoritos guardados</li><li>${icon.truck} Direcciones guardadas</li></ul>
         </div>`;
       const tab = ex.ptab || 'pedidos';
       const orders = SF.orders.mine(), a = u.address || {};
