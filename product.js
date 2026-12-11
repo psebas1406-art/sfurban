@@ -80,7 +80,7 @@
         <button class="icon-btn ${wish ? 'is-on' : ''}" data-wish="${p.id}" aria-pressed="${wish}" aria-label="Guardar en favoritos">${icon.heart}</button>
         <button type="button" class="btn btn--ghost btn--block pdp__comprar pdp__pronto" disabled aria-disabled="true">Comprar · <span>Próximamente</span></button>
       </div>
-      <p class="pdp__reservar-nota">Reservar no tiene costo: eliges talla y color, y te escribimos por WhatsApp para confirmar y coordinar el pago.</p>`}
+      <p class="pdp__reservar-nota">Eliges talla y color, y te escribimos por WhatsApp con los datos para pagar. <b>La reserva se completa con el pago.</b></p>`}
 
       <div class="perks">
         <div><b>Envío</b>Llega en 6 a 7 días hábiles · gratis desde ${SF.money(SF.config.shipping.freeFrom)}</div>

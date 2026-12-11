@@ -2626,12 +2626,14 @@
      (prenda, talla, color, cantidad y detalles) y a quién escribirle.
      Tabla `reservas` (db/supabase-reservas.sql).
      ========================================================= */
-  const RES_ESTADOS = [['nueva', 'Nueva'], ['encargada', 'Encargada al proveedor'], ['lista', 'Lista para entregar'], ['entregada', 'Entregada']];
-  const RES_LABEL = { nueva: 'Nueva', encargada: 'Encargada', lista: 'Lista', entregada: 'Entregada', cancelada: 'Cancelada' };
-  const RES_TONE = { nueva: 'warn', encargada: 'info', lista: 'ok', entregada: 'ok', cancelada: 'muted' };
+  // La reserva se completa con el PAGO del cliente: solo después se encarga al proveedor
+  const RES_ESTADOS = [['nueva', 'Esperando pago'], ['pagada', 'Pagada'], ['encargada', 'Encargada al proveedor'], ['lista', 'Lista para entregar'], ['entregada', 'Entregada']];
+  const RES_LABEL = { nueva: 'Esperando pago', pagada: 'Pagada', encargada: 'Encargada', lista: 'Lista', entregada: 'Entregada', cancelada: 'Cancelada' };
+  const RES_TONE = { nueva: 'warn', pagada: 'ok', encargada: 'info', lista: 'ok', entregada: 'ok', cancelada: 'muted' };
   const RF_ESTADOS = [
-    ['activas', 'Pendientes', (r) => ['nueva', 'encargada', 'lista'].includes(r.estado)],
-    ['nueva', 'Nuevas', (r) => r.estado === 'nueva'],
+    ['activas', 'Pendientes', (r) => ['nueva', 'pagada', 'encargada', 'lista'].includes(r.estado)],
+    ['nueva', 'Esperando pago', (r) => r.estado === 'nueva'],
+    ['pagada', 'Pagadas', (r) => r.estado === 'pagada'],
     ['encargada', 'Encargadas', (r) => r.estado === 'encargada'],
     ['lista', 'Listas', (r) => r.estado === 'lista'],
     ['entregada', 'Entregadas', (r) => r.estado === 'entregada'],
@@ -2644,7 +2646,8 @@
     updateResBadge();
   }
   function updateResBadge() {
-    const n = st.reservas.filter(r => r.estado === 'nueva').length;
+    // Lo que requiere acción: cobrar (esperando pago) o encargar (pagadas)
+    const n = st.reservas.filter(r => r.estado === 'nueva' || r.estado === 'pagada').length;
     $$('[data-res-badge]').forEach(b => { b.textContent = n > 99 ? '99+' : n; b.hidden = !n; });
   }
   const resChip = (r) => `<span class="paystate paystate--${RES_TONE[r.estado] || ''}">${esc(RES_LABEL[r.estado] || r.estado)}</span>`;
@@ -2656,7 +2659,8 @@
     const det = [r.talla && `talla ${r.talla}`, r.color && `color ${r.color}`, r.cantidad > 1 && `${r.cantidad} unidades`].filter(Boolean).join(', ');
     const base = `Hola${n ? ' ' + n : ''} 👋 Te escribimos de SF Urban por tu reserva ${r.numero}: *${r.producto}*${det ? ` (${det})` : ''}.`;
     return {
-      nueva: `${base} ¡Gracias por apartarla! La prenda se hace sobre pedido: cuando confirmes el pago, el proveedor la despacha en 3 a 4 días hábiles y la transportadora tarda unos 3 días más (6 a 7 días hábiles en total). ¿Te enviamos los datos para pagar?`,
+      nueva: `${base} ¡Gracias por reservarla! Para completar tu reserva falta el pago${r.precio ? ` de *${money(r.precio * (r.cantidad || 1))}*` : ''} (más el envío si aplica). Apenas lo recibamos la encargamos: el proveedor la despacha en 3 a 4 días hábiles y la transportadora tarda unos 3 días más (6 a 7 días hábiles en total). Te comparto los datos para pagar:`,
+      pagada: `${base} ¡Recibimos tu pago, gracias! Tu reserva quedó confirmada y ya la estamos encargando. Llega en 6 a 7 días hábiles.`,
       encargada: `${base} Ya la encargamos al proveedor. Te avisamos apenas salga hacia ti.`,
       lista: `${base} ¡Ya está lista! Coordinemos la entrega.`,
       entregada: `${base} ¡Gracias por tu compra! Esperamos que la disfrutes.`,
@@ -2670,7 +2674,7 @@
   }
   function reservasView() {
     if (!st.reservasOk) return `<div class="empty">Falta activar las reservas: ejecuta <code>db/supabase-reservas.sql</code> en Supabase.</div>`;
-    if (!st.reservas.length) return `<div class="empty">Aún no hay prendas apartadas. Cuando un cliente toque <b>Apartar</b> en la tienda, aparecerá aquí con la talla, el color y sus datos${st.avisosOk ? ', y te llegará un aviso' : ''}.</div>`;
+    if (!st.reservas.length) return `<div class="empty">Aún no hay reservas. Cuando un cliente toque <b>Reservar</b> en la tienda, aparecerá aquí con la talla, el color y sus datos${st.avisosOk ? ', y te llegará un aviso' : ''}.</div>`;
     const cuenta = (e) => st.reservas.filter(r => r.estado === e).length;
     const unidades = (e) => st.reservas.filter(r => r.estado === e).reduce((s, r) => s + (+r.cantidad || 1), 0);
     const list = filteredReservas();
@@ -2678,10 +2682,10 @@
     list.forEach(r => { const k = day(r.created_at).getTime(); const g = grupos[grupos.length - 1]; if (g && g.k === k) g.r.push(r); else grupos.push({ k, r: [r] }); });
     return `
     <div class="kpis kpis--4">
-      ${kpi('Nuevas', cuenta('nueva'), `${unidades('nueva')} prenda${unidades('nueva') === 1 ? '' : 's'} por encargar`, cuenta('nueva') ? 'kpi--warn' : '')}
+      ${kpi('Esperando pago', cuenta('nueva'), 'escríbeles para cobrar', cuenta('nueva') ? 'kpi--warn' : '')}
+      ${kpi('Pagadas', cuenta('pagada'), `${unidades('pagada')} prenda${unidades('pagada') === 1 ? '' : 's'} por encargar`, cuenta('pagada') ? 'kpi--warn' : '')}
       ${kpi('Encargadas', cuenta('encargada'), 'esperando al proveedor')}
       ${kpi('Listas', cuenta('lista'), 'por entregar')}
-      ${kpi('Entregadas', cuenta('entregada'), 'en total')}
     </div>
     <div class="hc-tools">
       <div class="hc-search">${IC.buscar}<input class="input" type="search" data-rf="q" value="${esc(st.rf.q)}" placeholder="Buscar por nombre, celular, prenda, color, talla o número…" aria-label="Buscar reservas"></div>
@@ -2692,7 +2696,7 @@
         <h3 class="hc-day__t"><span>${esc(diaLargo(g.k))}</span><small>${g.r.length} reserva${g.r.length === 1 ? '' : 's'}</small></h3>
         ${g.r.map(r => { const img = resFoto(r); return `<button class="hc-row ${r.estado === 'nueva' ? 'is-new' : ''} res-row" data-res="${esc(r.id)}">
             <span class="hc-av">${img ? `<img src="${esc(SF.foto?.limpia ? SF.foto.limpia(img) : img)}" alt="" loading="lazy">` : esc(initials(r.nombre))}${r.cantidad > 1 ? `<i>${r.cantidad}</i>` : ''}</span>
-            <span class="hc-main"><b>${esc(r.producto)}${r.estado === 'nueva' ? '<em class="hc-new">Nueva</em>' : ''}</b>
+            <span class="hc-main"><b>${esc(r.producto)}${r.estado === 'nueva' ? '<em class="hc-new">Sin pagar</em>' : r.estado === 'pagada' ? '<em class="hc-new hc-new--ok">Por encargar</em>' : ''}</b>
               <span class="res-tags">${r.talla ? `<span class="res-tag">Talla <b>${esc(r.talla)}</b></span>` : ''}${r.color ? `<span class="od-color">Color: <b>${esc(r.color)}</b></span>` : ''}${r.cantidad > 1 ? `<span class="res-tag"><b>${r.cantidad}</b> unidades</span>` : ''}</span>
               <span class="hc-meta">${esc(r.nombre || 'Cliente')} · ${esc(fmtPhone(r.telefono))} · ${esc(r.numero)}${r.nota ? ' · “' + esc(r.nota.length > 60 ? r.nota.slice(0, 60) + '…' : r.nota) + '”' : ''}</span></span>
             <span class="hc-side"><b>${r.precio ? money(r.precio * (r.cantidad || 1)) : ''}</b>${resChip(r)}<time>${hora(r.created_at)}</time></span>
@@ -2743,11 +2747,12 @@
             </div>
           </section>
 
-          ${cancelada ? `<p class="od-anulada">Esta reserva está <b>cancelada</b>. <button class="linkbtn" data-res-set="nueva">Volver a "Nueva"</button></p>` : `
+          ${cancelada ? `<p class="od-anulada">Esta reserva está <b>cancelada</b>. <button class="linkbtn" data-res-set="nueva">Volver a "Esperando pago"</button></p>` : `
           <ol class="od-steps" aria-label="Estado de la reserva">
             ${RES_ESTADOS.map(([k, l], i) => `<li class="${i < idx ? 'is-done' : i === idx ? 'is-now' : ''}"><button data-res-set="${k}" ${i === idx ? 'aria-current="step" disabled' : ''}><i>${i < idx ? '✓' : i + 1}</i><span>${l}</span></button></li>`).join('')}
           </ol>
-          <p class="muted small od-hint">Toca un paso para cambiar el estado. <b>Encargada</b>: ya la pediste al proveedor (3 a 4 días hábiles). <b>Lista</b>: ya la tienes para enviar o entregar.</p>`}
+          <p class="muted small od-hint">Toca un paso para cambiar el estado. <b>Pagada</b>: el cliente ya pagó (la reserva queda completa). <b>Encargada</b>: ya la pediste al proveedor (3 a 4 días hábiles). <b>Lista</b>: ya la tienes para enviar o entregar.</p>
+          ${r.estado === 'nueva' ? '<p class="od-pago"><b>Falta el pago.</b> La reserva se completa cuando el cliente paga. Escríbele con los datos para pagar y, cuando recibas el dinero, toca <b>Pagada</b>.</p>' : r.pagada_at ? `<p class="od-pago od-pago--ok"><b>Pagada</b> el ${esc(date(r.pagada_at))}.</p>` : ''}`}
 
           <section class="group od-items">
             <h3>Qué encargar</h3>
@@ -2783,12 +2788,15 @@
       $('[data-res-copy]', el).onclick = () => { navigator.clipboard?.writeText(`${encargo}\nCliente: ${r.nombre || ''} · ${fmtPhone(r.telefono)}\nReserva ${r.numero}`).then(() => toast('Encargo copiado'), () => toast('No se pudo copiar', true)); };
     };
     draw();
+    requestAnimationFrame(() => el.classList.add('is-in'));   // sin esto la ficha queda invisible
     el.addEventListener('click', async (e) => {
       if (e.target.closest('[data-close]') || e.target === el) return close();
       const s = e.target.closest('[data-res-set]');
       if (s) {
         const k = s.dataset.resSet;
         if (k === 'cancelada' && !confirm('¿Cancelar esta reserva? Puedes volver a activarla después.')) return;
+        if (k === 'pagada' && !(await ask(`¿Confirmas que ${r.nombre || 'el cliente'} ya pagó${r.precio ? ' ' + money(r.precio * (r.cantidad || 1)) : ''}?\n\nLa reserva queda completa y ya la puedes encargar al proveedor.`, 'Sí, ya pagó'))) return;
+        if (['encargada', 'lista', 'entregada'].includes(k) && r.estado === 'nueva' && !(await ask('Esta reserva todavía no está pagada.\n\n¿Seguir de todas formas?', 'Seguir'))) return;
         return guardar({ estado: k }, k === 'cancelada' ? 'Reserva cancelada' : `Reserva: ${RES_LABEL[k]}`);
       }
       if (e.target.closest('[data-res-nota-save]')) return guardar({ nota_admin: $('[data-res-nota]', el).value.trim() || null }, 'Nota guardada');

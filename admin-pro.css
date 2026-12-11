@@ -478,3 +478,42 @@ html.d-portada .wrap .hc-chips .chipbtn.is-on { background: var(--marfil) !impor
   .lado-avisos span { display: none; }
   .lado-avisos .buy-badge { min-width: 18px; height: 18px; font-size: 10px; }
 }
+
+/* Reservas: falta el pago / pagada */
+.od-pago { margin: 0; padding: 12px 14px; border-radius: 12px; background: #FFF6E5; border: 1px solid #F0D9A8; color: #6B4A10; font-size: 13px; line-height: 1.5; }
+.od-pago b { color: #5A3A00; }
+.od-pago--ok { background: #EAF5EE; border-color: #BFE0CB; color: #24563A; }
+.od-pago--ok b { color: #1D4A31; }
+.hc-new--ok { background: #2F7A52 !important; color: #fff !important; }
+
+/* =========================================================
+   PANEL EN CELULAR (iPhone / Android): fluidez y formato
+   ========================================================= */
+@media (pointer: coarse) {
+  /* 16 px: el iPhone no agranda la página al escribir en un campo */
+  html:not(#sf-z) body :is(.input, .select, .textarea, input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]), select, textarea) { font-size: 16px !important; }
+  html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
+  /* Las piezas entran sin desenfoque (el desenfoque animado traba el desplazamiento en iPhone) */
+  html.d-portada .ap { filter: none !important; transition: opacity .6s cubic-bezier(.22,1,.36,1), transform .7s cubic-bezier(.22,1,.36,1) !important; }
+  /* Barra de abajo y menú sin desenfoque en vivo sobre la tela animada: fondo sólido */
+  .dock { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: rgba(20,18,18,.96) !important; }
+  .ask, .crop { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  /* El brillo que recorre los botones solo tiene sentido con mouse */
+  html.d-portada :is(.btn, .chipbtn, .seg button)::after { display: none; }
+  /* Las tarjetas no "saltan" al tocarlas */
+  html.d-portada .wrap :is(.kpi, .crow, .prow):hover { transform: none; }
+  /* Desplazamiento suave dentro de fichas y listas */
+  .sheet__panel, .noti__panel, .drawer__panel { -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+  .hc-chips, .avs__chips { -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+}
+@supports (height: 100dvh) { .ask__box--wide { max-height: 90dvh; } }
+/* El final de cada ficha no queda debajo de la barra de inicio del iPhone */
+.sheet__body { padding-bottom: calc(20px + env(safe-area-inset-bottom)) !important; }
+.noti__panel { padding-bottom: env(safe-area-inset-bottom); }
+/* Pasos: caben los que haya (compras 4, reservas 5) en una sola fila */
+.od-steps { grid-template-columns: none !important; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+@media (max-width: 480px) {
+  .od-steps button { font-size: 11px; line-height: 1.2; }
+  .od-steps i { width: 32px; height: 32px; font-size: 13px; }
+  .od-steps li + li::before { top: 16px; }
+}

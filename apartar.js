@@ -49,7 +49,7 @@
     const { el } = capa(`
       <span class="sfx__kicker">Prenda sobre pedido</span>
       <h2 class="sfx__title">Hecha especialmente para ti</h2>
-      <p class="sfx__lead">Esta prenda se hace <b>sobre pedido</b>. Cuando confirmes tu compra, nuestro proveedor la envía en <b>${TIEMPO.proveedor}</b> y la transportadora tarda <b>${TIEMPO.transporte}</b> más.</p>
+      <p class="sfx__lead">Esta prenda se hace <b>sobre pedido</b>. Cuando completes el pago de tu reserva, nuestro proveedor la envía en <b>${TIEMPO.proveedor}</b> y la transportadora tarda <b>${TIEMPO.transporte}</b> más.</p>
       <ol class="sfx__pasos" aria-label="Tiempos de entrega">
         <li><b>${TIEMPO.proveedor}</b><span>El proveedor la prepara y la despacha</span></li>
         <li><b>+ ${TIEMPO.transporte}</b><span>La transportadora te la lleva</span></li>
@@ -83,6 +83,8 @@
   SF.apartar = (id, pre = {}) => {
     const p = SF.getProduct(id);
     if (!p || p.status !== 'active') return SF.toast('Esta prenda no está disponible', 'err');
+    // Un doble toque (frecuente en celular) no abre dos ventanas una encima de otra
+    if (document.querySelector('.sfx--apartar:not(.is-out)')) return;
     const u = SF.auth.user();
     const foto = p.images?.[0] ? `<img src="${esc(p.images[0])}" alt="" style="${SF.foto?.estilo?.(p.images[0]) || ''}">` : '';
     const cabeza = `<div class="apr__prenda"><div class="apr__foto">${foto}</div><div><span class="sfx__kicker">Reservar prenda</span><b class="apr__nombre">${esc(p.name)}</b><span class="apr__precio">${SF.money(p.price)}</span></div></div>`;
@@ -111,7 +113,8 @@
           <label class="apr__campo"><span>Tu WhatsApp</span><input name="tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="300 123 4567" value="${esc(tel)}" required><small data-apr-tel></small></label>
         </div>
         <label class="apr__campo"><span>Detalles (opcional)</span><textarea name="nota" rows="2" maxlength="300" placeholder="Ej. la quiero para el 20 de diciembre, mido 1,65 m…"></textarea></label>
-        <p class="apr__nota">Reservar no tiene costo. Te escribimos por WhatsApp para confirmar y coordinar el pago. Como se hace sobre pedido, llega en <b>${TIEMPO.total}</b> después del pago.</p>
+        <p class="apr__total">Valor de la reserva <b data-apr-total>${SF.money(p.price)}</b></p>
+        <p class="apr__nota"><b>Tu reserva se completa con el pago.</b> Te escribimos por WhatsApp con el valor total y los datos para pagar; apenas lo recibamos encargamos tu prenda, y llega en <b>${TIEMPO.total}</b>.</p>
         <p class="apr__err" data-apr-err role="alert"></p>
         <button class="btn btn--accent btn--block" data-apr-ok>Reservar prenda</button>
       </form>`, { clase: 'sfx--apartar', etiqueta: 'Reservar ' + p.name });
@@ -128,6 +131,7 @@
       const c = e.target.closest('[data-apr-color]'); if (c) elegir('color', c.dataset.aprColor);
       const s = e.target.closest('[data-apr-size]'); if (s) elegir('size', s.dataset.aprSize);
     });
+    f.qty.addEventListener('change', () => { $('[data-apr-total]', card).textContent = SF.money(p.price * (+f.qty.value || 1)); });
     f.tel.addEventListener('input', () => { const h = SF.auth.phoneHint(f.tel.value); hint.textContent = h.text; hint.classList.toggle('is-ok', h.ok); });
     const falta = (tipo, msg) => { err.textContent = msg; const g = $(`[data-apr-${tipo}]`, card)?.closest('.apr__grupo'); if (g) { g.classList.add('is-falta'); g.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'none' }], { duration: 280 }); } };
 
@@ -143,9 +147,9 @@
         SF.track?.('reserve', { productId: p.id, size, color });
         f.outerHTML = `<div class="apr__listo" role="status">
           <span class="apr__check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7"/></svg></span>
-          <h3>¡Listo, la reservamos!</h3>
+          <h3>¡Recibimos tu reserva!</h3>
           <p>Reserva <b>${esc(r?.numero || '')}</b> · ${esc([size, color].filter(Boolean).join(' · '))}${+f.qty.value > 1 ? ` · ${f.qty.value} unidades` : ''}</p>
-          <p class="apr__nota">Te escribiremos al WhatsApp <b>${esc(fmtTel(telefono))}</b> para confirmar y coordinar el pago. Después del pago llega en <b>${TIEMPO.total}</b>.</p>
+          <p class="apr__pago"><b>Falta un paso: el pago.</b> Te escribiremos al WhatsApp <b>${esc(fmtTel(telefono))}</b> con el valor y los datos para pagar. Tu reserva queda confirmada cuando recibamos el pago, y la prenda llega <b>${TIEMPO.total}</b> después.</p>
           <button type="button" class="btn btn--accent btn--block" data-sfx-x>Seguir viendo</button>
         </div>`;
       } catch (ex) { err.textContent = ex.message; b.disabled = false; b.textContent = 'Reservar prenda'; }

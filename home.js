@@ -344,7 +344,7 @@
             ${t.discount ? `<div class="sum-row sum-row--loyal"><span>${SF.isoSVG} Tarjeta SF Club · 60%</span><span>−${SF.money(t.discount)}</span></div>` : ''}
             <div class="sum-row muted"><span>Envío</span><span>${t.shipping ? SF.money(t.shipping) : 'Gratis'}</span></div>
             <div class="sum-row sum-row--total"><span>Total</span><span>${SF.money(t.total)}</span></div>
-            ${SF.comprasActivas() ? `<a class="btn btn--accent btn--block" href="checkout.html">Ir a pagar ${icon.arrow}</a>` : `<div class="cart-pronto"><button class="btn btn--accent btn--block" disabled aria-disabled="true">Comprar · Próximamente</button><p>Por ahora puedes <b>reservar</b> cada prenda desde su ficha: sin costo, y te escribimos por WhatsApp.</p></div>`}
+            ${SF.comprasActivas() ? `<a class="btn btn--accent btn--block" href="checkout.html">Ir a pagar ${icon.arrow}</a>` : `<div class="cart-pronto"><button class="btn btn--accent btn--block" disabled aria-disabled="true">Comprar · Próximamente</button><p>Por ahora puedes <b>reservar</b> cada prenda desde su ficha. Te escribimos por WhatsApp y la reserva se completa con el pago.</p></div>`}
             <button class="btn btn--ghost btn--block" data-go="explorar">Seguir explorando</button>
             <button class="pay-strip" data-go="pagos">${icon.card}${icon.bank}${icon.phone}${icon.cash}<span>Ver medios de pago</span></button>
           </aside>

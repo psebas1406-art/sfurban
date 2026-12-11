@@ -183,11 +183,17 @@ void main(){
   const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('reduce-motion');
   const all = new Set();
   let raf = 0, last = 0;
+  // Celulares (iPhone/Android): menos cuadros por segundo y NADA mientras se desliza la página,
+  // así el desplazamiento va fluido (la tela se queda quieta y sigue al soltar)
+  const tactil = matchMedia('(pointer: coarse)').matches;
+  const PASO = tactil ? 66 : 33;
+  let deslizando = 0;
+  addEventListener('scroll', () => { clearTimeout(deslizando); deslizando = setTimeout(() => { deslizando = 0; kick(); }, 220); }, { passive: true, capture: true });
   const loop = (t) => {
     raf = 0;
-    if (document.hidden) return;
+    if (document.hidden || deslizando) return;
     const moving = !reduce();
-    if (t - last > 33) { last = t; all.forEach(x => x.draw(t)); }   // ~30 cuadros por segundo bastan
+    if (t - last > PASO) { last = t; all.forEach(x => x.draw(t)); }   // ~30 cuadros por segundo bastan (15 en celular)
     if (moving && [...all].some(x => x.on)) raf = requestAnimationFrame(loop);
   };
   const kick = () => { if (!raf) raf = requestAnimationFrame(loop); };
