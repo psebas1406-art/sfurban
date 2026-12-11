@@ -79,7 +79,7 @@ SF.config = {
     telefono: '+57 300 149 4355',
     // Cada documento tiene versión: si cambia el texto, se sube la versión y se pide aceptarlo de nuevo.
     versions: {
-      terminos: 'T&C v1.5 · 2026-12-10',
+      terminos: 'T&C v1.6 · 2026-12-11',
       privacidad: 'Privacidad v2.6 · 2026-12-10',
       cookies: 'Cookies v1.0 · 2026-11-27',
       reembolsos: 'Garantía v2.0 · 2026-12-02',

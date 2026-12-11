@@ -2627,27 +2627,29 @@
      Tabla `reservas` (db/supabase-reservas.sql).
      ========================================================= */
   // La reserva se completa con el PAGO del cliente: solo después se encarga al proveedor
-  const RES_ESTADOS = [['nueva', 'Esperando pago'], ['pagada', 'Pagada'], ['encargada', 'Encargada al proveedor'], ['lista', 'Lista para entregar'], ['entregada', 'Entregada']];
-  const RES_LABEL = { nueva: 'Esperando pago', pagada: 'Pagada', encargada: 'Encargada', lista: 'Lista', entregada: 'Entregada', cancelada: 'Cancelada' };
-  const RES_TONE = { nueva: 'warn', pagada: 'ok', encargada: 'info', lista: 'ok', entregada: 'ok', cancelada: 'muted' };
+  // El cliente PAGA al reservar (Wompi). 'nueva' = intentó reservar pero no completó el pago: no es una reserva.
+  const RES_ESTADOS = [['nueva', 'Sin pagar'], ['pagada', 'Pagada'], ['encargada', 'Encargada al proveedor'], ['lista', 'Lista para entregar'], ['entregada', 'Entregada']];
+  const RES_LABEL = { nueva: 'Sin pagar', pagada: 'Pagada', encargada: 'Encargada', lista: 'Lista', entregada: 'Entregada', cancelada: 'Cancelada' };
+  const RES_TONE = { nueva: 'muted', pagada: 'ok', encargada: 'info', lista: 'ok', entregada: 'ok', cancelada: 'muted' };
   const RF_ESTADOS = [
-    ['activas', 'Pendientes', (r) => ['nueva', 'pagada', 'encargada', 'lista'].includes(r.estado)],
-    ['nueva', 'Esperando pago', (r) => r.estado === 'nueva'],
-    ['pagada', 'Pagadas', (r) => r.estado === 'pagada'],
+    ['activas', 'Pendientes', (r) => ['pagada', 'encargada', 'lista'].includes(r.estado)],
+    ['pagada', 'Por encargar', (r) => r.estado === 'pagada'],
     ['encargada', 'Encargadas', (r) => r.estado === 'encargada'],
     ['lista', 'Listas', (r) => r.estado === 'lista'],
     ['entregada', 'Entregadas', (r) => r.estado === 'entregada'],
     ['cancelada', 'Canceladas', (r) => r.estado === 'cancelada'],
+    ['nueva', 'Sin pagar', (r) => r.estado === 'nueva'],
     ['todas', 'Todas', () => true],
   ];
+  const resTotal = (r) => r.total || (r.precio || 0) * (r.cantidad || 1);
   async function loadReservas() {
     try { st.reservas = await api('reservas?select=*&order=created_at.desc&limit=1000'); st.reservasOk = true; }
     catch { st.reservas = []; st.reservasOk = false; }
     updateResBadge();
   }
   function updateResBadge() {
-    // Lo que requiere acción: cobrar (esperando pago) o encargar (pagadas)
-    const n = st.reservas.filter(r => r.estado === 'nueva' || r.estado === 'pagada').length;
+    // Lo que requiere acción: encargar al proveedor las reservas PAGADAS
+    const n = st.reservas.filter(r => r.estado === 'pagada').length;
     $$('[data-res-badge]').forEach(b => { b.textContent = n > 99 ? '99+' : n; b.hidden = !n; });
   }
   const resChip = (r) => `<span class="paystate paystate--${RES_TONE[r.estado] || ''}">${esc(RES_LABEL[r.estado] || r.estado)}</span>`;
@@ -2659,7 +2661,7 @@
     const det = [r.talla && `talla ${r.talla}`, r.color && `color ${r.color}`, r.cantidad > 1 && `${r.cantidad} unidades`].filter(Boolean).join(', ');
     const base = `Hola${n ? ' ' + n : ''} 👋 Te escribimos de SF Urban por tu reserva ${r.numero}: *${r.producto}*${det ? ` (${det})` : ''}.`;
     return {
-      nueva: `${base} ¡Gracias por reservarla! Para completar tu reserva falta el pago${r.precio ? ` de *${money(r.precio * (r.cantidad || 1))}*` : ''} (más el envío si aplica). Apenas lo recibamos la encargamos: el proveedor la despacha en 3 a 4 días hábiles y la transportadora tarda unos 3 días más (6 a 7 días hábiles en total). Te comparto los datos para pagar:`,
+      nueva: `${base} Vimos que el pago en línea no se completó, así que la prenda todavía no está reservada. Si la quieres, puedes pagarla desde tu perfil en la tienda (Reservas → Pagar ahora)${resTotal(r) ? `: *${money(resTotal(r))}*` : ''}. ¿Te ayudamos con algo?`,
       pagada: `${base} ¡Recibimos tu pago, gracias! Tu reserva quedó confirmada y ya la estamos encargando. Llega en 6 a 7 días hábiles.`,
       encargada: `${base} Ya la encargamos al proveedor. Te avisamos apenas salga hacia ti.`,
       lista: `${base} ¡Ya está lista! Coordinemos la entrega.`,
@@ -2682,10 +2684,10 @@
     list.forEach(r => { const k = day(r.created_at).getTime(); const g = grupos[grupos.length - 1]; if (g && g.k === k) g.r.push(r); else grupos.push({ k, r: [r] }); });
     return `
     <div class="kpis kpis--4">
-      ${kpi('Esperando pago', cuenta('nueva'), 'escríbeles para cobrar', cuenta('nueva') ? 'kpi--warn' : '')}
-      ${kpi('Pagadas', cuenta('pagada'), `${unidades('pagada')} prenda${unidades('pagada') === 1 ? '' : 's'} por encargar`, cuenta('pagada') ? 'kpi--warn' : '')}
+      ${kpi('Por encargar', cuenta('pagada'), `${unidades('pagada')} prenda${unidades('pagada') === 1 ? '' : 's'} ya pagada${unidades('pagada') === 1 ? '' : 's'}`, cuenta('pagada') ? 'kpi--warn' : '')}
       ${kpi('Encargadas', cuenta('encargada'), 'esperando al proveedor')}
       ${kpi('Listas', cuenta('lista'), 'por entregar')}
+      ${kpi('Sin pagar', cuenta('nueva'), 'no quedaron reservadas')}
     </div>
     <div class="hc-tools">
       <div class="hc-search">${IC.buscar}<input class="input" type="search" data-rf="q" value="${esc(st.rf.q)}" placeholder="Buscar por nombre, celular, prenda, color, talla o número…" aria-label="Buscar reservas"></div>
@@ -2694,12 +2696,12 @@
     ${list.length ? `<div class="hc-list">${grupos.map(g => `
       <section class="hc-day">
         <h3 class="hc-day__t"><span>${esc(diaLargo(g.k))}</span><small>${g.r.length} reserva${g.r.length === 1 ? '' : 's'}</small></h3>
-        ${g.r.map(r => { const img = resFoto(r); return `<button class="hc-row ${r.estado === 'nueva' ? 'is-new' : ''} res-row" data-res="${esc(r.id)}">
+        ${g.r.map(r => { const img = resFoto(r); return `<button class="hc-row ${r.estado === 'pagada' ? 'is-new' : ''} ${r.estado === 'nueva' ? 'res-row--off' : ''} res-row" data-res="${esc(r.id)}">
             <span class="hc-av">${img ? `<img src="${esc(SF.foto?.limpia ? SF.foto.limpia(img) : img)}" alt="" loading="lazy">` : esc(initials(r.nombre))}${r.cantidad > 1 ? `<i>${r.cantidad}</i>` : ''}</span>
-            <span class="hc-main"><b>${esc(r.producto)}${r.estado === 'nueva' ? '<em class="hc-new">Sin pagar</em>' : r.estado === 'pagada' ? '<em class="hc-new hc-new--ok">Por encargar</em>' : ''}</b>
+            <span class="hc-main"><b>${esc(r.producto)}${r.estado === 'nueva' ? '<em class="hc-new">No pagó</em>' : r.estado === 'pagada' ? '<em class="hc-new hc-new--ok">Por encargar</em>' : ''}</b>
               <span class="res-tags">${r.talla ? `<span class="res-tag">Talla <b>${esc(r.talla)}</b></span>` : ''}${r.color ? `<span class="od-color">Color: <b>${esc(r.color)}</b></span>` : ''}${r.cantidad > 1 ? `<span class="res-tag"><b>${r.cantidad}</b> unidades</span>` : ''}</span>
               <span class="hc-meta">${esc(r.nombre || 'Cliente')} · ${esc(fmtPhone(r.telefono))} · ${esc(r.numero)}${r.nota ? ' · “' + esc(r.nota.length > 60 ? r.nota.slice(0, 60) + '…' : r.nota) + '”' : ''}</span></span>
-            <span class="hc-side"><b>${r.precio ? money(r.precio * (r.cantidad || 1)) : ''}</b>${resChip(r)}<time>${hora(r.created_at)}</time></span>
+            <span class="hc-side"><b>${resTotal(r) ? money(resTotal(r)) : ''}</b>${resChip(r)}<time>${hora(r.created_at)}</time></span>
           </button>`; }).join('')}
       </section>`).join('')}</div>` : '<div class="empty">No hay reservas con esos filtros.</div>'}`;
   }
@@ -2739,7 +2741,7 @@
         <div class="sheet__head"><h2>Reserva ${esc(r.numero)}</h2><button class="btn btn--sm btn--ghost" data-close>Cerrar</button></div>
         <div class="sheet__body od">
           <section class="od-hero">
-            <div><span class="od-hero__k">${esc(date(r.created_at))}</span><b class="od-hero__total">${r.precio ? money(r.precio * (r.cantidad || 1)) : esc(r.producto)}</b>
+            <div><span class="od-hero__k">${esc(date(r.created_at))}</span><b class="od-hero__total">${resTotal(r) ? money(resTotal(r)) : esc(r.producto)}</b>
               <div class="od-hero__chips">${resChip(r)}<span class="paymethod">Sobre pedido</span></div></div>
             <div class="od-hero__acts">
               ${wa ? `<a class="btn btn--wa" href="https://api.whatsapp.com/send?phone=${wa}&text=${encodeURIComponent(resMensaje(r))}" target="_blank" rel="noopener">${IC.chat} Escribir al cliente</a>` : ''}
@@ -2747,12 +2749,13 @@
             </div>
           </section>
 
-          ${cancelada ? `<p class="od-anulada">Esta reserva está <b>cancelada</b>. <button class="linkbtn" data-res-set="nueva">Volver a "Esperando pago"</button></p>` : `
+          ${cancelada ? `<p class="od-anulada">Esta reserva está <b>cancelada</b>. <button class="linkbtn" data-res-set="nueva">Volver a "Sin pagar"</button></p>` : `
           <ol class="od-steps" aria-label="Estado de la reserva">
             ${RES_ESTADOS.map(([k, l], i) => `<li class="${i < idx ? 'is-done' : i === idx ? 'is-now' : ''}"><button data-res-set="${k}" ${i === idx ? 'aria-current="step" disabled' : ''}><i>${i < idx ? '✓' : i + 1}</i><span>${l}</span></button></li>`).join('')}
           </ol>
-          <p class="muted small od-hint">Toca un paso para cambiar el estado. <b>Pagada</b>: el cliente ya pagó (la reserva queda completa). <b>Encargada</b>: ya la pediste al proveedor (3 a 4 días hábiles). <b>Lista</b>: ya la tienes para enviar o entregar.</p>
-          ${r.estado === 'nueva' ? '<p class="od-pago"><b>Falta el pago.</b> La reserva se completa cuando el cliente paga. Escríbele con los datos para pagar y, cuando recibas el dinero, toca <b>Pagada</b>.</p>' : r.pagada_at ? `<p class="od-pago od-pago--ok"><b>Pagada</b> el ${esc(date(r.pagada_at))}.</p>` : ''}`}
+          <p class="muted small od-hint">Toca un paso para cambiar el estado: al cliente le llega un aviso y lo ve en su perfil. <b>Encargada</b>: ya la pediste al proveedor (3 a 4 días hábiles). <b>Lista</b>: ya la tienes para enviar o entregar.</p>
+          ${r.estado === 'nueva' ? `<p class="od-pago"><b>El cliente no completó el pago</b>${r.payment_info?.status && r.payment_info.status !== 'STARTED' ? ` (Wompi: ${esc(r.payment_info.status)})` : ''}, así que <b>la prenda no quedó reservada</b>. No hay que encargarla. Si te pagó por otro medio, toca <b>Pagada</b>.</p>` : r.pagada_at ? `<p class="od-pago od-pago--ok"><b>Pagada</b> el ${esc(date(r.pagada_at))}${r.payment_info?.provider === 'wompi' && r.payment_info?.status === 'APPROVED' ? ` con Wompi${r.payment_info.method_type ? ' (' + esc(r.payment_info.method_type) + ')' : ''}` : ''}.</p>` : ''}
+          ${(() => { const v = Object.entries(r.avisos_cliente || {}); if (!v.length) return ''; const txt = (m) => [m.correo === 'enviado' && 'correo', m.whatsapp === 'enviado' && 'WhatsApp'].filter(Boolean).join(' y ') || 'solo en su perfil'; return `<p class="muted small" style="margin:0">Avisos al cliente: ${v.map(([k, m]) => `${esc(RES_LABEL[k] || k)} → ${txt(m)}`).join(' · ')}</p>`; })()}`}
 
           <section class="group od-items">
             <h3>Qué encargar</h3>
@@ -2760,6 +2763,8 @@
               <span class="od-thumb">${img ? `<img src="${esc(SF.foto?.limpia ? SF.foto.limpia(img) : img)}" alt="" loading="lazy">` : ''}</span>
               <span class="od-item"><b>${esc(r.producto)}</b><small>${r.talla ? 'Talla ' + esc(r.talla) + ' · ' : ''}${esc(r.cantidad || 1)} × ${r.precio ? money(r.precio) : '—'}</small>${r.color ? `<span class="od-color">Color: <b>${esc(r.color)}</b></span>` : ''}</span>
               <b>${r.precio ? money(r.precio * (r.cantidad || 1)) : ''}</b></li></ul>
+            ${r.total ? `<p class="muted small" style="margin:0">Envío: ${r.envio ? money(r.envio) : 'gratis'} · Total pagado: <b>${money(r.total)}</b></p>` : ''}
+            ${r.direccion?.line1 || r.direccion?.city ? `<p class="od-note"><b>Entregar en:</b> ${esc([r.direccion.line1, r.direccion.line2, r.direccion.city, r.direccion.region].filter(Boolean).join(', '))}</p>` : ''}
             ${r.nota ? `<p class="od-note"><b>Detalles del cliente:</b> ${esc(r.nota)}</p>` : '<p class="muted small" style="margin:0">El cliente no escribió detalles.</p>'}
           </section>
 
@@ -2795,9 +2800,15 @@
       if (s) {
         const k = s.dataset.resSet;
         if (k === 'cancelada' && !confirm('¿Cancelar esta reserva? Puedes volver a activarla después.')) return;
-        if (k === 'pagada' && !(await ask(`¿Confirmas que ${r.nombre || 'el cliente'} ya pagó${r.precio ? ' ' + money(r.precio * (r.cantidad || 1)) : ''}?\n\nLa reserva queda completa y ya la puedes encargar al proveedor.`, 'Sí, ya pagó'))) return;
-        if (['encargada', 'lista', 'entregada'].includes(k) && r.estado === 'nueva' && !(await ask('Esta reserva todavía no está pagada.\n\n¿Seguir de todas formas?', 'Seguir'))) return;
-        return guardar({ estado: k }, k === 'cancelada' ? 'Reserva cancelada' : `Reserva: ${RES_LABEL[k]}`);
+        if (k === 'pagada' && r.estado === 'nueva' && !(await ask(`El pago en línea no se completó.\n\n¿${r.nombre || 'El cliente'} te pagó ${resTotal(r) ? money(resTotal(r)) + ' ' : ''}por otro medio? La reserva quedará pagada y se le avisa.`, 'Sí, ya pagó'))) return;
+        if (['encargada', 'lista', 'entregada'].includes(k) && r.estado === 'nueva' && !(await ask('Esta reserva NO está pagada: la prenda no quedó reservada.\n\n¿Seguir de todas formas?', 'Seguir'))) return;
+        await guardar({ estado: k }, k === 'cancelada' ? 'Reserva cancelada' : `Reserva: ${RES_LABEL[k]} · le avisamos al cliente`);
+        // El aviso automático sale por correo (y por WhatsApp cuando Meta lo habilite).
+        // Mientras tanto, un toque abre WhatsApp con el mensaje del nuevo estado ya escrito.
+        const wa = waNumber(r.telefono);
+        if (wa && r.estado === k && k !== 'nueva' && await ask(`¿Enviarle también el mensaje por WhatsApp?\n\n"${resMensaje(r).slice(0, 220)}${resMensaje(r).length > 220 ? '…' : ''}"`, 'Abrir WhatsApp'))
+          window.open(`https://api.whatsapp.com/send?phone=${wa}&text=${encodeURIComponent(resMensaje(r))}`, '_blank', 'noopener');
+        return;
       }
       if (e.target.closest('[data-res-nota-save]')) return guardar({ nota_admin: $('[data-res-nota]', el).value.trim() || null }, 'Nota guardada');
       const cu = e.target.closest('[data-customer-open]'); if (cu && typeof openCustomer === 'function') { close(); openCustomer(cu.dataset.customerOpen); }

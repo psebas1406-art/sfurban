@@ -188,6 +188,53 @@
 
   /* ---------------- Estado de Explorar ---------------- */
   const ex = { q: '', cat: 'all', size: 'all', sort: 'new', soon: true };
+  // Al volver del pago de una reserva, el perfil abre en la pestaña Reservas
+  try { const t = sessionStorage.getItem('sf-ptab'); if (t) { ex.ptab = t; sessionStorage.removeItem('sf-ptab'); } } catch {}
+
+  /* ---------- Reservas del cliente (prendas sobre pedido) ---------- */
+  const misRes = { list: null, cargando: false, error: '' };
+  async function cargarMisReservas() {
+    const cfg = SF.config.supabase || {};
+    if (misRes.cargando || !cfg.url || !SF.auth.user()) return;
+    misRes.cargando = true;
+    try {
+      const t = await SF.auth.token();
+      const r = await fetch(`${cfg.url}/rest/v1/reservas?select=id,numero,created_at,producto,foto,talla,color,cantidad,precio,total,estado,pagada_at,updated_at&order=created_at.desc&limit=50`,
+        { headers: { apikey: cfg.anonKey, Authorization: `Bearer ${t}` }, cache: 'no-store' });
+      misRes.list = r.ok ? await r.json() : []; misRes.error = r.ok ? '' : 'No pudimos cargar tus reservas.';
+    } catch { misRes.list = misRes.list || []; misRes.error = 'Sin conexión. Revisa tu internet.'; }
+    misRes.cargando = false;
+    if (shown === 'perfil' && (ex.ptab || 'pedidos') === 'reservas') render(true);
+  }
+  const RES_PASOS = [['pagada', 'Pagada'], ['encargada', 'Encargada al proveedor'], ['lista', 'Lista · va hacia ti'], ['entregada', 'Entregada']];
+  const RES_TXT = {
+    nueva: 'Pago sin completar: la prenda todavía no está reservada.',
+    pagada: 'Recibimos tu pago. Ya la estamos encargando al proveedor.',
+    encargada: 'Ya la encargamos al proveedor. La despacha en 3 a 4 días hábiles.',
+    lista: 'Tu prenda está lista y va hacia ti. Te escribimos para coordinar la entrega.',
+    entregada: '¡Entregada! Gracias por comprar en SF Urban.',
+    cancelada: 'Reserva cancelada. Si ya habías pagado, te escribimos para devolverte el dinero.',
+  };
+  function reservasPane() {
+    if (misRes.list === null) { cargarMisReservas(); return `<div class="panel"><p class="muted">Cargando tus reservas…</p></div>`; }
+    // Los intentos sin pagar de hace más de 2 días no se muestran: no son reservas
+    const list = misRes.list.filter(r => r.estado !== 'nueva' || Date.now() - new Date(r.created_at) < 48 * 3600e3);
+    if (!list.length) return (misRes.error ? `<p class="muted">${esc(misRes.error)}</p>` : '') + empty('box', 'Sin reservas todavía', 'Cuando reserves una prenda sobre pedido, aquí verás cada paso: pagada, encargada, lista y entregada.', `<button class="btn btn--ghost" data-go="explorar">Explorar</button>`);
+    return `<div class="panel mres">${list.map(r => {
+      const idx = RES_PASOS.findIndex(x => x[0] === r.estado), total = r.total || (r.precio || 0) * (r.cantidad || 1);
+      const det = [r.talla && 'Talla ' + r.talla, r.color, r.cantidad > 1 && r.cantidad + ' unidades'].filter(Boolean).join(' · ');
+      return `<article class="mres__item mres__item--${esc(r.estado)}">
+        <div class="mres__top">
+          <span class="mres__foto">${r.foto ? `<img src="${esc(r.foto)}" alt="" loading="lazy">` : ''}</span>
+          <div class="mres__info"><strong>${esc(r.producto)}</strong><span class="muted">${esc(det)}</span><span class="muted">Reserva ${esc(r.numero)} · ${new Date(r.created_at).toLocaleDateString('es-CO')}</span></div>
+          <strong class="mres__total">${SF.money(total)}</strong>
+        </div>
+        ${r.estado === 'nueva' || r.estado === 'cancelada' ? '' : `<ol class="mres__pasos" aria-label="Estado de la reserva">${RES_PASOS.map(([k, l], i) => `<li class="${i < idx ? 'is-done' : i === idx ? 'is-now' : ''}"${i === idx ? ' aria-current="step"' : ''}><i>${i <= idx ? '✓' : i + 1}</i><span>${l}</span></li>`).join('')}</ol>`}
+        <p class="mres__txt">${esc(RES_TXT[r.estado] || '')}</p>
+        ${r.estado === 'nueva' && SF.config.pagosEnLinea ? `<button class="btn btn--accent btn--sm" data-res-pagar="${esc(r.numero)}">Pagar ahora · ${SF.money(total)}</button>` : ''}
+      </article>`;
+    }).join('')}<p class="muted small">Te avisamos cada cambio por correo${SF.auth.user()?.phone ? ' y WhatsApp' : ''}.</p></div>`;
+  }
 
   /* ---------------- Filtro del catálogo ---------------- */
   const gen = (p) => p.gender || 'unisex';
@@ -344,7 +391,7 @@
             ${t.discount ? `<div class="sum-row sum-row--loyal"><span>${SF.isoSVG} Tarjeta SF Club · 60%</span><span>−${SF.money(t.discount)}</span></div>` : ''}
             <div class="sum-row muted"><span>Envío</span><span>${t.shipping ? SF.money(t.shipping) : 'Gratis'}</span></div>
             <div class="sum-row sum-row--total"><span>Total</span><span>${SF.money(t.total)}</span></div>
-            ${SF.comprasActivas() ? `<a class="btn btn--accent btn--block" href="checkout.html">Ir a pagar ${icon.arrow}</a>` : `<div class="cart-pronto"><button class="btn btn--accent btn--block" disabled aria-disabled="true">Comprar · Próximamente</button><p>Por ahora puedes <b>reservar</b> cada prenda desde su ficha. Te escribimos por WhatsApp y la reserva se completa con el pago.</p></div>`}
+            ${SF.comprasActivas() ? `<a class="btn btn--accent btn--block" href="checkout.html">Ir a pagar ${icon.arrow}</a>` : `<div class="cart-pronto"><button class="btn btn--accent btn--block" disabled aria-disabled="true">Comprar · Próximamente</button><p>Por ahora puedes <b>reservar</b> cada prenda desde su ficha. Se paga al reservar con Wompi: sin pago, la prenda no queda reservada.</p></div>`}
             <button class="btn btn--ghost btn--block" data-go="explorar">Seguir explorando</button>
             <button class="pay-strip" data-go="pagos">${icon.card}${icon.bank}${icon.phone}${icon.cash}<span>Ver medios de pago</span></button>
           </aside>
@@ -406,6 +453,7 @@
       const panes = {
         pedidos: orders.length ? `<div class="panel">${orders.map(o => `<div class="order"><div><strong>${esc(o.number)}</strong> <span class="muted">· ${new Date(o.createdAt).toLocaleDateString('es')}</span><br><span class="muted">${o.items.map(i => `${esc(i.name)} (${esc(SF.detallePrenda(i))}) x${i.qty}`).join(', ')}</span></div><div style="text-align:right"><strong>${SF.money(o.total)}</strong><br><span class="status">${statusTxt[o.status] || o.status}</span>${o.status === 'pending_payment' && SF.config.pagosEnLinea ? `<br><button class="btn btn--accent btn--sm order-pay" data-paynow="${esc(o.number)}">Pagar ahora</button>` : ''}</div>${trackHtml(o)}</div>`).join('')}</div>`
           : empty('box', 'Sin pedidos todavía', 'Cuando compres, verás aquí el estado de cada pedido.', `<button class="btn btn--ghost" data-go="explorar">Explorar</button>`),
+        get reservas() { return reservasPane(); },
         datos: `<div class="panel"><form class="form" data-profile>
             <div class="form-row"><label>Nombres<input name="nombres" autocomplete="given-name" value="${esc(u.nombres || '')}" required></label><label>Apellidos<input name="apellidos" autocomplete="family-name" value="${esc(u.apellidos || '')}" required></label></div>
             <label>Apodo <span class="muted">(cómo te llamamos en la tienda)</span><input name="nickname" maxlength="30" value="${esc(u.nickname || '')}" placeholder="${esc(String(u.nombres || u.name || '').split(' ')[0])}"></label>
@@ -454,7 +502,7 @@
           <button class="btn btn--ghost btn--sm" data-logout>${icon.logout} Salir</button>
         </div>
         <div class="me__stats"><div><b>${orders.length}</b><span>Pedidos</span></div><div><b>${SF.wish.list().length}</b><span>Favoritos</span></div><div><b>${SF.cart.count()}</b><span>En carrito</span></div></div>
-        <div class="seg" role="tablist">${[['pedidos', 'Pedidos'], ['datos', 'Mis datos'], ['direccion', 'Dirección'], ['privacidad', 'Privacidad']].map(([k, l]) => `<button role="tab" class="${tab === k ? 'is-on' : ''}" data-ptab="${k}">${l}</button>`).join('')}</div>
+        <div class="seg" role="tablist">${[['pedidos', 'Pedidos'], ['reservas', 'Reservas'], ['datos', 'Mis datos'], ['direccion', 'Dirección'], ['privacidad', 'Privacidad']].map(([k, l]) => `<button role="tab" class="${tab === k ? 'is-on' : ''}" data-ptab="${k}">${l}</button>`).join('')}</div>
         ${panes[tab]}`;
     },
   };
@@ -585,6 +633,8 @@
     if (e.target.closest('[data-go-checkout]')) { location.href = 'checkout.html'; return; }
     const cg = e.target.closest('[data-copy-guia]');
     if (cg) { try { await navigator.clipboard.writeText(cg.dataset.copyGuia); cg.textContent = 'Copiada'; setTimeout(() => { cg.textContent = 'Copiar guía'; }, 1800); } catch { SF.toast?.('Guía: ' + cg.dataset.copyGuia); } return; }
+    const rp = e.target.closest('[data-res-pagar]');
+    if (rp) { const u = SF.auth.user(); if (!u) return; rp.disabled = true; const tx = rp.textContent; rp.textContent = 'Abriendo el pago…'; try { await SF.payReserva(rp.dataset.resPagar, u.email); } catch (ex2) { rp.disabled = false; rp.textContent = tx; SF.toast(ex2.message, 'err'); } return; }
     const b = e.target.closest('[data-paynow]'); if (!b) return;
     const u = SF.auth.user(); if (!u) return;
     b.disabled = true; const txt = b.textContent; b.textContent = 'Abriendo el pago…';
@@ -613,7 +663,7 @@
     else if (t.matches('[data-ex-cat]')) { ex.cat = t.dataset.exCat; $$('[data-ex-cat]').forEach(b => b.classList.toggle('is-on', b === t)); renderResults(); SF.track('filter', { category: ex.cat }); }
     else if (t.matches('[data-ex-size]')) { ex.size = t.dataset.exSize; $$('[data-ex-size]').forEach(b => b.classList.toggle('is-on', b === t)); renderResults(); }
     else if (t.matches('[data-auth]')) SF.openAuth(t.dataset.auth);
-    else if (t.matches('[data-ptab]')) { ex.ptab = t.dataset.ptab; render(true); }
+    else if (t.matches('[data-ptab]')) { ex.ptab = t.dataset.ptab; if (ex.ptab === 'reservas') misRes.list = null; render(true); }
     else if (t.matches('[data-notify]')) {
       const u = SF.auth.user();
       if (!u) { SF.openAuth('register'); SF.toast('Crea tu cuenta y te avisamos cuando llegue', 'info'); return; }

@@ -517,3 +517,4 @@ html.d-portada .wrap .hc-chips .chipbtn.is-on { background: var(--marfil) !impor
   .od-steps i { width: 32px; height: 32px; font-size: 13px; }
   .od-steps li + li::before { top: 16px; }
 }
+.res-row--off { opacity: .62; }

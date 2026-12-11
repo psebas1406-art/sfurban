@@ -1,9 +1,9 @@
 /* =========================================================
    Prendas SOBRE PEDIDO
    · SF.anuncioPedido(): anuncio al entrar a la ficha (fondo difuminado + X para cerrar).
-   · SF.apartar(id, { size, color }): ventana para APARTAR una prenda (cliente con cuenta).
-     La reserva queda en la tabla `reservas` (db/supabase-reservas.sql) y la base de datos
-     avisa al panel y a los celulares de los administradores.
+   · SF.apartar(id, { size, color }): ventana para RESERVAR una prenda (cliente con cuenta).
+     Se paga al reservar (Wompi). Si no paga, la prenda no queda reservada. Con el pago
+     aprobado la base de datos avisa al panel y a los celulares (db/supabase-reservas-wompi.sql).
    ========================================================= */
 (function () {
   const { $, $$, esc } = SF;
@@ -77,8 +77,29 @@
     } catch { throw new Error('Sin conexión. Revisa tu internet e intenta de nuevo.'); }
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(/crear_reserva|PGRST202|schema cache/i.test(j.message || '') ? 'Reservar prendas estará disponible muy pronto.' : (j.message || 'No pudimos reservar la prenda. Intenta de nuevo.'));
-    return j; // { numero }
+    return j; // { numero, total, envio }
   }
+
+  // Envío: el mismo de la tienda (la base de datos lo calcula igual y es la que manda)
+  const envioDe = (sub) => { const s = SF.config.shipping || {}; return sub >= (s.freeFrom || 250000) ? 0 : (s.flat ?? 15000); };
+
+  /* Pago de la reserva con Wompi: el servidor firma el enlace con el total que dice la base de datos */
+  SF.payReserva = async (numero, email) => {
+    if (!SF.config.pagosEnLinea) throw new Error('El pago en línea no está disponible en este momento. Escríbenos por WhatsApp.');
+    const ctrl = new AbortController(); const to = setTimeout(() => ctrl.abort(), 70000); // el servidor gratis puede tardar en despertar
+    try {
+      const r = await fetch(SF.config.agentUrl + '/reserva/pagar', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctrl.signal,
+        body: JSON.stringify({ numero, email: String(email || '').trim().toLowerCase() }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.url || !/^https:\/\/checkout\.wompi\.co\/p\/\?/.test(j.url)) throw new Error(j.error || 'No pudimos abrir el pago. Intenta de nuevo.');
+      SF.track?.('payment_started', { reserva: numero, provider: 'wompi' });
+      location.href = j.url;
+    } catch (e) {
+      throw new Error(e.name === 'AbortError' ? 'El pago está tardando en responder. Intenta de nuevo en un momento.' : e.message);
+    } finally { clearTimeout(to); }
+  };
 
   SF.apartar = (id, pre = {}) => {
     const p = SF.getProduct(id);
@@ -113,10 +134,11 @@
           <label class="apr__campo"><span>Tu WhatsApp</span><input name="tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="300 123 4567" value="${esc(tel)}" required><small data-apr-tel></small></label>
         </div>
         <label class="apr__campo"><span>Detalles (opcional)</span><textarea name="nota" rows="2" maxlength="300" placeholder="Ej. la quiero para el 20 de diciembre, mido 1,65 m…"></textarea></label>
-        <p class="apr__total">Valor de la reserva <b data-apr-total>${SF.money(p.price)}</b></p>
-        <p class="apr__nota"><b>Tu reserva se completa con el pago.</b> Te escribimos por WhatsApp con el valor total y los datos para pagar; apenas lo recibamos encargamos tu prenda, y llega en <b>${TIEMPO.total}</b>.</p>
+        <div class="apr__total" data-apr-total></div>
+        <p class="apr__nota"><b>Se paga al reservar.</b> Al tocar el botón se abre el pago seguro de Wompi (tarjeta, PSE, Nequi, Daviplata o Bancolombia) y ahí mismo escribes la dirección de entrega. <b>Si no completas el pago, la prenda no queda reservada.</b> Con el pago aprobado la encargamos y llega en <b>${TIEMPO.total}</b>.</p>
         <p class="apr__err" data-apr-err role="alert"></p>
-        <button class="btn btn--accent btn--block" data-apr-ok>Reservar prenda</button>
+        <button class="btn btn--accent btn--block" data-apr-ok>Reservar y pagar</button>
+        <p class="apr__seguro"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg> Pago procesado por Wompi (Bancolombia). SF Urban no ve ni guarda los datos de tu tarjeta.</p>
       </form>`, { clase: 'sfx--apartar', etiqueta: 'Reservar ' + p.name });
 
     const f = $('form', card), err = $('[data-apr-err]', card), hint = $('[data-apr-tel]', card);
@@ -131,28 +153,39 @@
       const c = e.target.closest('[data-apr-color]'); if (c) elegir('color', c.dataset.aprColor);
       const s = e.target.closest('[data-apr-size]'); if (s) elegir('size', s.dataset.aprSize);
     });
-    f.qty.addEventListener('change', () => { $('[data-apr-total]', card).textContent = SF.money(p.price * (+f.qty.value || 1)); });
+    const pintarTotal = () => {
+      const q = +f.qty.value || 1, sub = p.price * q, env = envioDe(sub);
+      $('[data-apr-total]', card).innerHTML = `<span><i>Prenda${q > 1 ? 's' : ''} (${q})</i><b>${SF.money(sub)}</b></span><span><i>Envío</i><b>${env ? SF.money(env) : 'Gratis'}</b></span><span class="is-total"><i>Total a pagar</i><b>${SF.money(sub + env)}</b></span>`;
+      $('[data-apr-ok]', card).textContent = `Reservar y pagar · ${SF.money(sub + env)}`;
+    };
+    pintarTotal();
+    f.qty.addEventListener('change', pintarTotal);
     f.tel.addEventListener('input', () => { const h = SF.auth.phoneHint(f.tel.value); hint.textContent = h.text; hint.classList.toggle('is-ok', h.ok); });
     const falta = (tipo, msg) => { err.textContent = msg; const g = $(`[data-apr-${tipo}]`, card)?.closest('.apr__grupo'); if (g) { g.classList.add('is-falta'); g.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'none' }], { duration: 280 }); } };
 
+    let ultima = { clave: '', numero: '' };
     f.addEventListener('submit', async (e) => {
       e.preventDefault();
       if (cols.length && !color) return falta('color', 'Elige el color que quieres.');
       if (p.sizes.length && !size) return falta('size', 'Elige tu talla.');
       const telefono = SF.auth.cleanPhone(f.tel.value);
       if (!telefono) { err.textContent = 'Escribe tu número de WhatsApp (10 dígitos).'; f.tel.focus(); return; }
-      const b = $('[data-apr-ok]', card); b.disabled = true; b.textContent = 'Reservando…'; err.textContent = '';
+      if (!SF.config.pagosEnLinea) { err.textContent = 'El pago en línea no está disponible en este momento. Escríbenos por WhatsApp y te ayudamos.'; return; }
+      const b = $('[data-apr-ok]', card), txt = b.textContent; b.disabled = true; b.textContent = 'Abriendo el pago…'; err.textContent = '';
+      // Si el pago falló y reintenta con los mismos datos, se paga la MISMA reserva (no se crea otra)
+      const clave = [size, color, f.qty.value, telefono].join('|');
+      let numero = ultima.clave === clave ? ultima.numero : '';
       try {
+        if (!numero) {
         const r = await guardar({ p_producto: p.id, p_talla: size || '', p_color: color || '', p_cantidad: +f.qty.value || 1, p_telefono: telefono, p_nota: f.nota.value.trim() });
+        numero = r?.numero || ''; ultima = { clave, numero };
         SF.track?.('reserve', { productId: p.id, size, color });
-        f.outerHTML = `<div class="apr__listo" role="status">
-          <span class="apr__check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7"/></svg></span>
-          <h3>¡Recibimos tu reserva!</h3>
-          <p>Reserva <b>${esc(r?.numero || '')}</b> · ${esc([size, color].filter(Boolean).join(' · '))}${+f.qty.value > 1 ? ` · ${f.qty.value} unidades` : ''}</p>
-          <p class="apr__pago"><b>Falta un paso: el pago.</b> Te escribiremos al WhatsApp <b>${esc(fmtTel(telefono))}</b> con el valor y los datos para pagar. Tu reserva queda confirmada cuando recibamos el pago, y la prenda llega <b>${TIEMPO.total}</b> después.</p>
-          <button type="button" class="btn btn--accent btn--block" data-sfx-x>Seguir viendo</button>
-        </div>`;
-      } catch (ex) { err.textContent = ex.message; b.disabled = false; b.textContent = 'Reservar prenda'; }
+        }
+        await SF.payReserva(numero, u.email);   // lleva a la ventana segura de Wompi
+      } catch (ex) {
+        err.textContent = numero ? `${ex.message} Puedes completar el pago desde tu perfil (Reservas).` : ex.message;
+        b.disabled = false; b.textContent = txt;
+      }
     });
     return { cerrar };
   };
