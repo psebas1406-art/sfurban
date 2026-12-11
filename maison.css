@@ -1424,3 +1424,14 @@ html:not(#m) .pdp__cartbtn.is-added { color: var(--m-vino, #6B1420) !important; 
   html:not(#m) .pdp__actions .pdp__reservar:not(.pdp__reservar--sec) { white-space: nowrap !important; }
 }
 @media (max-width: 360px) { html:not(#m) .pdp__actions--res .pdp__reservar svg { display: none; } }
+/* =========================================================
+   TARJETAS ALINEADAS (dic-2026)
+   El nombre siempre ocupa 2 líneas y el botón Reservar se pega
+   abajo: así todos los Reservar de una fila quedan a la misma altura.
+   ========================================================= */
+html.d-maison:not(#m) :is(.grid2, .catalog__grid) { align-items: stretch !important; }
+html.d-maison:not(#m) .pcard:not(.pcard--soon) { height: 100%; }
+html.d-maison:not(#m) .pcard__name { min-height: calc(2lh); }
+html.d-maison:not(#m) .pcard > :not(.pcard__apartar):has(+ .pcard__apartar) { margin-bottom: 10px !important; }
+html.d-maison:not(#m) .pcard > .pcard__apartar { margin-top: auto !important; }
+@supports not (height: 1lh) { html.d-maison:not(#m) .pcard__name { min-height: 2.4em; } }

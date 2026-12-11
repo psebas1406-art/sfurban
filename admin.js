@@ -2255,6 +2255,7 @@
 
   /* ---------------- Inventario ---------------- */
   const stockTotal = (p) => Object.values(p.stock || {}).reduce((a, n) => a + (+n || 0), 0);
+  const IC_LINK = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>';
   function inventory() {
     const q = st.q.toLowerCase();
     const list = st.products.filter(p => !q || [p.name, p.category, p.drop_name, p.status].join(' ').toLowerCase().includes(q));
@@ -2279,7 +2280,10 @@
               ${p.status === 'active' ? `<span>${n} uds · ${sizes || 'sin tallas'}</span>` : ''}
             </div>
           </div>
-          <button class="btn btn--sm" data-edit="${esc(p.id)}">Editar todo</button>
+          <div class="prow__acts">
+            <button class="btn btn--sm btn--ghost" type="button" data-link="${esc(p.id)}" aria-label="Copiar enlace de ${esc(p.name)}" title="${esc(enlacePrenda(p))}">${IC_LINK} Copiar enlace</button>
+            <button class="btn btn--sm" data-edit="${esc(p.id)}">Editar todo</button>
+          </div>
           <form class="quick" data-quick="${esc(p.id)}">
             <label class="quick__f"><span>Precio</span><input class="input" name="price" type="number" min="0" step="100" inputmode="numeric" value="${p.price ?? ''}"></label>
             ${(p.sizes || []).map(s => `<label class="quick__f quick__f--s"><span>${esc(s)}</span><input class="input" name="s_${esc(s)}" type="number" min="0" inputmode="numeric" value="${+(p.stock?.[s] || 0)}"></label>`).join('')}
@@ -2291,6 +2295,32 @@
       }).join('') || '<div class="empty">No hay prendas que coincidan.</div>'}
     </div>`;
   }
+
+  /* Enlace para compartir cada prenda: abre la tienda directo en su ficha
+     (fotos, descripción, colores, tallas, Reservar y Añadir al carrito).
+     Usa el código de la prenda (p-0005), que nunca cambia aunque le cambien el nombre. */
+  function enlacePrenda(p) {
+    const local = /^(localhost|127\.|\[::1\])/.test(location.hostname) || location.pathname.includes('/herramientas/');
+    const base = local ? 'https://sfurban.vercel.app/' : new URL('./', location.href).href;
+    return `${base}producto.html?id=${encodeURIComponent(p.id)}`;
+  }
+  async function copiarEnlace(p, btn) {
+    const url = enlacePrenda(p);
+    let ok = false;
+    try { await navigator.clipboard.writeText(url); ok = true; } catch {
+      // Respaldo para navegadores que no dejan usar el portapapeles
+      const t = document.createElement('textarea'); t.value = url; t.setAttribute('readonly', ''); t.style.cssText = 'position:fixed;opacity:0';
+      document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch {} t.remove();
+    }
+    if (!ok) { prompt('Copia este enlace:', url); return; }
+    if (btn) { const html = btn.innerHTML; btn.innerHTML = `${IC_LINK} ¡Copiado!`; btn.classList.add('is-ok'); setTimeout(() => { btn.innerHTML = html; btn.classList.remove('is-ok'); }, 1800); }
+    toast(p.status === 'active' ? 'Enlace copiado. Pégalo en WhatsApp, Instagram o donde quieras' : 'Enlace copiado, pero la prenda no está publicada: el cliente verá "Esta prenda aún no llega" hasta que la publiques', p.status !== 'active');
+  }
+  app.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-link]'); if (!b) return;
+    e.preventDefault();
+    const p = st.products.find(x => x.id === b.dataset.link); if (p) copiarEnlace(p, b);
+  });
 
   // Eliminar desde la lista del inventario
   app.addEventListener('click', (e) => {
@@ -2396,7 +2426,14 @@
         <section class="group">
           <h3>Lo básico</h3>
           <label class="field"><span>Nombre</span><input class="input" name="name" value="${esc(d.name)}" required placeholder="Ej. Conjunto Track Burdeos"></label>
-          <label class="field"><span>Enlace (se crea solo)</span><input class="input" name="slug" value="${esc(d.slug)}" placeholder="conjunto-track-burdeos"></label>
+          <label class="field"><span>Nombre corto (se crea solo)</span><input class="input" name="slug" value="${esc(d.slug)}" placeholder="conjunto-track-burdeos"></label>
+          <div class="field compartir">
+            <span>Enlace para compartir</span>
+            ${isNew
+              ? '<p class="muted small" style="margin:0">Se crea solo al guardar la prenda. Luego lo copias desde aquí o con «Copiar enlace» en el inventario.</p>'
+              : `<div class="compartir__fila"><input class="input" value="${esc(enlacePrenda(d))}" readonly data-link-input aria-label="Enlace de la prenda"><button type="button" class="btn btn--sm btn--accent" data-link="${esc(d.id)}">${IC_LINK} Copiar</button><a class="btn btn--sm btn--ghost" href="${esc(enlacePrenda(d))}" target="_blank" rel="noopener">Abrir</a></div>
+                 <p class="muted small" style="margin:4px 0 0">Abre la tienda directo en esta prenda: fotos, descripción, colores, tallas, Reservar y Añadir al carrito.</p>`}
+          </div>
           <div class="grid2">
             <label class="field"><span>Estado en la tienda</span><select class="select" name="status">${Object.entries(STATUS).map(([k, l]) => `<option value="${k}" ${d.status === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
             <label class="field"><span>Categoría</span><select class="select" name="category">${st.categories.map(c => `<option value="${esc(c.id)}" ${d.category === c.id ? 'selected' : ''}>${esc(c.label)}</option>`).join('')}</select></label>
@@ -2519,6 +2556,8 @@
         d.features[selFeat].y = Math.round(((e.clientY - r.top) / r.height) * 100);
         redraw('[data-feats]', feats()); redraw('[data-pick-wrap]', pick());
       }
+      if (t.closest('[data-link]') && orig) { e.preventDefault(); copiarEnlace(orig, t.closest('[data-link]')); }
+      if (t.closest('[data-link-input]')) t.closest('[data-link-input]').select();
       if (t.closest('[data-save]')) save();
       if (t.closest('[data-del]')) del();
     });

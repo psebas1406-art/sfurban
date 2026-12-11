@@ -817,3 +817,16 @@ html.d-portada .toast { border-radius: 12px !important; }
 .envz__ciu small { color: var(--ink-soft, #6F6259); margin-left: 4px; }
 .envz__foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 @media (max-width: 640px) { .envz__grid { grid-template-columns: 1fr; } .envz__add { grid-template-columns: 1fr 1fr; } }
+
+/* Enlace para compartir cada prenda (inventario y editor) */
+.prow__acts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.prow__acts .btn svg, .compartir .btn svg { vertical-align: -2px; margin-right: 4px; }
+.prow__acts .btn.is-ok { color: #1f7a4d; border-color: currentColor; }
+.compartir__fila { display: flex; gap: 8px; align-items: center; }
+.compartir__fila .input { flex: 1; min-width: 0; font-size: 13px; color: var(--muted); }
+@media (max-width: 640px) {
+  .prow__acts { grid-column: 1 / -1; justify-content: stretch; }
+  .prow__acts .btn { flex: 1; }
+  .compartir__fila { flex-wrap: wrap; }
+  .compartir__fila .input { flex-basis: 100%; }
+}
