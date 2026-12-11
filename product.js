@@ -75,12 +75,12 @@
         <button class="btn btn--ghost btn--block pdp__comprar" data-comprar>Comprar ahora</button>
       </div>
       ${SF.apartar ? `<button type="button" class="btn btn--ghost btn--block pdp__reservar pdp__reservar--sec" data-apartar-pdp>${ICR} Reservar esta prenda</button>` : ''}` : `
-      <div class="pdp__actions">
+      <div class="pdp__actions pdp__actions--res">
         ${SF.apartar ? `<button type="button" class="btn btn--accent btn--block pdp__reservar" data-apartar-pdp>${ICR} Reservar esta prenda</button>` : ''}
-        <button class="icon-btn ${wish ? 'is-on' : ''}" data-wish="${p.id}" aria-pressed="${wish}" aria-label="Guardar en favoritos">${icon.heart}</button>
-        <button type="button" class="btn btn--ghost btn--block pdp__comprar pdp__carrito" data-add>Añadir al carrito ${icon.cart}</button>
-        <button type="button" class="btn btn--ghost btn--block pdp__comprar pdp__pronto" disabled aria-disabled="true">Comprar · <span>Próximamente</span></button>
+        <button type="button" class="icon-btn pdp__cartbtn" data-add aria-label="Añadir al carrito" title="Añadir al carrito">${icon.cart}</button>
+        <button class="icon-btn ${wish ? 'is-on' : ''}" data-wish="${p.id}" aria-pressed="${wish}" aria-label="Guardar en favoritos" title="Guardar en favoritos">${icon.heart}</button>
       </div>
+      <p class="pdp__pronto-linea"><span>Comprar en línea</span><i aria-hidden="true"></i><em>Próximamente</em></p>
       <p class="pdp__reservar-nota">Eliges talla y color y pagas ahí mismo con Wompi (tarjeta, PSE, Nequi, Daviplata o Bancolombia). <b>Si no pagas, la prenda no queda reservada.</b></p>`}
 
       <div class="perks">
@@ -135,7 +135,10 @@
 
   $$('[data-add]').forEach(b => b.addEventListener('click', () => {
     if (!listo()) return;
-    try { SF.cart.add(p.id, size, 1, color); SF.bump(); SF.toast(SF.auth.nick() ? `${SF.auth.nick()}, ${p.name} (${detalle()}) ya está en tu carrito` : `${p.name} (${detalle()}) en tu carrito`, 'ok', { label: 'Ver carrito', href: 'index.html#carrito' }); }
+    try { SF.cart.add(p.id, size, 1, color); SF.bump();
+      // El recuadro del carrito se marca un momento, como el de favoritos
+      if (b.classList.contains('pdp__cartbtn')) { b.classList.remove('is-added'); void b.offsetWidth; b.classList.add('is-added'); clearTimeout(b._t); b._t = setTimeout(() => b.classList.remove('is-added'), 1600); }
+      SF.toast(SF.auth.nick() ? `${SF.auth.nick()}, ${p.name} (${detalle()}) ya está en tu carrito` : `${p.name} (${detalle()}) en tu carrito`, 'ok', { label: 'Ver carrito', href: 'index.html#carrito' }); }
     catch (ex) { SF.toast(ex.message, 'err'); }
   }));
 
