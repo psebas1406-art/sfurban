@@ -46,7 +46,7 @@
       const rows = Object.fromEntries((await r.json() || []).map(x => [x.clave, x.valor || {}]));
       // Medios de pago habilitados + modo noche
       const antes = JSON.stringify(SF.ajustes);
-      SF.ajustes = { ...SF.ajustes, compras: rows.compras?.activas === true, noche: !!rows.tema?.noche, pagos: { ...SF.ajustes.pagos, ...(rows.pagos || {}) }, carrusel: rows.carrusel || null };
+      SF.ajustes = { ...SF.ajustes, compras: rows.compras?.activas === true, noche: !!rows.tema?.noche, pagos: { ...SF.ajustes.pagos, ...(rows.pagos || {}) }, carrusel: rows.carrusel || null, envio: rows.envio || null };
       SF.db.kv.set('ajustes-tienda', SF.ajustes);
       const id = rows.tema?.id;
       const temaCambio = !preview && id && SF.config.palettes[id] && id !== SF.db.kv.get(TK, '');

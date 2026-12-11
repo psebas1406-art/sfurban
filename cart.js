@@ -71,14 +71,16 @@
     detailed() {
       return SF.cart.items().map(i => { const p = SF.getProduct(i.productId); return p ? { ...i, product: p, lineTotal: p.price * i.qty } : null; }).filter(Boolean);
     },
-    totals() {
+    // lugar = { region, city } de la dirección de envío; sin él se usa la del perfil del cliente.
+    // El envío depende de la zona (SF.envio, lo ajustan los admins) y la base de datos lo vuelve a calcular.
+    totals(lugar) {
       const lines = SF.cart.detailed();
       const subtotal = lines.reduce((a, l) => a + l.lineTotal, 0);
       const loyal = SF.loyalty.discountFor(lines);
       const net = subtotal - loyal.discount;
-      const { flat, freeFrom } = SF.config.shipping;
-      const shipping = net <= 0 || net >= freeFrom ? 0 : flat;
-      return { subtotal, discount: loyal.discount, discountedUnits: loyal.units, shipping, total: net + shipping, freeFrom, missingForFree: Math.max(0, freeFrom - net) };
+      const z = lugar || SF.envio.delCliente();
+      const e = SF.envio.costo({ region: z.region, city: z.city, subtotal: net });
+      return { subtotal, discount: loyal.discount, discountedUnits: loyal.units, shipping: e.valor, total: net + e.valor, freeFrom: e.gratisDesde, missingForFree: e.faltaGratis, envio: e };
     },
 
     mergeGuest() {
@@ -161,7 +163,7 @@
       const lines = SF.cart.detailed(); if (!lines.length) throw new Error('Tu carrito está vacío.');
       const sinColor = lines.find(SF.cart.faltaColor);
       if (sinColor) throw new Error(`Elige el color de "${sinColor.product.name}" en tu carrito antes de pagar.`);
-      const t = SF.cart.totals(); const u = SF.auth.user();
+      const t = SF.cart.totals({ region: address?.region || '', city: address?.city || '' }); const u = SF.auth.user();
       const draft = {
         // Número único aunque compren varias personas a la vez (antes era un contador local)
         number: 'SF-' + Date.now().toString(36).toUpperCase().slice(-6),

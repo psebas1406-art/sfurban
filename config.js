@@ -215,6 +215,60 @@ SF.ajustes = (function () {
 /** ¿Se puede comprar en la tienda? Lo deciden los admins en el panel (Ajustes → Compras en la tienda). */
 SF.comprasActivas = () => SF.ajustes?.compras === true;
 
+/* =========================================================
+   COSTO DE ENVÍO POR ZONA (lo ajustan los admins: panel → Ajustes → Costos de envío;
+   tabla tienda_ajustes, clave 'envio'). La base de datos calcula EXACTAMENTE lo mismo
+   (private.costo_envio en db/supabase-envios-zona.sql) y es la que manda al cobrar.
+     valor = { base, gratisDesde, deptos: { "Antioquia": 12000, … }, ciudades: { "Antioquia|Medellín": 8000, … } }
+   Orden: precio de la ciudad → precio del departamento → precio base. Gratis si el valor
+   de las prendas llega a gratisDesde (0 = nunca gratis).
+   ========================================================= */
+SF.envio = (function () {
+  const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const num = (v, d) => (Number.isFinite(+v) && +v >= 0 ? Math.round(+v) : d);
+  // Tarifas iniciales por distancia desde Bucaramanga / Piedecuesta (iguales a las del SQL).
+  // Solo se usan mientras la tienda carga las que guardaron los admins en el panel.
+  const LEJOS = 25000, VECINO = 15000;
+  const INICIAL = {
+    base: 18000, gratisDesde: 250000,
+    deptos: { 'Santander': 12000, 'Norte de Santander': VECINO, 'Boyacá': VECINO, 'Cesar': VECINO, 'Antioquia': VECINO, 'Bogotá D.C.': VECINO, 'Cundinamarca': VECINO,
+      'Amazonas': LEJOS, 'Guainía': LEJOS, 'Vaupés': LEJOS, 'Vichada': LEJOS, 'Guaviare': LEJOS, 'San Andrés y Providencia': LEJOS, 'Putumayo': LEJOS, 'Chocó': LEJOS },
+    ciudades: { 'Santander|Bucaramanga': 8000, 'Santander|Floridablanca': 8000, 'Santander|Girón': 8000, 'Santander|Piedecuesta': 8000 },
+  };
+  const tabla = () => {
+    const t = SF.ajustes?.envio && Number.isFinite(+SF.ajustes.envio.base) ? SF.ajustes.envio : INICIAL;
+    return { base: num(t.base, INICIAL.base), gratisDesde: num(t.gratisDesde, INICIAL.gratisDesde), deptos: t.deptos || {}, ciudades: t.ciudades || {} };
+  };
+  const buscar = (obj, clave) => { const n = norm(clave); for (const k in obj) if (norm(k) === n) return num(obj[k], null); return null; };
+  /** Precio del envío a una zona, sin contar el envío gratis. */
+  function zona(region, city) {
+    const t = tabla();
+    const c = region && city ? buscar(t.ciudades, region + '|' + city) : null;
+    if (c != null) return { valor: c, tipo: 'ciudad' };
+    const d = region ? buscar(t.deptos, region) : null;
+    if (d != null) return { valor: d, tipo: 'depto' };
+    return { valor: t.base, tipo: 'base' };
+  }
+  /** Costo final: { valor, gratis, conocido (si ya hay zona), zona: texto, faltaGratis } */
+  function costo({ region = '', city = '', subtotal = 0 } = {}) {
+    const t = tabla(), z = zona(region, city);
+    const gratis = subtotal <= 0 || (t.gratisDesde > 0 && subtotal >= t.gratisDesde);
+    return {
+      valor: gratis ? 0 : z.valor, precioZona: z.valor, gratis, conocido: !!region,
+      zona: [city, region].filter(Boolean).join(', '),
+      gratisDesde: t.gratisDesde, faltaGratis: t.gratisDesde > 0 ? Math.max(0, t.gratisDesde - subtotal) : 0,
+    };
+  }
+  /** Rango de precios (para decir "desde $X" antes de saber la ciudad). */
+  function rango() {
+    const t = tabla(); const v = [t.base, ...Object.values(t.deptos), ...Object.values(t.ciudades)].map(x => num(x, null)).filter(x => x != null);
+    return { min: Math.min(...v), max: Math.max(...v), gratisDesde: t.gratisDesde };
+  }
+  /** Zona guardada del cliente (dirección de su perfil), si la tiene. */
+  const delCliente = () => { const a = SF.auth?.user?.()?.address || {}; return { region: a.region || '', city: a.city || '' }; };
+  return { costo, zona, rango, delCliente, tabla };
+})();
+
 /* Carrusel de la portada (lo editan los administradores en el panel: tienda_ajustes, clave 'carrusel').
    valor = { fotos: [{ src, p (id de prenda o ''), t (texto grande), s (texto pequeño), b (etiqueta, ej. "-20%"),
                        f (letra), c (color del texto), bc (color de la etiqueta), pos (arriba|centro|abajo) }] }

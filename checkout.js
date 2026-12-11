@@ -85,8 +85,9 @@
           <div style="display:grid;gap:8px;margin-top:16px">
             <div class="sum-row"><span>Subtotal</span><span>${SF.money(t.subtotal)}</span></div>
             ${t.discount ? `<div class="sum-row sum-row--loyal"><span>${SF.isoSVG} Tarjeta SF Club · 60%</span><span>−${SF.money(t.discount)}</span></div>` : ''}
-            <div class="sum-row muted"><span>Envío</span><span>${t.shipping ? SF.money(t.shipping) : 'Gratis'}</span></div>
-            <div class="sum-row sum-row--total"><span>Total</span><span>${SF.money(t.total)}</span></div>
+            <div class="sum-row muted" data-sum-envio>${envioFila(t)}</div>
+            <div class="sum-row sum-row--total"><span>Total</span><span data-sum-total>${SF.money(totalVisible(t))}</span></div>
+            <p class="legal-note envio-nota" data-sum-envio-nota>${envioNota(t)}</p>
             <p class="legal-note">Precios en pesos colombianos (COP), con impuestos incluidos. El total es lo único que pagas.</p>
           </div>
         </aside>
@@ -95,9 +96,36 @@
     $('[data-form]').addEventListener('submit', onSubmit);
     // El botón dice "Ir a pagar" con Wompi y "Confirmar pedido" con contra entrega o efectivo
     $('[data-form]').addEventListener('change', (e) => {
-      if (e.target.name !== 'payment') return;
-      $('[data-pay-btn]').textContent = `${e.target.value === 'wompi' ? 'Ir a pagar' : 'Confirmar pedido'} · ${SF.money(t.total)}`;
+      if (e.target.name === 'payment') return pintarBoton();
+      // Al elegir departamento o municipio, el envío y el total se recalculan al instante
+      if (e.target.closest('[data-lugar]')) actualizarEnvio();
     });
+    $('[data-form]').addEventListener('focusout', (e) => { if (e.target.closest('[data-lugar]')) setTimeout(actualizarEnvio, 0); });
+    actualizarEnvio();
+  }
+
+  /* ---------- Envío según la zona elegida (SF.envio; la base de datos calcula lo mismo) ---------- */
+  // Sin ciudad elegida todavía, el total se muestra sin envío (la nota explica que depende de la zona)
+  const totalVisible = (t) => (t.envio?.conocido || t.envio?.gratis ? t.total : t.total - t.shipping);
+  const lugarDe = () => { const f = $('[data-form]'); return { region: f?.querySelector('input[type=hidden][name=region]')?.value || '', city: f?.querySelector('input[type=hidden][name=city]')?.value || '' }; };
+  const envioFila = (t) => `<span>Envío${t.envio?.conocido ? ` <small>a ${esc(t.envio.zona)}</small>` : ''}</span><span>${t.envio?.gratis ? 'Gratis' : t.envio?.conocido ? SF.money(t.shipping) : 'Elige tu ciudad'}</span>`;
+  const envioNota = (t) => {
+    const e = t.envio || {};
+    if (e.gratis) return '¡Tu envío es gratis!';
+    if (!e.conocido) { const r = SF.envio.rango(); return `El envío depende de tu departamento y ciudad${r.min === r.max ? ` (${SF.money(r.min)})` : ` (de ${SF.money(r.min)} a ${SF.money(r.max)})`}${e.gratisDesde ? `. Gratis desde ${SF.money(e.gratisDesde)}` : ''}.`; }
+    return e.faltaGratis ? `Te faltan ${SF.money(e.faltaGratis)} para envío gratis.` : '';
+  };
+  function pintarBoton() {
+    const f = $('[data-form]'), b = $('[data-pay-btn]'); if (!f || !b || b.disabled) return;
+    const pago = f.querySelector('[name="payment"]:checked')?.value || f.querySelector('input[type=hidden][name=payment]')?.value;
+    b.textContent = `${pago === 'wompi' || (!pago && SF.config.pagosEnLinea) ? 'Ir a pagar' : 'Confirmar pedido'} · ${SF.money(totalVisible(SF.cart.totals(lugarDe())))}`;
+  }
+  function actualizarEnvio() {
+    const t = SF.cart.totals(lugarDe());
+    const fila = $('[data-sum-envio]'); if (fila) fila.innerHTML = envioFila(t);
+    const nota = $('[data-sum-envio-nota]'); if (nota) nota.textContent = envioNota(t);
+    const tot = $('[data-sum-total]'); if (tot) tot.textContent = SF.money(totalVisible(t));
+    pintarBoton();
   }
 
   async function onSubmit(e) {

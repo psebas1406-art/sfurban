@@ -80,8 +80,8 @@
     return j; // { numero, total, envio }
   }
 
-  // Envío: el mismo de la tienda (la base de datos lo calcula igual y es la que manda)
-  const envioDe = (sub) => { const s = SF.config.shipping || {}; return sub >= (s.freeFrom || 250000) ? 0 : (s.flat ?? 15000); };
+  // Envío según la zona (SF.envio en config.js; la base de datos lo calcula igual y es la que manda)
+  const envioDe = (sub, region, city) => SF.envio.costo({ region, city, subtotal: sub });
 
   /* Pago de la reserva con Wompi: el servidor firma el enlace con el total que dice la base de datos */
   SF.payReserva = async (numero, email) => {
@@ -123,6 +123,7 @@
     let color = pre.color || (cols.length === 1 ? cols[0].name : '');
     let size = pre.size || (p.sizes.length === 1 ? p.sizes[0] : '');
     const tel = fmtTel(SF.auth.cleanPhone(u.phone || ''));
+    const dir = u.address || {};   // se llena con la dirección guardada en su perfil
     const { card, cerrar } = capa(`${cabeza}
       <form class="apr" novalidate>
         ${cols.length ? `<fieldset class="apr__grupo"><legend>Color <em data-apr-lbl="color">${color ? '— ' + esc(color) : '— elige uno'}</em></legend>
@@ -133,9 +134,14 @@
           <label class="apr__campo apr__campo--qty"><span>Cantidad</span><select name="qty">${[1, 2, 3, 4, 5].map(n => `<option>${n}</option>`).join('')}</select></label>
           <label class="apr__campo"><span>Tu WhatsApp</span><input name="tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="300 123 4567" value="${esc(tel)}" required><small data-apr-tel></small></label>
         </div>
+        <fieldset class="apr__grupo apr__envio"><legend>¿A dónde te la enviamos?</legend>
+          ${SF.lugar ? SF.lugar.html({ region: dir.region, city: dir.city }) : ''}
+          <label class="apr__campo"><span>Dirección</span><input name="line1" autocomplete="address-line1" maxlength="120" placeholder="Calle 10 # 20-30" value="${esc(dir.line1 || '')}" required></label>
+          <label class="apr__campo"><span>Apartamento, barrio, referencias (opcional)</span><input name="line2" autocomplete="address-line2" maxlength="120" value="${esc(dir.line2 || '')}"></label>
+        </fieldset>
         <label class="apr__campo"><span>Detalles (opcional)</span><textarea name="nota" rows="2" maxlength="300" placeholder="Ej. la quiero para el 20 de diciembre, mido 1,65 m…"></textarea></label>
         <div class="apr__total" data-apr-total></div>
-        <p class="apr__nota"><b>Se paga al reservar.</b> Al tocar el botón se abre el pago seguro de Wompi (tarjeta, PSE, Nequi, Daviplata o Bancolombia) y ahí mismo escribes la dirección de entrega. <b>Si no completas el pago, la prenda no queda reservada.</b> Con el pago aprobado la encargamos y llega en <b>${TIEMPO.total}</b>.</p>
+        <p class="apr__nota"><b>Se paga al reservar.</b> Al tocar el botón se abre el pago seguro de Wompi (tarjeta, PSE, Nequi, Daviplata o Bancolombia). <b>Si no completas el pago, la prenda no queda reservada.</b> Con el pago aprobado la encargamos y llega en <b>${TIEMPO.total}</b>. Te enviamos el costo del envío a tu correo apenas reserves.</p>
         <p class="apr__err" data-apr-err role="alert"></p>
         <button class="btn btn--accent btn--block" data-apr-ok>Reservar y pagar</button>
         <p class="apr__seguro"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg> Pago procesado por Wompi (Bancolombia). SF Urban no ve ni guarda los datos de tu tarjeta.</p>
@@ -153,13 +159,18 @@
       const c = e.target.closest('[data-apr-color]'); if (c) elegir('color', c.dataset.aprColor);
       const s = e.target.closest('[data-apr-size]'); if (s) elegir('size', s.dataset.aprSize);
     });
+    const zona = () => ({ region: f.querySelector('input[type=hidden][name=region]')?.value || '', city: f.querySelector('input[type=hidden][name=city]')?.value || '' });
     const pintarTotal = () => {
-      const q = +f.qty.value || 1, sub = p.price * q, env = envioDe(sub);
-      $('[data-apr-total]', card).innerHTML = `<span><i>Prenda${q > 1 ? 's' : ''} (${q})</i><b>${SF.money(sub)}</b></span><span><i>Envío</i><b>${env ? SF.money(env) : 'Gratis'}</b></span><span class="is-total"><i>Total a pagar</i><b>${SF.money(sub + env)}</b></span>`;
-      $('[data-apr-ok]', card).textContent = `Reservar y pagar · ${SF.money(sub + env)}`;
+      const q = +f.qty.value || 1, sub = p.price * q, z = zona(), e = envioDe(sub, z.region, z.city);
+      const envTxt = e.gratis ? 'Gratis' : e.conocido ? SF.money(e.valor) : 'Elige tu ciudad';
+      $('[data-apr-total]', card).innerHTML = `<span><i>Prenda${q > 1 ? 's' : ''} (${q})</i><b>${SF.money(sub)}</b></span><span><i>Envío${e.conocido ? ` a ${esc(e.zona)}` : ''}</i><b>${envTxt}</b></span><span class="is-total"><i>Total a pagar</i><b>${e.conocido || e.gratis ? SF.money(sub + e.valor) : '—'}</b></span>`;
+      $('[data-apr-ok]', card).textContent = e.conocido || e.gratis ? `Reservar y pagar · ${SF.money(sub + e.valor)}` : 'Reservar y pagar';
     };
     pintarTotal();
     f.qty.addEventListener('change', pintarTotal);
+    // Al elegir departamento o municipio, el envío se recalcula al instante
+    f.addEventListener('change', (e) => { if (e.target.closest('[data-lugar]')) pintarTotal(); });
+    f.addEventListener('focusout', (e) => { if (e.target.closest('[data-lugar]')) setTimeout(pintarTotal, 0); });
     f.tel.addEventListener('input', () => { const h = SF.auth.phoneHint(f.tel.value); hint.textContent = h.text; hint.classList.toggle('is-ok', h.ok); });
     const falta = (tipo, msg) => { err.textContent = msg; const g = $(`[data-apr-${tipo}]`, card)?.closest('.apr__grupo'); if (g) { g.classList.add('is-falta'); g.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'none' }], { duration: 280 }); } };
 
@@ -170,14 +181,22 @@
       if (p.sizes.length && !size) return falta('size', 'Elige tu talla.');
       const telefono = SF.auth.cleanPhone(f.tel.value);
       if (!telefono) { err.textContent = 'Escribe tu número de WhatsApp (10 dígitos).'; f.tel.focus(); return; }
+      const lugarMal = SF.lugar?.revisar(f);
+      if (lugarMal) { err.textContent = lugarMal.msg; lugarMal.el.focus(); return; }
+      const z = zona(), line1 = f.line1.value.trim(), line2 = f.line2.value.trim();
+      if (!z.region || !z.city) { err.textContent = 'Elige tu departamento y tu ciudad para calcular el envío.'; return; }
+      if (line1.length < 5) { err.textContent = 'Escribe la dirección de entrega.'; f.line1.focus(); return; }
       if (!SF.config.pagosEnLinea) { err.textContent = 'El pago en línea no está disponible en este momento. Escríbenos por WhatsApp y te ayudamos.'; return; }
       const b = $('[data-apr-ok]', card), txt = b.textContent; b.disabled = true; b.textContent = 'Abriendo el pago…'; err.textContent = '';
       // Si el pago falló y reintenta con los mismos datos, se paga la MISMA reserva (no se crea otra)
-      const clave = [size, color, f.qty.value, telefono].join('|');
+      const clave = [size, color, f.qty.value, telefono, z.region, z.city, line1, line2].join('|');
       let numero = ultima.clave === clave ? ultima.numero : '';
       try {
         if (!numero) {
-        const r = await guardar({ p_producto: p.id, p_talla: size || '', p_color: color || '', p_cantidad: +f.qty.value || 1, p_telefono: telefono, p_nota: f.nota.value.trim() });
+        // Si no tenía dirección guardada, se le ofrece guardarla en su perfil para la próxima vez
+        if (!dir.line1 && SF.auth.updateProfile) SF.auth.updateProfile({ address: { line1, line2, city: z.city, region: z.region } })?.catch?.(() => {});
+        const r = await guardar({ p_producto: p.id, p_talla: size || '', p_color: color || '', p_cantidad: +f.qty.value || 1, p_telefono: telefono, p_nota: f.nota.value.trim(),
+          p_direccion: [line1, line2].filter(Boolean).join(' · '), p_region: z.region, p_ciudad: z.city });
         numero = r?.numero || ''; ultima = { clave, numero };
         SF.track?.('reserve', { productId: p.id, size, color });
         }

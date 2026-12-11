@@ -1285,9 +1285,11 @@
     </div>`;
     el.addEventListener('click', (e) => { if (e.target === el || e.target.closest('[data-close]')) close(); });
     let actual = 'vintage', noche = false, pagos = { contraentrega: false, efectivo: false }, compras = false;
+    let envio = (() => { const t = SF.envio.tabla(); return { base: t.base, gratisDesde: t.gratisDesde, deptos: { ...t.deptos }, ciudades: { ...t.ciudades } }; })();
     try {
       const rows = Object.fromEntries(((await api('tienda_ajustes?select=clave,valor')) || []).map(r => [r.clave, r.valor || {}]));
       actual = rows.tema?.id || 'vintage'; noche = !!rows.tema?.noche; pagos = { ...pagos, ...(rows.pagos || {}) }; compras = rows.compras?.activas === true;
+      if (rows.envio && Number.isFinite(+rows.envio.base)) envio = { base: +rows.envio.base, gratisDesde: +rows.envio.gratisDesde || 0, deptos: rows.envio.deptos || {}, ciudades: rows.envio.ciudades || {} };
     }
     catch (ex) { $('[data-temas]', el).innerHTML = `<div class="empty">${esc(ex.message)}<br><span class="small">¿Ya se ejecutó <b>db/supabase-tema.sql</b> en Supabase?</span></div>`; return; }
     const card = (t) => `
@@ -1326,8 +1328,76 @@
         <div class="ajuste__row ajuste__row--fixed"><span><b>Pago en línea · Wompi</b><small>Tarjeta débito o crédito, PSE, Nequi, Daviplata y Bancolombia. Siempre activo.</small></span><span class="tema__on">Activo</span></div>
         ${sw('contraentrega', pagos.contraentrega, 'Contra entrega', 'El cliente paga en efectivo cuando recibe el pedido.')}
         ${sw('efectivo', pagos.efectivo, 'Efectivo al entregarlo', `Pagan en efectivo cuando ustedes lo entregan en persona (solo en ${esc(SF.config.legal.direccion)}).`)}
-        <p class="muted small" style="margin:0">Si está apagado, el cliente lo ve como "No disponible por ahora" y la base de datos no deja crear pedidos con ese medio.</p>`;
+        <p class="muted small" style="margin:0">Si está apagado, el cliente lo ve como "No disponible por ahora" y la base de datos no deja crear pedidos con ese medio.</p>
+        <h3 class="ajuste__h">Costos de envío</h3>
+        <div class="envz" data-envio></div>`;
+      drawEnvio();
     };
+
+    /* ---------- Costos de envío por departamento y ciudad (tienda_ajustes, clave 'envio') ----------
+       Orden: precio de la ciudad → precio del departamento → precio base. La tienda lo muestra al
+       instante y la base de datos lo cobra igual (private.costo_envio). Al reservar o pedir, al
+       cliente le llega solo un mensaje con el costo de su envío. */
+    const DEPTOS = Object.keys(SF.COLOMBIA || {}).sort((a, b) => a.localeCompare(b, 'es'));
+    const entero = (v) => { const n = Math.round(Number(String(v ?? '').replace(/[^\d]/g, ''))); return String(v ?? '').trim() === '' || !Number.isFinite(n) ? null : n; };
+    const drawEnvio = () => {
+      const box = $('[data-envio]', el); if (!box) return;
+      const ciudades = Object.entries(envio.ciudades).sort((a, b) => a[0].localeCompare(b[0], 'es'));
+      const conPrecio = Object.keys(envio.deptos).length;
+      box.innerHTML = `
+        <p class="muted small" style="margin:0">El cliente ve el costo apenas elige su departamento y ciudad, y le llega un mensaje automático con el valor al tocar <b>Reservar y pagar</b> o <b>Ir a pagar</b>. La base de datos cobra exactamente estos valores.</p>
+        <div class="envz__grid">
+          <label class="envz__f"><span>Precio base <small>(todo el país)</small></span><input inputmode="numeric" data-env-base value="${envio.base}"></label>
+          <label class="envz__f"><span>Envío gratis desde <small>(0 = nunca)</small></span><input inputmode="numeric" data-env-gratis value="${envio.gratisDesde}"></label>
+        </div>
+        <details class="envz__det"${conPrecio ? ' open' : ''}><summary>Precio por departamento <small>${conPrecio ? `${conPrecio} con precio propio` : 'todos usan el precio base'}</small></summary>
+          <p class="muted small">Déjalo vacío para usar el precio base.</p>
+          <div class="envz__deps">${DEPTOS.map(d => `<label class="envz__dep"><span>${esc(d)}</span><input inputmode="numeric" placeholder="${envio.base}" data-env-dep="${esc(d)}" value="${envio.deptos[d] ?? ''}"></label>`).join('')}</div>
+        </details>
+        <details class="envz__det"${ciudades.length ? ' open' : ''}><summary>Precio por ciudad <small>${ciudades.length ? `${ciudades.length} ciudad${ciudades.length === 1 ? '' : 'es'}` : 'opcional: manda sobre el del departamento'}</small></summary>
+          <div class="envz__add">
+            <select data-env-cdep><option value="">Departamento…</option>${DEPTOS.map(d => `<option>${esc(d)}</option>`).join('')}</select>
+            <select data-env-cmun disabled><option value="">Ciudad…</option></select>
+            <input inputmode="numeric" placeholder="Precio" data-env-cval>
+            <button type="button" class="btn btn--sm" data-env-cadd>Agregar</button>
+          </div>
+          ${ciudades.length ? `<ul class="envz__ciu">${ciudades.map(([k, v]) => `<li><span>${esc(k.split('|')[1])} <small>${esc(k.split('|')[0])}</small></span><b>${money(v)}</b><button type="button" class="linkbtn" data-env-cdel="${esc(k)}">Quitar</button></li>`).join('')}</ul>` : ''}
+        </details>
+        <div class="envz__foot"><span class="muted small" data-env-msg></span><button type="button" class="btn btn--accent btn--sm" data-env-save>Guardar costos de envío</button></div>`;
+    };
+    const leerEnvio = () => {
+      const base = entero($('[data-env-base]', el)?.value), gratis = entero($('[data-env-gratis]', el)?.value);
+      const deptos = {};
+      $$('[data-env-dep]', el).forEach(i => { const v = entero(i.value); if (v != null) deptos[i.dataset.envDep] = v; });
+      return { base, gratisDesde: gratis, deptos, ciudades: { ...envio.ciudades } };
+    };
+    el.addEventListener('change', (e) => {
+      const dep = e.target.closest('[data-env-cdep]'); if (!dep) return;
+      const mun = $('[data-env-cmun]', el), ms = (SF.COLOMBIA || {})[dep.value] || [];
+      mun.innerHTML = `<option value="">Ciudad…</option>${ms.map(m => `<option>${esc(m)}</option>`).join('')}`; mun.disabled = !ms.length;
+    });
+    el.addEventListener('click', async (e) => {
+      if (e.target.closest('[data-env-cadd]')) {
+        const d = $('[data-env-cdep]', el).value, m = $('[data-env-cmun]', el).value, v = entero($('[data-env-cval]', el).value);
+        if (!d || !m) return toast('Elige el departamento y la ciudad.', true);
+        if (v == null || v > 1000000) return toast('Escribe el precio del envío a esa ciudad.', true);
+        envio = { ...leerEnvio(), ciudades: { ...envio.ciudades, [`${d}|${m}`]: v } }; drawEnvio();
+        $('[data-env-msg]', el).textContent = 'Sin guardar: toca "Guardar costos de envío".';
+        return;
+      }
+      const del = e.target.closest('[data-env-cdel]');
+      if (del) { const c = { ...envio.ciudades }; delete c[del.dataset.envCdel]; envio = { ...leerEnvio(), ciudades: c }; drawEnvio(); $('[data-env-msg]', el).textContent = 'Sin guardar: toca "Guardar costos de envío".'; return; }
+      const save = e.target.closest('[data-env-save]'); if (!save) return;
+      const nuevo = leerEnvio();
+      if (nuevo.base == null || nuevo.base > 1000000) return toast('Escribe el precio base del envío.', true);
+      if (nuevo.gratisDesde == null) nuevo.gratisDesde = 0;
+      if (Object.values(nuevo.deptos).some(v => v > 1000000)) return toast('Hay un precio de departamento demasiado alto.', true);
+      const resumen = `Precio base: ${money(nuevo.base)}\nEnvío gratis: ${nuevo.gratisDesde ? 'desde ' + money(nuevo.gratisDesde) : 'nunca'}\nDepartamentos con precio propio: ${Object.keys(nuevo.deptos).length}\nCiudades con precio propio: ${Object.keys(nuevo.ciudades).length}`;
+      if (!(await ask(`¿Guardar los costos de envío?\n\n${resumen}\n\nLa tienda los usa apenas los clientes abran o recarguen la página.`, 'Guardar costos'))) return;
+      save.disabled = true;
+      try { await guardar('envio', nuevo); envio = nuevo; drawEnvio(); toast('Costos de envío guardados'); }
+      catch (ex) { toast(/check|constraint/i.test(ex.message) ? 'Falta ejecutar db/supabase-envios-zona.sql en Supabase.' : ex.message, true); save.disabled = false; }
+    });
     drawAjustes();
     el.addEventListener('change', async (e) => {
       const s = e.target.closest('[data-sw]'); if (!s) return;

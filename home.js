@@ -368,11 +368,14 @@
     carrito() {
       const lines = SF.cart.detailed(), t = SF.cart.totals();
       if (!lines.length) return `${head(hi(n => `Tu carrito, ${n}`, 'Carrito'))}${empty('cart', 'Tu carrito está vacío', hi(n => `${n}, cuando añadas prendas aparecerán aquí.`, 'Cuando añadas prendas aparecerán aquí.'), `<button class="btn btn--accent" data-go="explorar">Explorar prendas</button>`)}`;
-      const pct = Math.min(100, (t.subtotal / t.freeFrom) * 100);
+      const pct = t.freeFrom ? Math.min(100, (t.subtotal / t.freeFrom) * 100) : 0;
+      // Envío según la zona del cliente (si la tiene guardada); si no, se avisa que depende de la ciudad
+      const e = t.envio || {}, rg = SF.envio.rango();
+      const envioTxt = e.gratis ? 'Gratis' : e.conocido ? SF.money(t.shipping) : (rg.min === rg.max ? SF.money(rg.min) : `Desde ${SF.money(rg.min)}`);
       return `${head(hi(n => `Tu carrito, ${n}`, 'Carrito'), `${SF.cart.count()} ${SF.cart.count() === 1 ? 'artículo' : 'artículos'}`)}
         <div class="cart-layout">
           <div class="panel">
-            <div class="free-ship"><p>${t.missingForFree ? `Te faltan <strong>${SF.money(t.missingForFree)}</strong> para envío gratis` : '¡Tienes <strong>envío gratis</strong>!'}</p><div class="bar"><span style="width:${pct}%"></span></div></div>
+            ${t.freeFrom ? `<div class="free-ship"><p>${t.missingForFree ? `Te faltan <strong>${SF.money(t.missingForFree)}</strong> para envío gratis` : '¡Tienes <strong>envío gratis</strong>!'}</p><div class="bar"><span style="width:${pct}%"></span></div></div>` : ''}
             ${lines.map(l => `
             <div class="cart-line">
               <a href="producto.html?id=${l.productId}" class="cart-line__img"><img src="${l.product.images[0]}" alt="${esc(l.product.name)}"></a>
@@ -389,8 +392,9 @@
             <h2>Resumen</h2>
             <div class="sum-row"><span>Subtotal</span><span>${SF.money(t.subtotal)}</span></div>
             ${t.discount ? `<div class="sum-row sum-row--loyal"><span>${SF.isoSVG} Tarjeta SF Club · 60%</span><span>−${SF.money(t.discount)}</span></div>` : ''}
-            <div class="sum-row muted"><span>Envío</span><span>${t.shipping ? SF.money(t.shipping) : 'Gratis'}</span></div>
-            <div class="sum-row sum-row--total"><span>Total</span><span>${SF.money(t.total)}</span></div>
+            <div class="sum-row muted"><span>Envío${e.conocido && !e.gratis ? ` <small>a ${esc(e.zona)}</small>` : ''}</span><span>${envioTxt}</span></div>
+            <div class="sum-row sum-row--total"><span>Total${e.conocido || e.gratis ? '' : ' <small>sin envío</small>'}</span><span>${SF.money(e.conocido || e.gratis ? t.total : t.total - t.shipping)}</span></div>
+            ${!e.conocido && !e.gratis ? '<p class="legal-note envio-nota">El envío depende de tu departamento y ciudad: lo ves exacto al poner tu dirección.</p>' : ''}
             ${SF.comprasActivas() ? `<a class="btn btn--accent btn--block" href="checkout.html">Ir a pagar ${icon.arrow}</a>` : `<div class="cart-pronto"><button class="btn btn--accent btn--block" disabled aria-disabled="true">Comprar · Próximamente</button><p>Por ahora puedes <b>reservar</b> cada prenda desde su ficha. Se paga al reservar con Wompi: sin pago, la prenda no queda reservada.</p></div>`}
             <button class="btn btn--ghost btn--block" data-go="explorar">Seguir explorando</button>
             <button class="pay-strip" data-go="pagos">${icon.card}${icon.bank}${icon.phone}${icon.cash}<span>Ver medios de pago</span></button>

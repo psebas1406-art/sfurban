@@ -796,3 +796,24 @@ html.d-portada .toast { border-radius: 12px !important; }
   html.d-portada .ap { opacity: 1 !important; transform: none !important; filter: none !important; transition: none !important; }
   html.d-portada .login__box { animation: none; }
 }
+
+/* ---------- Ajustes → Costos de envío por departamento y ciudad ---------- */
+.envz { display: grid; gap: 12px; }
+.envz__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.envz__f { display: grid; gap: 6px; font-size: 13px; font-weight: 600; }
+.envz__f small, .envz__det summary small { font-weight: 400; color: var(--ink-soft, #6F6259); }
+.envz input, .envz select { font: inherit; font-size: 15px; font-weight: 400; min-height: 42px; padding: 8px 12px; border: 1px solid var(--line); background: var(--bg-2); color: inherit; width: 100%; min-width: 0; }
+.envz input:focus, .envz select:focus { outline: none; border-color: #6B1420; }
+.envz__det { border: 1px solid var(--line); background: var(--bg-2); }
+.envz__det summary { cursor: pointer; padding: 12px 14px; font-size: 13.5px; font-weight: 600; display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.envz__det[open] summary { border-bottom: 1px solid var(--line); }
+.envz__det > p, .envz__deps, .envz__add, .envz__ciu { margin: 12px 14px; }
+.envz__deps { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px 14px; }
+.envz__dep { display: grid; grid-template-columns: 1fr 104px; align-items: center; gap: 8px; font-size: 13px; }
+.envz__dep input { min-height: 36px; padding: 6px 10px; text-align: right; }
+.envz__add { display: grid; grid-template-columns: 1fr 1fr 110px auto; gap: 8px; }
+.envz__ciu { list-style: none; padding: 0; display: grid; gap: 6px; }
+.envz__ciu li { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 12px; padding: 8px 10px; border: 1px solid var(--line); font-size: 13.5px; }
+.envz__ciu small { color: var(--ink-soft, #6F6259); margin-left: 4px; }
+.envz__foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+@media (max-width: 640px) { .envz__grid { grid-template-columns: 1fr; } .envz__add { grid-template-columns: 1fr 1fr; } }

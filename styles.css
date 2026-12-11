@@ -1945,3 +1945,15 @@ div.apr__total .is-total b { font-size: 17px; }
 .mres__pasos .is-now i { box-shadow: 0 0 0 5px rgb(92 15 26 / .15); }
 .mres__txt { margin: 0; font-size: 13.5px; line-height: 1.5; }
 .mres__item .btn { justify-self: start; }
+
+/* ---------- Envío por zona: campos de dirección en la ventana de reserva ---------- */
+.apr__envio { display: grid; gap: 12px; }
+.apr__envio .lugar { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.apr__envio .cbx__label { font-size: 13px; font-weight: 600; }
+.apr__envio .cbx__in { font: inherit; font-size: 16px; font-weight: 400; width: 100%; padding: 11px 48px 11px 12px; border-radius: 12px; text-overflow: ellipsis;
+  border: 1px solid rgb(22 18 17 / .18); background: #fff; color: var(--so); }
+.apr__envio .cbx__in:focus { outline: none; border-color: var(--sv); box-shadow: 0 0 0 3px rgb(92 15 26 / .14); }
+@media (max-width: 520px) { .apr__envio .lugar { grid-template-columns: 1fr; } }
+.envio-nota { margin: 0; font-size: 12px; line-height: 1.5; color: var(--ink-soft, var(--sp)); }
+.envio-nota:empty { display: none; }
+.sum-row small { font-size: 11.5px; font-weight: 400; color: var(--ink-soft, inherit); }

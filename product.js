@@ -83,7 +83,7 @@
       <p class="pdp__reservar-nota">Eliges talla y color y pagas ahí mismo con Wompi (tarjeta, PSE, Nequi, Daviplata o Bancolombia). <b>Si no pagas, la prenda no queda reservada.</b></p>`}
 
       <div class="perks">
-        <div><b>Envío</b>Llega en 6 a 7 días hábiles · gratis desde ${SF.money(SF.config.shipping.freeFrom)}</div>
+        <div><b>Envío</b>Llega en 6 a 7 días hábiles · ${(() => { const z = SF.envio.delCliente(), r = SF.envio.rango(); const costo = z.region ? `a ${esc([z.city, z.region].filter(Boolean).join(', '))}: ${SF.money(SF.envio.zona(z.region, z.city).valor)}` : (r.min === r.max ? SF.money(r.min) : `según tu ciudad, desde ${SF.money(r.min)}`); return costo + (r.gratisDesde ? ` · gratis desde ${SF.money(r.gratisDesde)}` : ''); })()}</div>
         <div><b>Pago seguro</b>${SF.config.pagosEnLinea ? 'En línea con Wompi o contra entrega' : 'Muy pronto en línea'}</div>
       </div>
 
