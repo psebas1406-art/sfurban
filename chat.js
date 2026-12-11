@@ -53,7 +53,7 @@
         <div class="cp__price">${SF.money(p.price)}${p.compareAt ? ` <s>${SF.money(p.compareAt)}</s>` : ''}</div>
         ${colores ? `<div class="cp__colors" role="radiogroup" aria-label="Color (obligatorio)">${colores}</div>` : ''}
         ${sizes ? `<div class="cp__sizes" role="radiogroup" aria-label="Talla">${sizes}</div>` : ''}
-        <button type="button" class="cp__add" data-cp-add>${icon.cart} Agregar al carrito</button>
+        <button type="button" class="cp__add" data-cp-add>${SF.comprasActivas && !SF.comprasActivas() && SF.apartar ? 'Reservar prenda' : `${icon.cart} Agregar al carrito`}</button>
       </div>
     </div>`;
   }
@@ -300,6 +300,8 @@
           const color = card.dataset.color || '';
           if (SF.colores?.(p).length && !color) { SF.toast?.('Elige un color primero', 'err'); card.querySelector('.cp__colors')?.animate?.([{ transform: 'translateX(0)' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(0)' }], { duration: 300 }); return; }
           if (!size) { SF.toast?.('Elige una talla primero', 'err'); card.querySelector('.cp__sizes')?.animate?.([{ transform: 'translateX(0)' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(0)' }], { duration: 300 }); return; }
+          // Compras en "Próximamente": la prenda se reserva (con la talla y el color ya elegidos)
+          if (SF.comprasActivas && !SF.comprasActivas() && SF.apartar) { SF.apartar(id, { size, color }); return; }
           try {
             SF.cart.add(id, size, 1, color); SF.bump?.(); updateCartCount();
             const n = SF.auth?.nick?.();

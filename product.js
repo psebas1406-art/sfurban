@@ -8,6 +8,7 @@
   SF.mountLayout();
 
   const id = new URLSearchParams(location.search).get('id') || 'p-0001';
+  const ICR = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10v16l-5-3.6L7 20z"/></svg>';
   const root = $('[data-pdp]');
   let shownJson = null, tracked = false;
 
@@ -67,12 +68,19 @@
       </div>
       <p class="muted" style="font-size:13px;margin-top:8px" data-stock></p>
 
+      ${SF.comprasActivas() ? `
       <div class="pdp__actions">
         <button class="btn btn--accent btn--block" data-add>Añadir al carrito ${icon.cart}</button>
         <button class="icon-btn ${wish ? 'is-on' : ''}" data-wish="${p.id}" aria-pressed="${wish}" aria-label="Guardar en favoritos">${icon.heart}</button>
         <button class="btn btn--ghost btn--block pdp__comprar" data-comprar>Comprar ahora</button>
       </div>
-      ${SF.apartar ? '<button type="button" class="apartar-link" data-apartar-pdp>Apartar esta prenda</button>' : ''}
+      ${SF.apartar ? `<button type="button" class="btn btn--ghost btn--block pdp__reservar pdp__reservar--sec" data-apartar-pdp>${ICR} Reservar esta prenda</button>` : ''}` : `
+      <div class="pdp__actions">
+        ${SF.apartar ? `<button type="button" class="btn btn--accent btn--block pdp__reservar" data-apartar-pdp>${ICR} Reservar esta prenda</button>` : ''}
+        <button class="icon-btn ${wish ? 'is-on' : ''}" data-wish="${p.id}" aria-pressed="${wish}" aria-label="Guardar en favoritos">${icon.heart}</button>
+        <button type="button" class="btn btn--ghost btn--block pdp__comprar pdp__pronto" disabled aria-disabled="true">Comprar · <span>Próximamente</span></button>
+      </div>
+      <p class="pdp__reservar-nota">Reservar no tiene costo: eliges talla y color, y te escribimos por WhatsApp para confirmar y coordinar el pago.</p>`}
 
       <div class="perks">
         <div><b>Envío</b>Llega en 6 a 7 días hábiles · gratis desde ${SF.money(SF.config.shipping.freeFrom)}</div>
@@ -176,6 +184,8 @@
 
   show();
   addEventListener('sf:catalog', show);
+  // Si los admins habilitan o apagan las compras, los botones cambian solos
+  addEventListener('sf:ajustes', () => { shownJson = null; show(); });
   // Anuncio al entrar a la ficha: la prenda se hace sobre pedido (se cierra con la X)
   if (SF.getProduct(id)?.status === 'active') SF.anuncioPedido?.();
 })();

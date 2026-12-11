@@ -76,7 +76,7 @@
       });
     } catch { throw new Error('Sin conexión. Revisa tu internet e intenta de nuevo.'); }
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(/crear_reserva|PGRST202|schema cache/i.test(j.message || '') ? 'Apartar prendas estará disponible muy pronto.' : (j.message || 'No pudimos apartar la prenda. Intenta de nuevo.'));
+    if (!r.ok) throw new Error(/crear_reserva|PGRST202|schema cache/i.test(j.message || '') ? 'Reservar prendas estará disponible muy pronto.' : (j.message || 'No pudimos reservar la prenda. Intenta de nuevo.'));
     return j; // { numero }
   }
 
@@ -85,13 +85,13 @@
     if (!p || p.status !== 'active') return SF.toast('Esta prenda no está disponible', 'err');
     const u = SF.auth.user();
     const foto = p.images?.[0] ? `<img src="${esc(p.images[0])}" alt="" style="${SF.foto?.estilo?.(p.images[0]) || ''}">` : '';
-    const cabeza = `<div class="apr__prenda"><div class="apr__foto">${foto}</div><div><span class="sfx__kicker">Apartar prenda</span><b class="apr__nombre">${esc(p.name)}</b><span class="apr__precio">${SF.money(p.price)}</span></div></div>`;
+    const cabeza = `<div class="apr__prenda"><div class="apr__foto">${foto}</div><div><span class="sfx__kicker">Reservar prenda</span><b class="apr__nombre">${esc(p.name)}</b><span class="apr__precio">${SF.money(p.price)}</span></div></div>`;
 
     // Sin sesión: la reserva queda a nombre de su cuenta (ya aceptó términos y privacidad)
     if (!u) {
       const { cerrar } = capa(`${cabeza}
-        <p class="sfx__lead">Para apartar una prenda necesitas tu cuenta: así sabemos a quién encargarla y te escribimos para confirmar.</p>
-        <div class="apr__btns"><button type="button" class="btn btn--accent btn--block" data-apr-auth="login" autofocus>Iniciar sesión</button><button type="button" class="btn btn--ghost btn--block" data-apr-auth="register">Crear cuenta</button></div>`, { clase: 'sfx--apartar', etiqueta: 'Apartar prenda' });
+        <p class="sfx__lead">Para reservar una prenda necesitas tu cuenta: así sabemos a quién encargarla y te escribimos para confirmar.</p>
+        <div class="apr__btns"><button type="button" class="btn btn--accent btn--block" data-apr-auth="login" autofocus>Iniciar sesión</button><button type="button" class="btn btn--ghost btn--block" data-apr-auth="register">Crear cuenta</button></div>`, { clase: 'sfx--apartar', etiqueta: 'Reservar prenda' });
       $$('[data-apr-auth]').forEach(b => b.addEventListener('click', () => { const tab = b.dataset.aprAuth; cerrar(); setTimeout(() => SF.openAuth?.(tab), 300); }));
       return;
     }
@@ -111,10 +111,10 @@
           <label class="apr__campo"><span>Tu WhatsApp</span><input name="tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="300 123 4567" value="${esc(tel)}" required><small data-apr-tel></small></label>
         </div>
         <label class="apr__campo"><span>Detalles (opcional)</span><textarea name="nota" rows="2" maxlength="300" placeholder="Ej. la quiero para el 20 de diciembre, mido 1,65 m…"></textarea></label>
-        <p class="apr__nota">Apartar no tiene costo. Te escribimos por WhatsApp para confirmar y coordinar el pago. Como se hace sobre pedido, llega en <b>${TIEMPO.total}</b> después del pago.</p>
+        <p class="apr__nota">Reservar no tiene costo. Te escribimos por WhatsApp para confirmar y coordinar el pago. Como se hace sobre pedido, llega en <b>${TIEMPO.total}</b> después del pago.</p>
         <p class="apr__err" data-apr-err role="alert"></p>
-        <button class="btn btn--accent btn--block" data-apr-ok>Apartar prenda</button>
-      </form>`, { clase: 'sfx--apartar', etiqueta: 'Apartar ' + p.name });
+        <button class="btn btn--accent btn--block" data-apr-ok>Reservar prenda</button>
+      </form>`, { clase: 'sfx--apartar', etiqueta: 'Reservar ' + p.name });
 
     const f = $('form', card), err = $('[data-apr-err]', card), hint = $('[data-apr-tel]', card);
     const elegir = (tipo, val) => {
@@ -137,18 +137,18 @@
       if (p.sizes.length && !size) return falta('size', 'Elige tu talla.');
       const telefono = SF.auth.cleanPhone(f.tel.value);
       if (!telefono) { err.textContent = 'Escribe tu número de WhatsApp (10 dígitos).'; f.tel.focus(); return; }
-      const b = $('[data-apr-ok]', card); b.disabled = true; b.textContent = 'Apartando…'; err.textContent = '';
+      const b = $('[data-apr-ok]', card); b.disabled = true; b.textContent = 'Reservando…'; err.textContent = '';
       try {
         const r = await guardar({ p_producto: p.id, p_talla: size || '', p_color: color || '', p_cantidad: +f.qty.value || 1, p_telefono: telefono, p_nota: f.nota.value.trim() });
         SF.track?.('reserve', { productId: p.id, size, color });
         f.outerHTML = `<div class="apr__listo" role="status">
           <span class="apr__check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7"/></svg></span>
-          <h3>¡Listo, la apartamos!</h3>
+          <h3>¡Listo, la reservamos!</h3>
           <p>Reserva <b>${esc(r?.numero || '')}</b> · ${esc([size, color].filter(Boolean).join(' · '))}${+f.qty.value > 1 ? ` · ${f.qty.value} unidades` : ''}</p>
           <p class="apr__nota">Te escribiremos al WhatsApp <b>${esc(fmtTel(telefono))}</b> para confirmar y coordinar el pago. Después del pago llega en <b>${TIEMPO.total}</b>.</p>
           <button type="button" class="btn btn--accent btn--block" data-sfx-x>Seguir viendo</button>
         </div>`;
-      } catch (ex) { err.textContent = ex.message; b.disabled = false; b.textContent = 'Apartar prenda'; }
+      } catch (ex) { err.textContent = ex.message; b.disabled = false; b.textContent = 'Reservar prenda'; }
     });
     return { cerrar };
   };

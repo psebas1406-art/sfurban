@@ -164,7 +164,7 @@
       <button class="icon-btn pcard__wish ${w ? 'is-on' : ''}" data-wish="${p.id}" aria-pressed="${w}" aria-label="Guardar en favoritos">${icon.heart}</button>
       <div class="pcard__info"><a class="pcard__name" href="producto.html?id=${p.id}">${esc(p.name)}</a><span class="pcard__price">${SF.money(p.price)}</span></div>
       ${subCard(p)}
-      ${SF.apartar ? `<button type="button" class="pcard__apartar" data-apartar="${p.id}" aria-label="Apartar ${esc(p.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v16l-5-3.6L7 20z"/></svg>Apartar</button>` : ''}
+      ${SF.apartar ? `<button type="button" class="pcard__apartar" data-apartar="${p.id}" aria-label="Reservar ${esc(p.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v16l-5-3.6L7 20z"/></svg>Reservar</button>` : ''}
     </article>`;
   };
   // Debajo de cada prenda: sus colores (puntos con el nombre al pasar) y las tallas
@@ -344,7 +344,7 @@
             ${t.discount ? `<div class="sum-row sum-row--loyal"><span>${SF.isoSVG} Tarjeta SF Club · 60%</span><span>−${SF.money(t.discount)}</span></div>` : ''}
             <div class="sum-row muted"><span>Envío</span><span>${t.shipping ? SF.money(t.shipping) : 'Gratis'}</span></div>
             <div class="sum-row sum-row--total"><span>Total</span><span>${SF.money(t.total)}</span></div>
-            <a class="btn btn--accent btn--block" href="checkout.html">Ir a pagar ${icon.arrow}</a>
+            ${SF.comprasActivas() ? `<a class="btn btn--accent btn--block" href="checkout.html">Ir a pagar ${icon.arrow}</a>` : `<div class="cart-pronto"><button class="btn btn--accent btn--block" disabled aria-disabled="true">Comprar · Próximamente</button><p>Por ahora puedes <b>reservar</b> cada prenda desde su ficha: sin costo, y te escribimos por WhatsApp.</p></div>`}
             <button class="btn btn--ghost btn--block" data-go="explorar">Seguir explorando</button>
             <button class="pay-strip" data-go="pagos">${icon.card}${icon.bank}${icon.phone}${icon.cash}<span>Ver medios de pago</span></button>
           </aside>
@@ -670,7 +670,7 @@
   });
   // El inventario cambió en la base de datos (desde el panel privado) → se vuelve a pintar
   // Los admins cambiaron medios de pago o modo noche: se actualiza la vista de Pagos
-  addEventListener('sf:ajustes', () => { if (shown === 'pagos') render(true); });
+  addEventListener('sf:ajustes', () => { if (['pagos', 'carrito'].includes(shown)) render(true); });
   addEventListener('sf:catalog', () => {
     const q = $('[data-ex-q]'), had = q && document.activeElement === q;
     if (shown === 'explorar' && $('[data-ex-results]')) renderResults(); else render(true);

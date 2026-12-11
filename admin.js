@@ -42,6 +42,8 @@
     lock: svg('<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>'),
     eye: svg('<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>'),
     campana: svg('<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15l1.5-2z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/>'),
+    avisos: svg('<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15l1.5-2z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/>'),
+    persona: svg('<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/><path d="M18.5 5.5v4M16.5 7.5h4"/>'),
     mas: svg('<circle cx="5.5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18.5" cy="12" r="1.4"/>'),
     tel: svg('<path d="M5 4h3.5l1.6 4.2-2.2 1.4a11 11 0 0 0 6.5 6.5l1.4-2.2L20 15.5V19a1.5 1.5 0 0 1-1.6 1.5A16.5 16.5 0 0 1 3.5 5.6 1.5 1.5 0 0 1 5 4z"/>'),
     correo: svg('<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="M4 7l8 6 8-6"/>'),
@@ -153,7 +155,11 @@
       if (r.status === 401 || r.status === 403 || j.code === '42501') throw new Error('Tu usuario no tiene permiso para esto.');
       throw new Error(j.message || `Error ${r.status}`);
     }
-    return r.status === 204 ? null : r.json();
+    // Con "return=minimal" Supabase responde 201 SIN contenido: leerlo como JSON fallaba
+    // ("The string did not match the expected pattern" en iPhone, "Unexpected end of JSON" en Android)
+    const txt = r.status === 204 ? '' : await r.text();
+    if (!txt) return null;
+    try { return JSON.parse(txt); } catch { return null; }
   }
 
   /* ---------------- Fotos (Supabase Storage) ---------------- */
@@ -387,7 +393,7 @@
   }
 
   /* ---------------- Estado del panel ---------------- */
-  const TABS = [['resumen', 'Resumen'], ['compras', 'Compras'], ['reservas', 'Reservas'], ['ventas', 'Ventas'], ['inventario', 'Inventario'], ['clientes', 'Clientes'], ['consentimientos', 'Consentimientos']];
+  const TABS = [['resumen', 'Resumen'], ['compras', 'Compras'], ['reservas', 'Reservas'], ['avisos', 'Notificaciones'], ['ventas', 'Ventas'], ['inventario', 'Inventario'], ['clientes', 'Clientes'], ['consentimientos', 'Consentimientos']];
   // Pestañas de la barra de abajo en el celular (el resto queda en "Más")
   const DOCK = ['resumen', 'compras', 'reservas', 'inventario'];
   // #compras/ID-del-pedido abre esa compra (así llegan los avisos del celular)
@@ -420,7 +426,7 @@
 
   /* ---------- Estructura: menú lateral (computador), barra de abajo (celular), campana y botón + ---------- */
   const tabLabel = () => (TABS.find(t => t[0] === st.tab) || [, ''])[1];
-  const navBadge = (k) => k === 'compras' ? '<b class="nav-badge" data-buy-badge hidden></b>' : k === 'reservas' ? '<b class="nav-badge" data-res-badge hidden></b>' : '';
+  const navBadge = (k) => k === 'compras' ? '<b class="nav-badge" data-buy-badge hidden></b>' : k === 'reservas' ? '<b class="nav-badge" data-res-badge hidden></b>' : k === 'avisos' ? '<b class="nav-badge" data-aviso-badge hidden></b>' : '';
   function shell() {
     const saludo = (() => { const h = new Date().getHours(); return h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches'; })();
     app.innerHTML = `
@@ -444,7 +450,7 @@
       <div class="top__brand">${BAG}<div><span class="top__kicker">${saludo} · <span class="live" data-live title="El panel revisa las compras nuevas cada pocos segundos"><i></i>En vivo</span></span><h1 data-top-title>${esc(tabLabel())}</h1></div></div>
       <div class="top__end">
         <button class="top__icon" data-reload aria-label="Actualizar datos" title="Actualizar datos">${IC.reload}</button>
-        <button class="top__icon top__bell" data-open-avisos aria-label="Avisos de compras" aria-haspopup="dialog">${IC.campana}<b class="buy-badge" data-aviso-badge hidden></b></button>
+        <button class="top__icon top__bell" data-open-avisos aria-label="Avisos recientes" aria-haspopup="dialog">${IC.campana}<b class="buy-badge" data-aviso-badge hidden></b></button>
       </div>
     </header>
 
@@ -476,6 +482,7 @@
       ${DOCK.map(k => `<button class="dock__item ${st.tab === k ? 'is-on' : ''}" data-tab="${k}">${IC[k]}<span>${(TABS.find(t => t[0] === k) || [])[1]}</span>${navBadge(k)}</button>`).join('')}
       <button class="dock__item ${DOCK.includes(st.tab) ? '' : 'is-on'}" data-menu-open aria-label="Más secciones">${IC.mas}<span>Más</span></button>
     </nav>
+    <button class="lado-avisos ${st.tab === 'avisos' ? 'is-on' : ''}" data-tab="avisos" aria-label="Todas las notificaciones" title="Todas las notificaciones">${IC.campana}<span>Notificaciones</span><b class="buy-badge" data-aviso-badge hidden></b></button>
     <div class="pings" data-pings aria-live="polite"></div>`;
 
     // Menú lateral del celular (≡ y "Más")
@@ -517,8 +524,10 @@
     closeMenu();
     render();
     if (cambia) scrollTo({ top: 0 });
-    if (id) (k === 'reservas' ? openReserva : openOrder)(id);
+    if (id) abrirDetalle(k, id);
   }
+  // Ficha que abre cada sección cuando llega un id (#compras/ID, #reservas/ID, #clientes/ID)
+  function abrirDetalle(k, id) { (k === 'reservas' ? openReserva : k === 'clientes' ? openCustomer : openOrder)(id); }
   // Trae todo una vez (y al tocar ↻). Los cálculos de estadísticas se hacen aquí mismo.
   async function load(force) {
     const v = $('[data-view]');
@@ -557,7 +566,7 @@
       updateBuyBadge(); startOrderWatch();
       render();
       if (force) toast('Datos actualizados');
-      if (primera && fromHash().id) (fromHash().tab === 'reservas' ? openReserva : openOrder)(fromHash().id);
+      if (primera && fromHash().id) abrirDetalle(fromHash().tab, fromHash().id);
     } catch (ex) { if (v) v.innerHTML = `<div class="empty">${esc(ex.message)}</div>`; }
   }
 
@@ -572,7 +581,7 @@
 
   function render() {
     const v = $('[data-view]'); if (!v || !st.loaded) return;
-    const views = { resumen, ventas, inventario: inventory, compras, reservas: reservasView, clientes, consentimientos: consents };
+    const views = { resumen, ventas, inventario: inventory, compras, reservas: reservasView, avisos: avisosView, clientes, consentimientos: consents };
     // Las piezas entran animadas al llegar a un apartado; si solo se repinta el mismo (buscador, filtros) no
     const nueva = st._apTab !== st.tab;
     if (SF.aparecer) { SF.aparecer.quieto = !nueva; setTimeout(() => { SF.aparecer.quieto = false; }); }
@@ -1275,10 +1284,10 @@
       </div>
     </div>`;
     el.addEventListener('click', (e) => { if (e.target === el || e.target.closest('[data-close]')) close(); });
-    let actual = 'vintage', noche = false, pagos = { contraentrega: false, efectivo: false };
+    let actual = 'vintage', noche = false, pagos = { contraentrega: false, efectivo: false }, compras = false;
     try {
       const rows = Object.fromEntries(((await api('tienda_ajustes?select=clave,valor')) || []).map(r => [r.clave, r.valor || {}]));
-      actual = rows.tema?.id || 'vintage'; noche = !!rows.tema?.noche; pagos = { ...pagos, ...(rows.pagos || {}) };
+      actual = rows.tema?.id || 'vintage'; noche = !!rows.tema?.noche; pagos = { ...pagos, ...(rows.pagos || {}) }; compras = rows.compras?.activas === true;
     }
     catch (ex) { $('[data-temas]', el).innerHTML = `<div class="empty">${esc(ex.message)}<br><span class="small">¿Ya se ejecutó <b>db/supabase-tema.sql</b> en Supabase?</span></div>`; return; }
     const card = (t) => `
@@ -1308,6 +1317,9 @@
         <input type="checkbox" class="ajuste__sw" data-sw="${key}" ${on ? 'checked' : ''}></label>`;
     const drawAjustes = () => {
       $('[data-ajustes]', el).innerHTML = `
+        <h3 class="ajuste__h">Compras en la tienda</h3>
+        ${sw('compras', compras, 'Botón de comprar', compras ? 'Activo: los clientes pueden agregar al carrito y pagar.' : 'Apagado: el botón sale como <b>Próximamente</b> y los clientes solo pueden <b>reservar</b> las prendas.')}
+        <p class="muted small" style="margin:0">Con las compras apagadas, la base de datos tampoco deja crear pedidos. Las reservas siempre funcionan.</p>
         <h3 class="ajuste__h">Modo noche</h3>
         ${sw('noche', noche, 'Modo noche en la tienda', 'Fondo ónix, letras marfil y acentos arena. La tarjeta SF Club sigue en vino.', '<a class="linkbtn" href="index.html?noche=1" target="_blank" rel="noopener">Vista previa</a>')}
         <h3 class="ajuste__h">Medios de pago</h3>
@@ -1322,8 +1334,12 @@
       const k = s.dataset.sw, on = s.checked; s.disabled = true;
       try {
         if (k === 'noche') { await guardar('tema', { id: actual, noche: on }); noche = on; toast(on ? 'Modo noche activado en la tienda' : 'Modo noche desactivado'); }
+        else if (k === 'compras') {
+          if (!(await ask(on ? '¿Habilitar las compras en la tienda?\n\nLos clientes podrán agregar al carrito y pagar.' : '¿Apagar las compras?\n\nEl botón de comprar saldrá como "Próximamente" y los clientes solo podrán reservar.', on ? 'Habilitar compras' : 'Apagar compras'))) { s.checked = !on; s.disabled = false; return; }
+          await guardar('compras', { activas: on }); compras = on; drawAjustes(); toast(on ? 'Compras habilitadas en la tienda' : 'Compras apagadas: la tienda muestra Próximamente');
+        }
         else { const nuevo = { ...pagos, [k]: on }; await guardar('pagos', nuevo); pagos = nuevo; toast(`${k === 'contraentrega' ? 'Contra entrega' : 'Efectivo al entregarlo'}: ${on ? 'habilitado' : 'deshabilitado'}`); }
-      } catch (ex) { s.checked = !on; toast(/check|constraint/i.test(ex.message) ? 'Falta ejecutar db/supabase-ajustes-pagos.sql en Supabase.' : ex.message, true); }
+      } catch (ex) { s.checked = !on; toast(/check|constraint/i.test(ex.message) ? (k === 'compras' ? 'Falta ejecutar db/supabase-compras-avisos.sql en Supabase.' : 'Falta ejecutar db/supabase-ajustes-pagos.sql en Supabase.') : ex.message, true); }
       s.disabled = false;
     });
     const draw = () => { $('[data-temas]', el).innerHTML = temas.map(card).join(''); };
@@ -1521,7 +1537,7 @@
     return out.sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
   }
   async function loadAvisos() {
-    try { st.avisos = await api('admin_avisos?select=*&order=id.desc&limit=80'); st.avisosOk = true; }
+    try { st.avisos = await api('admin_avisos?select=*&order=id.desc&limit=400'); st.avisosOk = true; }
     catch { st.avisosOk = false; st.avisos = synthAvisos(); }
     updateAvisoBadge();
   }
@@ -1577,8 +1593,9 @@
       if (st.avisosOk) {
         const max = Math.max(0, ...st.avisos.map(a => +a.id || 0));
         try { nuevos = await api(`admin_avisos?select=*&id=gt.${max}&order=id.asc`); } catch { nuevos = []; }
-        if (nuevos.length) st.avisos = [...nuevos.reverse(), ...st.avisos].slice(0, 120);
+        if (nuevos.length) st.avisos = [...nuevos.reverse(), ...st.avisos].slice(0, 400);
         if (nuevos.some(a => a.tipo === 'reserva_nueva')) { await loadReservas(); changed = true; }
+        if (nuevos.some(a => a.tipo === 'cliente_nuevo')) { try { st.customers = await api('customers?select=*&order=created_at.desc&limit=2000'); applyCuts(); } catch {} changed = true; }
       } else st.avisos = synthAvisos();
       const toAnnounce = st.avisos.filter(a => !announced.has(avisoKey(a)) && new Date(a.created_at).getTime() > cut);
       if (changed || toAnnounce.length) { updateBuyBadge(); updateAvisoBadge(); if (!document.querySelector('.sheet')) render(); }
@@ -1591,14 +1608,14 @@
     if (soundOn()) chime();
     if (navigator.vibrate && navigator.userActivation?.hasBeenActive) try { navigator.vibrate([90, 50, 90]); } catch {}
     list.slice(-3).forEach(a => ping(a));
-    if (list.length > 3) ping({ titulo: `${list.length} compras nuevas`, cuerpo: 'Míralas en el historial de compras.', tipo: 'pedido_nuevo' });
+    if (list.length > 3) ping({ titulo: `${list.length} notificaciones nuevas`, cuerpo: 'Míralas todas en Notificaciones.', tipo: 'varios' });
     // Aviso del sistema si el panel está en segundo plano y este dispositivo no recibe los avisos del servidor
     const sub = await pushSub().catch(() => null);
     if (document.hidden && !sub && 'Notification' in window && Notification.permission === 'granted') {
       const reg = await navigator.serviceWorker?.getRegistration('admin.html').catch(() => null);
       list.slice(-3).forEach(a => {
-        const res = a.tipo === 'reserva_nueva';
-        const opt = { body: a.cuerpo || '', tag: (res ? 'reserva-' + (a.reserva_id || a.id) : 'pedido-' + (a.order_id || a.id)), icon: ICON_URL, data: { url: res ? `admin.html#reservas/${a.reserva_id || ''}` : `admin.html#compras/${a.order_id || ''}` } };
+        const d = avisoDestino(a);
+        const opt = { body: a.cuerpo || '', tag: d.tag, icon: ICON_URL, data: { url: `admin.html#${d.tab}${d.id ? '/' + d.id : ''}` } };
         try { reg ? reg.showNotification(a.titulo, opt) : new Notification(a.titulo, opt); } catch {}
       });
     }
@@ -1607,11 +1624,12 @@
   function ping(a) {
     const box = $('[data-pings]'); if (!box) return;
     const el = document.createElement('div');
-    el.className = 'ping ping--' + (a.tipo === 'pago_recibido' ? 'pago' : a.tipo === 'reserva_nueva' ? 'reserva' : 'pedido');
+    const d = avisoDestino(a);
+    el.className = 'ping ping--' + d.cls;
     el.setAttribute('role', 'status');
-    el.innerHTML = `<span class="ping__ic">${a.tipo === 'pago_recibido' ? IC.check || IC.compras : IC.compras}</span>
+    el.innerHTML = `<span class="ping__ic">${d.icon}</span>
       <span class="ping__txt"><b>${esc(a.titulo)}</b><span>${esc(a.cuerpo || '')}</span></span>
-      ${a.tipo === 'reserva_nueva' ? `<button class="ping__go" data-ping-res="${esc(a.reserva_id || '')}">Ver reserva</button>` : a.order_id ? `<button class="ping__go" data-ping-open="${esc(a.order_id)}">Ver compra</button>` : ''}
+      ${a.tipo === 'varios' ? '<button class="ping__go" data-ping-all>Ver todas</button>' : d.id || d.tab === 'reservas' ? `<button class="ping__go" data-aviso-go="${d.tab}" data-aviso-id="${esc(d.id)}">${d.ver}</button>` : ''}
       <button class="ping__x" data-ping-x aria-label="Cerrar">${IC.close}</button><i class="ping__bar"></i>`;
     box.prepend(el);
     while (box.children.length > 3) box.lastElementChild.remove();
@@ -1620,10 +1638,9 @@
     el.addEventListener('pointerenter', () => { clearTimeout(t); el.classList.add('is-held'); });
     el.addEventListener('pointerleave', () => { el.classList.remove('is-held'); t = setTimeout(quitar, 5000); });
     el.addEventListener('click', (e) => {
-      const gr = e.target.closest('[data-ping-res]');
-      if (gr) { quitar(); markRead(st.avisos.filter(x => x.reserva_id === gr.dataset.pingRes)); goTab('reservas', gr.dataset.pingRes ? { id: gr.dataset.pingRes } : {}); return; }
-      const go = e.target.closest('[data-ping-open]');
-      if (go) { quitar(); markRead(st.avisos.filter(x => x.order_id === go.dataset.pingOpen)); goTab('compras', { id: go.dataset.pingOpen }); }
+      if (e.target.closest('[data-ping-all]')) { quitar(); goTab('avisos'); return; }
+      const go = e.target.closest('[data-aviso-go]');
+      if (go) { quitar(); irAviso(go); }
       else if (e.target.closest('[data-ping-x]')) quitar();
     });
   }
@@ -1662,11 +1679,28 @@
     if (!SF.config.agentUrl) throw new Error('Falta la dirección del servidor (agentUrl en config.js).');
     onStep('Conectando con el servidor…');
     const reg = await navigator.serviceWorker.register('sw-admin.js', { scope: 'admin.html' });
-    const r = await conTiempo(75000, fetch(`${SF.config.agentUrl}/avisos/clave`));
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok || !j.clave) throw new Error(j.error || 'El servidor aún no tiene los avisos listos. Revisa que se haya ejecutado db/supabase-avisos.sql.');
+    // El servidor gratuito se duerme: la primera respuesta puede llegar vacía mientras despierta.
+    // Se reintenta varias veces antes de dar error.
+    let j = {}, ultimo = '';
+    for (let intento = 1; intento <= 5 && !j.clave; intento++) {
+      if (intento > 1) { onStep(`Despertando el servidor… (intento ${intento} de 5)`); await new Promise(res => setTimeout(res, 6000)); }
+      try {
+        const r = await conTiempo(75000, fetch(`${SF.config.agentUrl}/avisos/clave`, { cache: 'no-store' }));
+        const t = await r.text(); try { j = JSON.parse(t) || {}; } catch { j = {}; }
+        if (!j.clave) ultimo = j.error || `respuesta ${r.status}`;
+      } catch (e) { ultimo = e.message; }
+    }
+    if (!/^[A-Za-z0-9_-]{80,}$/.test(j.clave || '')) throw new Error(`No pudimos conectar con el servidor de avisos (${ultimo || 'sin respuesta'}). Espera un minuto y vuelve a tocar "Activar avisos".`);
     onStep('Registrando este dispositivo…');
     const key = b64u(j.clave);
+    // Safari (iPhone) exige que el servicio de avisos ya esté ACTIVO antes de suscribirse
+    if (!reg.active) {
+      await new Promise((ok) => {
+        const sw = reg.installing || reg.waiting; if (!sw) return ok();
+        const t = setTimeout(ok, 10000);
+        sw.addEventListener('statechange', () => { if (sw.state === 'activated') { clearTimeout(t); ok(); } });
+      });
+    }
     let sub = await reg.pushManager.getSubscription();
     // Si la suscripción vieja se hizo con otra llave, se cambia
     if (sub && sub.options?.applicationServerKey && new Uint8Array(sub.options.applicationServerKey).join() !== key.join()) { await sub.unsubscribe(); sub = null; }
@@ -1689,14 +1723,60 @@
 
   /* ---------- Centro de avisos (campana) ---------- */
   const avisoFecha = (d) => { const t = new Date(d), hoy = day(new Date()); const k = Math.round((hoy - day(t)) / 864e5); return (k === 0 ? 'Hoy' : k === 1 ? 'Ayer' : fmtDay(t)) + ' · ' + t.toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' }); };
-  function avisosList() {
-    if (!st.avisos.length) return '<p class="noti__empty">Todavía no hay avisos. Cuando alguien compre, aparecerá aquí al instante.</p>';
-    return `<ul class="noti__list">${st.avisos.slice(0, 60).map(a => `<li><button class="noti__item ${isRead(a) ? '' : 'is-new'} noti__item--${a.tipo === 'pago_recibido' ? 'pago' : a.tipo === 'reserva_nueva' ? 'reserva' : 'pedido'}" ${a.tipo === 'reserva_nueva' ? `data-aviso-res="${esc(a.reserva_id || '')}"` : `data-aviso-open="${esc(a.order_id || '')}"`}>
+  /* A dónde lleva cada tipo de aviso (lo usan la campana, las tarjetas flotantes,
+     la sección Notificaciones y los avisos del sistema) */
+  function avisoDestino(a) {
+    if (a.tipo === 'reserva_nueva') return { tab: 'reservas', id: a.reserva_id || '', cls: 'reserva', grupo: 'reservas', ver: 'Ver reserva', tag: 'reserva-' + (a.reserva_id || a.id), icon: IC.reservas };
+    if (a.tipo === 'cliente_nuevo') return { tab: 'clientes', id: a.cliente_id || '', cls: 'cliente', grupo: 'clientes', ver: 'Ver cliente', tag: 'cliente-' + (a.cliente_id || a.id), icon: IC.persona };
+    if (a.tipo === 'varios') return { tab: 'avisos', id: '', cls: 'pedido', grupo: 'todas', ver: 'Ver todas', tag: 'varios', icon: IC.campana };
+    return { tab: 'compras', id: a.order_id || '', cls: a.tipo === 'pago_recibido' ? 'pago' : 'pedido', grupo: 'compras', ver: 'Ver compra', tag: 'pedido-' + (a.order_id || a.id), icon: a.tipo === 'pago_recibido' ? (IC.check || IC.compras) : IC.compras };
+  }
+  // Abrir lo que anuncia un aviso y marcar como leídos los avisos de eso mismo
+  function irAviso(b) {
+    const tab = b.dataset.avisoGo, id = b.dataset.avisoId || '';
+    markRead(st.avisos.filter(a => { const d = avisoDestino(a); return d.tab === tab && (id ? d.id === id : String(a.id) === b.dataset.avisoN); }));
+    if (tab === 'clientes' && id && !st.customers.some(c => c.id === id)) toast('Ese cliente ya no aparece en la lista (puede que haya borrado su cuenta).', true);
+    goTab(tab, id ? { id } : {});
+  }
+  function avisosList(list = st.avisos.slice(0, 60), vacio = 'Todavía no hay avisos. Cuando alguien compre, reserve o se registre, aparecerá aquí al instante.') {
+    if (!list.length) return `<p class="noti__empty">${vacio}</p>`;
+    return `<ul class="noti__list">${list.map(a => { const d = avisoDestino(a); return `<li><button class="noti__item ${isRead(a) ? '' : 'is-new'} noti__item--${d.cls}" data-aviso-go="${d.tab}" data-aviso-id="${esc(d.id)}" data-aviso-n="${esc(String(a.id))}">
       <span class="noti__dot" aria-hidden="true"></span>
+      <span class="noti__ic" aria-hidden="true">${d.icon}</span>
       <span class="noti__txt"><b>${esc(a.titulo)}</b><span>${esc(a.cuerpo || '')}</span><time>${avisoFecha(a.created_at)}</time></span>
       ${IC.flecha}
-    </button></li>`).join('')}</ul>`;
+    </button></li>`; }).join('')}</ul>`;
   }
+
+  /* ---------- Sección "Notificaciones": TODOS los avisos, con filtros ---------- */
+  const NF = [['todas', 'Todas'], ['sinleer', 'Sin leer'], ['compras', 'Compras'], ['reservas', 'Reservas'], ['clientes', 'Clientes nuevos']];
+  st.nf = 'todas';
+  function avisosView() {
+    const cuenta = (k) => k === 'todas' ? st.avisos.length : k === 'sinleer' ? st.avisos.filter(a => !isRead(a)).length : st.avisos.filter(a => avisoDestino(a).grupo === k).length;
+    const lista = st.avisos.filter(a => st.nf === 'todas' ? true : st.nf === 'sinleer' ? !isRead(a) : avisoDestino(a).grupo === st.nf)
+      .sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
+    // Agrupadas por día (más recientes primero)
+    const dias = []; let cur = null;
+    for (const a of lista) { const k = day(a.created_at).getTime(); if (!cur || cur.k !== k) dias.push(cur = { k, d: new Date(a.created_at), items: [] }); cur.items.push(a); }
+    const hoy = day(new Date());
+    const tituloDia = (g) => { const n = Math.round((hoy - g.k) / 864e5); return n === 0 ? 'Hoy' : n === 1 ? 'Ayer' : g.d.toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long' }); };
+    return `
+      <section class="avs">
+        <div class="avs__head">
+          <div><h2 class="avs__t">Todas las notificaciones</h2><p class="muted small">Compras, pagos en línea, prendas reservadas y clientes que se registran. Toca una para abrirla.</p></div>
+          <div class="avs__acts"><button class="btn btn--sm btn--ghost" data-nf-read ${cuenta('sinleer') ? '' : 'disabled'}>Marcar todo como leído</button><button class="btn btn--sm" data-open-avisos>${IC.campana} Activar en este celular</button></div>
+        </div>
+        <div class="hc-chips avs__chips" role="tablist" aria-label="Filtrar notificaciones">${NF.map(([k, l]) => `<button class="chipbtn ${st.nf === k ? 'is-on' : ''}" data-nf="${k}" role="tab" aria-selected="${st.nf === k}">${l} <b>${cuenta(k)}</b></button>`).join('')}</div>
+        ${st.avisosOk ? '' : '<p class="noti__warn">No se pudieron leer los avisos guardados en Supabase. Toca ↻ para reintentar; mientras tanto se muestran las compras recientes.</p>'}
+        ${dias.length ? dias.map(g => `<section class="hc-day"><h3 class="hc-day__t"><span>${esc(tituloDia(g))}</span><small>${g.items.length} notificaci${g.items.length === 1 ? 'ón' : 'ones'}</small></h3>${avisosList(g.items)}</section>`).join('') : avisosList([], st.nf === 'sinleer' ? 'Estás al día: no hay notificaciones sin leer.' : 'No hay notificaciones de este tipo todavía.')}
+      </section>`;
+  }
+  document.addEventListener('click', (e) => {
+    if (st.tab !== 'avisos' || !e.target.closest('.avs')) return;
+    const f = e.target.closest('[data-nf]'); if (f) { st.nf = f.dataset.nf; render(); return; }
+    if (e.target.closest('[data-nf-read]')) { markRead(st.avisos); render(); return; }
+    const it = e.target.closest('[data-aviso-go]'); if (it) irAviso(it);
+  });
   async function deviceBox() {
     const sub = await pushSub().catch(() => null);
     const perm = 'Notification' in window ? Notification.permission : 'unsupported';
@@ -1705,7 +1785,7 @@
       : perm === 'denied' ? '<span class="noti__state is-off"><i></i>Bloqueados en este navegador</span>'
       : '<span class="noti__state"><i></i>Apagados en este dispositivo</span>';
     return `<div class="noti__device">
-      <div class="noti__devhead">${estado}<p>${sub ? 'Te llega un aviso con sonido apenas alguien compre, aunque el panel esté cerrado.' : perm === 'denied' ? 'Este navegador tiene bloqueados los avisos del panel. Para permitirlos toca el candado junto a la dirección de la página → <b>Notificaciones</b> → <b>Permitir</b>, y recarga el panel.' : 'Actívalos para que te llegue un aviso en el celular o computador apenas alguien compre, aunque el panel esté cerrado.'}</p></div>
+      <div class="noti__devhead">${estado}<p>${sub ? 'Te llega un aviso con sonido apenas alguien compre, reserve una prenda o se registre, aunque el panel esté cerrado.' : perm === 'denied' ? 'Este navegador tiene bloqueados los avisos del panel. Para permitirlos toca el candado junto a la dirección de la página → <b>Notificaciones</b> → <b>Permitir</b>, y recarga el panel.' : 'Actívalos para que te llegue un aviso en el celular o computador apenas alguien compre, reserve una prenda o se registre, aunque el panel esté cerrado.'}</p></div>
       <div class="noti__btns">
         ${sub ? '<button class="btn btn--sm" data-push-test>Enviar prueba</button><button class="btn btn--sm btn--ghost" data-push-off>Desactivar</button>' : `<button class="btn btn--accent" data-push-on ${perm === 'denied' ? 'disabled' : ''}>${IC.campana} Activar avisos</button>`}
         <label class="noti__sound"><input type="checkbox" data-sound ${soundOn() ? 'checked' : ''}><span>Sonido en el panel</span></label>
@@ -1721,11 +1801,12 @@
     if (SF.config.agentUrl) fetch(`${SF.config.agentUrl}/ping`).catch(() => {});
     const el = document.createElement('div'); el.className = 'noti';
     el.innerHTML = `<div class="noti__scrim" data-noti-close></div>
-      <section class="noti__panel" role="dialog" aria-modal="true" aria-label="Avisos de compras">
-        <header class="noti__head"><h2>Avisos</h2><div><button class="linkbtn" data-read-all>Marcar todo como leído</button><button class="noti__close" data-noti-close aria-label="Cerrar">${IC.close}</button></div></header>
+      <section class="noti__panel" role="dialog" aria-modal="true" aria-label="Notificaciones">
+        <header class="noti__head"><h2>Notificaciones</h2><div><button class="linkbtn" data-read-all>Marcar todo como leído</button><button class="noti__close" data-noti-close aria-label="Cerrar">${IC.close}</button></div></header>
         <div data-device><div class="noti__device"><span class="spin"></span></div></div>
-        <h3 class="noti__sub">Compras recientes</h3>
-        <div data-avisos-list>${avisosList()}</div>
+        <h3 class="noti__sub">Recientes</h3>
+        <div data-avisos-list>${avisosList(st.avisos.slice(0, 25))}</div>
+        <button class="btn btn--block noti__todas" data-ver-todas>${IC.campana} Ver todas las notificaciones</button>
       </section>`;
     document.body.appendChild(el);
     requestAnimationFrame(() => el.classList.add('is-open'));
@@ -1738,10 +1819,9 @@
     el.addEventListener('click', async (e) => {
       if (e.target.closest('[data-noti-close]')) return close();
       if (e.target.closest('[data-read-all]')) return markRead(st.avisos);
-      const rs = e.target.closest('[data-aviso-res]');
-      if (rs) { const id = rs.dataset.avisoRes; markRead(st.avisos.filter(a => a.reserva_id === id)); close(); goTab('reservas', id ? { id } : {}); return; }
-      const it = e.target.closest('[data-aviso-open]');
-      if (it) { const id = it.dataset.avisoOpen; markRead(st.avisos.filter(a => a.order_id === id)); close(); if (id) goTab('compras', { id }); else goTab('compras'); return; }
+      if (e.target.closest('[data-ver-todas]')) { close(); goTab('avisos'); return; }
+      const it = e.target.closest('[data-aviso-go]');
+      if (it) { close(); irAviso(it); return; }
       const msg = $('[data-push-msg]', el), b = e.target.closest('[data-push-on], [data-push-off], [data-push-test]');
       if (!b) return;
       b.disabled = true; msg.classList.remove('is-err');

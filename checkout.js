@@ -10,6 +10,11 @@
   const root = $('[data-checkout]');
 
   function render() {
+    // Compras en "Próximamente" (se habilitan en el panel): aquí no se puede pagar todavía
+    if (!SF.comprasActivas()) {
+      root.innerHTML = `<div class="success" style="padding-top:calc(var(--header-h) + 80px)"><h1 class="display h-m">Comprar en línea · <span class="serif">próximamente</span></h1><p class="muted">Por ahora puedes <b>reservar</b> tus prendas sin costo desde la ficha de cada una. Te escribimos por WhatsApp para confirmar y coordinar el pago.</p><a class="btn btn--accent" href="index.html#explorar">Ver prendas ${icon.arrow}</a></div>`;
+      return;
+    }
     const lines = SF.cart.detailed();
     if (!lines.length) {
       root.innerHTML = `<div class="success" style="padding-top:calc(var(--header-h) + 80px)"><div class="empty__icon">${icon.cart}</div><h1 class="display h-m">Tu carrito está <span class="serif">vacío</span></h1><a class="btn btn--accent" href="index.html#explorar">Explorar ${icon.arrow}</a></div>`;
@@ -168,5 +173,5 @@
   render();
   SF.auth.onChange(() => { if ($('[data-form]')) render(); });
   // Si los admins cambiaron los medios de pago, se actualizan (solo si aún no ha escrito nada)
-  addEventListener('sf:ajustes', () => { const f = $('[data-form]'); if (f && ![...f.querySelectorAll('input:not([type=radio]):not([type=checkbox])')].some(i => i.value && i.value !== i.defaultValue)) render(); });
+  addEventListener('sf:ajustes', () => { const f = $('[data-form]'); if (!f || ![...f.querySelectorAll('input:not([type=radio]):not([type=checkbox])')].some(i => i.value && i.value !== i.defaultValue)) render(); });
 })();

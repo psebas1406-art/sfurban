@@ -206,10 +206,14 @@ SF.config.palettes.noche = {
    medios de pago habilitados y modo noche. Se guardan en el navegador para aplicarse
    al instante y theme.js los actualiza con los de Supabase. */
 SF.ajustes = (function () {
-  const base = { pagos: { contraentrega: false, efectivo: false }, noche: false };
+  // compras: false = los botones de comprar salen como "Próximamente" (se habilita en el panel → Ajustes)
+  const base = { pagos: { contraentrega: false, efectivo: false }, noche: false, compras: false };
   try { const g = JSON.parse(localStorage.getItem('sfurban:kv:ajustes-tienda') || 'null'); if (g) return { ...base, ...g, pagos: { ...base.pagos, ...(g.pagos || {}) } }; } catch {}
   return base;
 })();
+
+/** ¿Se puede comprar en la tienda? Lo deciden los admins en el panel (Ajustes → Compras en la tienda). */
+SF.comprasActivas = () => SF.ajustes?.compras === true;
 
 /* Carrusel de la portada (lo editan los administradores en el panel: tienda_ajustes, clave 'carrusel').
    valor = { fotos: [{ src, p (id de prenda o ''), t (texto grande), s (texto pequeño), b (etiqueta, ej. "-20%"),
